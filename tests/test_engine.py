@@ -18,6 +18,8 @@ from relaymap.cli import main
 from relaymap.engine import SSH, Files, digest, encode, recover, run, verify
 from relaymap.inventory import Device, inventory, read_json
 from relaymap.topology import links
+from tests.test_catalog import EOS, EOS_LLDP, JUNOS, JUNOS_LLDP, NX
+from tests.test_catalog import IOS as IOS_VERSION
 from tests.test_transport import LocalShell
 
 DEMO = Path(__file__).resolve().parents[1] / "examples" / "demo"
@@ -96,6 +98,25 @@ class Collector(unittest.TestCase):
             self.assertTrue(all(r["status"] == "skipped" for r in results[1:]))
             self.assertFalse(any(r["rows"] for r in results))
         self.assertEqual(verify(self.out), snap)
+
+    def test_every_platform_over_encrypted_loopback(self):
+        for platform, version, lldp in [
+            (IOS, IOS_VERSION, (FILES.root / "floor-01" / "lldp.txt").read_bytes()),
+            ("cisco_nxos", NX, (FILES.root / "core-01" / "lldp.txt").read_bytes()),
+            ("arista_eos", EOS, EOS_LLDP),
+            ("juniper_junos", JUNOS, JUNOS_LLDP),
+        ]:
+            catalog = CATALOG[platform]
+            replies = {catalog["version"]: version, catalog["lldp"]: lldp}
+            with self.subTest(platform=platform), LocalShell(replies) as server:
+                pins = self.root / "pins"
+                server.write_pins(pins)
+                d = Device("example", "127.0.0.1", platform, ("version", "lldp"), server.port)
+                run([d], SSH(server.username, server.password, pins, 4), self.root / platform)
+                replay = verify(self.root / platform)
+                self.assertEqual(server.commands, list(replies))
+                self.assertEqual(replay["devices"][0]["status"], "complete")
+                self.assertTrue(replay["links"])
 
     def test_seed_expansion_and_cycles_use_declared_addresses_only(self):
         called = []

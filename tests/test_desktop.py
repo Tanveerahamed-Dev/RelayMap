@@ -1,6 +1,9 @@
 """Exercise the operator workflow with no visible windows, network or browser."""
 
+import base64
 import gc
+import hashlib
+import os
 import queue
 import sys
 import tempfile
@@ -8,6 +11,7 @@ import threading
 import time
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from relaymap import desktop
@@ -53,6 +57,32 @@ class OperatorTests(unittest.TestCase):
         (folder / "report.html").write_text("modified", encoding="utf-8")
         self.assertEqual(self.events(existing=folder)[-1][0], "error")
         self.browser.assert_not_called()
+
+    def test_wheel_demo_validates_installer_hardlinks_and_rejects_changed_bytes(self):
+        # Simulate an installed wheel. The fixture bytes can be shared with the
+        # installer cache, but files passed to the ordinary importer cannot be.
+        entries = []
+        for source in DEMO.rglob("*"):
+            if source.suffix not in {".json", ".txt"}:
+                continue
+            name = "relaymap_examples/" + source.relative_to(DEMO).as_posix()
+            dest = self.out / name
+            dest.parent.mkdir(exist_ok=True, parents=True)
+            dest.write_bytes(source.read_bytes())
+            os.link(dest, dest.with_suffix(".cached"))
+            checksum = base64.urlsafe_b64encode(hashlib.sha256(dest.read_bytes()).digest()).decode().rstrip("=")
+            entries.append(SimpleNamespace(size=dest.stat().st_size, locate=lambda f=dest: f,
+                                           as_posix=lambda n=name: n,
+                                           hash=SimpleNamespace(mode="sha256", value=checksum)))
+        with (
+            patch.object(desktop, "_source_demo", return_value=self.out / "absent"),
+            patch.object(desktop, "files", return_value=entries),
+        ):
+            demo = self.events(request=self.demo)
+            self.assertEqual(demo[-1][0], "verified")
+            self.assertEqual(demo[-1][1][1:], (19, 20))
+            entries[-1].hash.value = "changed"
+            self.assertEqual(self.events(request=self.demo)[-1][0], "error")
 
     def test_ssh_never_starts_from_initial_request_or_missing_approval(self):
         with patch.object(desktop, "SSH") as ssh, patch.object(desktop, "run") as run:

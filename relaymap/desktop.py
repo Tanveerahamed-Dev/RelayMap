@@ -1,12 +1,17 @@
 """Optional operator window. No connection is opened while preparing a plan."""
 
+import base64
+import hashlib
 import queue
+import re
 import sys
+import tempfile
 import threading
 import uuid
 import webbrowser
 from dataclasses import dataclass
 from datetime import datetime
+from importlib.metadata import files
 from pathlib import Path
 
 from .engine import SSH, Files, digest, run, verify
@@ -40,14 +45,35 @@ class Plan:
     pins_digest: str = ""
 
 
-def prepare(mode, config, source, destination):
+def _source_demo():
+    base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1]))
+    return base / "examples" / "demo"
+
+
+def _copy_wheel_demo(target):
+    """Installers may hardlink wheel resources. Verify RECORD before making private copies."""
+    for item in files("relaymap") or ():
+        name = item.as_posix()
+        if not re.fullmatch(r"relaymap_examples/(inventory\.json|responses/[\w-]+/[a-z_]+\.txt)", name):
+            continue
+        if not item.hash or item.hash.mode != "sha256" or not item.size or item.size > 1 << 20:
+            raise ValueError("invalid demo metadata")
+        with item.locate().open("rb") as stream:
+            payload = stream.read(item.size + 1)
+        checksum = base64.urlsafe_b64encode(hashlib.sha256(payload).digest()).decode().rstrip("=")
+        if len(payload) != item.size or checksum != item.hash.value:
+            raise ValueError("packaged demo differs from wheel")
+        dest = target / name.removeprefix("relaymap_examples/")
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        with dest.open("xb") as output:
+            output.write(payload)
+
+
+def prepare(mode, config, source, destination, *, demo_path=None):
     if mode not in MODES or not destination:
         raise ValueError
     if mode == DEMO:
-        base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1]))
-        demo = base / "examples" / "demo"
-        if not demo.is_dir():
-            demo = base / "relaymap_examples"
+        demo = demo_path or _source_demo()
         config, source = demo / "inventory.json", demo / "responses"
     if not config or not source:
         raise ValueError
@@ -75,10 +101,14 @@ def preview(plan):
 def worker(events, stop, *, request=None, plan=None, credentials=None, existing=None):
     """Worker never touches Tk. Only display-safe status and counts cross the queue."""
     error = "Check the inventory, input files and local destination folder."
+    temp = None
     try:
         if existing is None:
             if plan is None:
-                plan = prepare(*request)
+                if request[0] == DEMO and not _source_demo().is_dir():
+                    temp = tempfile.TemporaryDirectory()
+                    _copy_wheel_demo(Path(temp.name))
+                plan = prepare(*request, demo_path=Path(temp.name) if temp else None)
                 if plan.mode == LIVE:
                     events.put(("review", plan))
                     return
@@ -115,6 +145,9 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
         events.put(("error", "Stopped. Completed device journals may be recoverable."))
     except (OSError, ValueError, TypeError, LookupError, ImportError, RuntimeError, ArithmeticError, MemoryError):
         events.put(("error", error))
+    finally:
+        if temp:
+            temp.cleanup()
 
 
 def approve(root, plan):

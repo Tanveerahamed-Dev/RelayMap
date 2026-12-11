@@ -49,6 +49,23 @@ uv run --locked python -m unittest discover -s tests -t . -v
 
 The [optional corpus verification](catalog.md#reproduce-the-corpus-check) additionally requires the pinned public NTC source repository and PyYAML. Tests use a localhost-only SSH simulator with ephemeral keys. The demo uses documentation addresses and adapted public examples. No real network credentials are required.
 
+For the optional browser check, generate the campus snapshot from the README. With Playwright and Chromium available, run the following command. Supply `--chromium PATH` to select a specific local Chromium executable.
+
+```powershell
+uv run --isolated --no-project --with playwright python tests/check_report_browser.py runs/campus/report.html
+```
+
+### What was exercised
+
+| Check | Evidence and remaining limits |
+| --- | --- |
+| Encrypted SSH loopback | Each profile returned a sourced version and LLDP example through the interactive SSH transport. One Cisco simulation exercised five commands in sequence. Neither proves device compatibility. |
+| Parser corpus | 118 full examples matched the pinned YAML, 10 were deliberately refused, and two separate excerpts passed. The selected wrong-dataset checks rejected 1,106 combinations. See the [specific refusals](catalog.md#reproduce-the-corpus-check). |
+| Recovery and evidence | A simulated interruption during the final checksum write is recoverable. Altered response bytes, parsed rows, journals and HTML are rejected by replay. |
+| Offline report | Browser checks cover 1420 × 915 and 390 × 844 layouts, filtering, refocusing, LLDP and MAC evidence, and the missing capture. Only the local report file is requested. |
+
+An earlier stalled-PTY test exposed a timeout misclassified as a disconnect. The watchdog now records its action before closing the socket, with a regression test for the early clock tick. An earlier Windows wheel install linked demo files to an installer cache. The launcher now checks installed demo resources against the wheel metadata and stages private copies. User-provided hard-linked responses remain rejected.
+
 ## Limits to qualify in a lab
 
 - Validate prompt framing, terminal dimensions, authorization, paging and timeouts on the exact target releases. Prompt recognition and table completeness are heuristic.
