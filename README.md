@@ -1,0 +1,82 @@
+# RelayMap
+
+Collect a network snapshot from a defined inventory, inspect the evidence behind each table, and compare two runs offline. The first implementation focuses on collection. It supports 38 platform and dataset combinations across Cisco IOS and IOS XE, Cisco NX-OS, Arista EOS and Juniper Junos.
+
+**Status** — Independent implementation. Tested with simulated SSH sessions and public parser fixtures. Physical-device compatibility, production scale and full IP Fabric parity remain unverified. No appliance code, private API, credentials or production captures are needed.
+
+## Try the offline campus
+
+On Windows, open the unpacked `RelayMap.exe`, choose **Campus demo** and click **Run demo**. The desktop launcher also opens existing snapshots, imports response folders and previews the exact live SSH plan before connecting. The [Windows build instructions](windows/README.md) explain how to create the portable folder from source.
+
+Use Python 3.12 or later and [uv](https://docs.astral.sh/uv/). Run these commands from a checkout. The initial dependency installation uses the internet. The demo reads only local files.
+
+```powershell
+uv sync --locked
+uv run --locked relaymap import examples/demo/inventory.json examples/demo/responses --out runs/campus
+Invoke-Item -LiteralPath .\runs\campus\report.html
+```
+
+The [simulated campus](examples/demo/README.md) deliberately returns **exit code 2**. It supplies 19 of 20 requested responses. Open **Collection gaps** to see the missing ARP file, **Topology** to inspect three pairs of LLDP reports, or **Search data** to trace a value back to a parsed row. The report works offline.
+
+![Simulated campus showing three pairs of LLDP observations and one incomplete switch](docs/campus.png)
+
+```powershell
+uv run --locked relaymap replay runs/campus
+uv run --locked relaymap locate runs/campus 192.0.2.13
+uv run --locked relaymap find runs/campus floor-03
+```
+
+## Collect over SSH
+
+Use only devices you administer with a read-only account. Keep the inventory, trusted host keys and results outside a public checkout. The following JSON is a **RelayMap inventory** with documentation addresses. Replace them with the intended devices. The platform and requested datasets select [fixed, sourced commands](docs/catalog.md). Omit `datasets` to select the entire declared profile.
+
+```json
+{
+  "devices": [
+    {"name":"core", "host":"192.0.2.1", "platform":"cisco_nxos", "datasets":["version","lldp","interfaces"]},
+    {"name":"access", "host":"192.0.2.2", "platform":"cisco_ios", "seed":false, "datasets":["version","lldp","ports"]}
+  ]
+}
+```
+
+Review the plan offline first. Provide an OpenSSH known-hosts file with keys verified through a trusted channel. Use a canonical IP or `[IP]:port` for non-default ports. Plain or hashed entries work. Markers and conflicting keys are rejected. An unknown or changed host key prevents login.
+
+```powershell
+uv run --locked relaymap plan ..\inventory.json
+uv run --locked relaymap collect ..\inventory.json --username operator --known-hosts ..\known_hosts --out ..\runs\before
+```
+
+Only `collect` opens SSH connections. The CLI prompts for one password without echo. It uses a single login attempt per selected device. The default is four parallel workers with one shell per device, a 20-second deadline per exchange, and a 4 MiB response limit including framing. Set `--workers`, `--timeout` and `--max-bytes` to change those limits.
+
+By default every listed device is a seed. With `"seed": false`, a device is eligible only after a parsed LLDP or CDP management address matches its exact inventory IP. A name match alone cannot initiate a connection. Discovery never expands beyond the supplied IP list. A device that was never observed remains a visible gap.
+
+The session expects a stable ASCII prompt ending in `#` or `>`. Prompt detection uses a brief quiet interval and can be fooled by prompt-like output. Pagination, a prompt change, a timeout or a disconnect can end the session. RelayMap does not enter enable mode, change terminal settings, try alternate accounts or send guessed continuation keys. Inspect the [command coverage and parser limits](docs/catalog.md) before interpreting any absence.
+
+## Work with a snapshot
+
+| Task | CLI after `uv run --locked relaymap` |
+| --- | --- |
+| List supported platform and dataset names | `catalog` |
+| Import one response file per device and dataset | `import INVENTORY FOLDER --out NEW` |
+| Import [indexed Cisco migration toolkit archives](docs/toolkit.md) | `import INVENTORY FOLDER --toolkit --out NEW` |
+| Check a run against a separately retained SHA-256 | `replay RUN --expected DIGEST` |
+| Rebuild a missing report without contacting devices | `replay RUN --report NEW.html` |
+| Salvage completed journals from an interrupted run | `recover UNSEALED --out NEW` |
+| See changed rows and incomparable datasets | `compare BEFORE AFTER` |
+| Search parsed values | `find RUN TERM` |
+| Correlate [ARP and MAC observations](docs/endpoint.md) | `locate RUN IP_OR_MAC` |
+| Find all longest matching IPv4 routes in a captured table | `route RUN DEVICE IPV4 [--vrf NAME]` |
+
+Use a new output directory for each run. A plain import reads `FOLDER/<device name>/<dataset>.txt` as the response body. Use stable local directories and regular files. The indexed toolkit adapter validates file sizes, hashes and recorded failure flags.
+
+**Exit codes** — 0 means the requested operation succeeded without a reported gap, 1 indicates an input or verification error, 2 indicates incomplete coverage, an inconclusive lookup or an argparse usage error, and 130 indicates interruption. Read the JSON result and stderr together.
+
+## Evidence and limits
+
+The raw response files, parsed values and generated HTML can contain sensitive network details. Restrict access to the output folder. RelayMap does not encrypt files at rest. The report embeds parsed data and hashes. No raw response viewer, telemetry or remote asset is needed.
+
+Each report is derived from a local plan, per-device journals, raw response bodies and SHA-256 digests. Replay requires the matching engine and parser versions. Retain the reported snapshot digest separately when custody matters. Adjacent checksums alone cannot establish authenticity. Recovered journals lack a verified original seal.
+
+Comparison preserves duplicate rows and flags changed identity bindings and missing evidence separately. Volatile values such as ages and uptimes can appear as changes. A longest-prefix result describes captured routing information. It cannot prove packet delivery. A neighbor report describes one direction of observation.
+
+[Implementation and validation](docs/collection.md) · [Command sources](docs/catalog.md) · [Third-party notices](third_party/ntc-templates/NOTICE)

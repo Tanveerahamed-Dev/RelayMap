@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "relaymap"
+version = "0.1.0"
+description = "Evidence-backed network snapshot collection and offline replay"
+requires-python = ">=3.12"
+dependencies = ["paramiko==4.0.0", "ntc-templates==9.1.0", "textfsm==2.1.0"]
+
+[project.scripts]
+relaymap = "relaymap.cli:main"
+
+[project.gui-scripts]
+relaymap-desktop = "relaymap.desktop:main"
+
+[tool.setuptools]
+packages = ["relaymap", "relaymap_examples"]
+package-dir = {relaymap_examples = "examples/demo"}
+
+[tool.setuptools.package-data]
+relaymap_examples = ["inventory.json", "responses/*/*.txt", "README.md"]
+
+[tool.setuptools.data-files]
+"share/relaymap/ntc-templates" = ["third_party/ntc-templates/LICENSE", "third_party/ntc-templates/NOTICE"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

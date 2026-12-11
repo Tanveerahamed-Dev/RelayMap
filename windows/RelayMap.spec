@@ -1,0 +1,33 @@
+# Build the console and GUI from one module inventory and one shared runtime.
+import sys
+from pathlib import Path
+from PyInstaller.utils.hooks import collect_data_files, copy_metadata
+
+base = Path(SPECPATH).parent
+sys.path.insert(0, str(base))
+from relaymap.catalog import CATALOG, _TEMPLATE
+assets = [
+    (str(base / "examples" / "demo"), "examples/demo"),
+    (str(base / "third_party" / "ntc-templates"), "licenses/ntc-templates"),
+]
+templates = [f"templates/{platform}_{_TEMPLATE.get((platform, key), command.replace(' ', '_'))}.textfsm"
+             for platform, entries in CATALOG.items() for key, command in entries.items()]
+template_files = collect_data_files("ntc_templates", includes=templates)
+if len(template_files) != len(templates):
+    raise RuntimeError("Incomplete template bundle")
+assets += template_files
+for dist in ["ntc-templates", "textfsm", "paramiko", "cryptography", "bcrypt",
+             "cffi", "pycparser", "PyNaCl", "invoke"]:
+    assets += copy_metadata(dist)
+for license_file in Path(sys.base_prefix).glob("LICENSE*"):
+    if license_file.is_file():
+        assets.append((str(license_file), "licenses/python"))
+
+a = Analysis([str(base / "windows" / "entry.py")], pathex=[str(base)], datas=assets,
+             excludes=["pytest", "tests", "unittest.mock"], noarchive=False)
+pyz = PYZ(a.pure)
+gui = EXE(pyz, a.scripts, [], exclude_binaries=True, name="RelayMap",
+          console=False, strip=False, upx=False)
+cli = EXE(pyz, a.scripts, [], exclude_binaries=True, name="RelayMap-CLI",
+          console=True, strip=False, upx=False)
+coll = COLLECT(gui, cli, a.binaries, a.datas, strip=False, upx=False, name="RelayMap")

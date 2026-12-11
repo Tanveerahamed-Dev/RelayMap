@@ -1,0 +1,302 @@
+"""Fixed CLI profiles. See docs/catalog.md for command and parser sources."""
+
+import io
+import ipaddress
+import re
+from collections import Counter
+from functools import lru_cache
+from importlib.resources import files
+
+import textfsm
+
+# Only literal operational commands. Never interpolate device or inventory data.
+_CISCO = {
+    "version": "show version",
+    "inventory": "show inventory",
+    "interfaces": "show ip interface brief",
+    "lldp": "show lldp neighbors detail",
+    "cdp": "show cdp neighbors detail",
+    "vlans": "show vlan brief",
+    "arp": "show ip arp",
+    "mac": "show mac address-table",
+    "routes": "show ip route",
+}
+CATALOG: dict[str, dict[str, str]] = {
+    "cisco_ios": {**_CISCO, "ports": "show interfaces status"},
+    "cisco_nxos": {**_CISCO, "ports": "show interface status"},
+    "arista_eos": {
+        "version": "show version",
+        "hostname": "show hostname",
+        "inventory": "show inventory",
+        "interfaces": "show ip interface brief",
+        "lldp": "show lldp neighbors detail",
+        "vlans": "show vlan",
+        "arp": "show ip arp",
+        "mac": "show mac address-table",
+        "routes": "show ip route",
+        "ports": "show interfaces status",
+    },
+    "juniper_junos": {
+        "version": "show version",
+        "inventory": "show chassis hardware",
+        "interfaces": "show interfaces",
+        "lldp": "show lldp neighbors",
+        "vlans": "show vlans",
+        "arp": "show arp no-resolve",
+        "mac": "show ethernet-switching table",
+        "route_summary": "show route summary",
+    },
+}
+
+# NTC filenames do not always match the CLI spelling. Bind directly to packaged
+# resources, bypassing prefix matching, cwd searches and environment overrides.
+_TEMPLATE = {
+    ("cisco_ios", "mac"): "show_mac-address-table",
+    ("cisco_ios", "vlans"): "show_vlan",
+    ("cisco_nxos", "vlans"): "show_vlan",
+}
+_REQUIRED = {
+    "version": ("hostname", "version"),
+    "hostname": ("hostname", "fqdn"),
+    "inventory": ("name", "descr"),
+    "interfaces": ("interface", "ip_address", "status", "proto"),
+    "ports": ("port", "status"),
+    "cdp": ("local_interface", "neighbor_interface"),
+    "lldp": ("chassis_id",),
+    "vlans": ("vlan_id", "vlan_name", "status"),
+    "arp": ("ip_address", "mac_address"),
+    "mac": ("vlan_id", "type"),
+    "routes": ("network", "prefix_length", "protocol"),
+    "route_summary": ("table_name", "route_src", "routes", "active_routes"),
+}
+_PLATFORM_REQUIRED = {
+    ("cisco_nxos", "version"): ("hostname", "os"),
+    ("arista_eos", "version"): ("model", "image"),
+    ("arista_eos", "interfaces"): ("interface", "ip_address", "status", "protocol"),
+    ("arista_eos", "inventory"): (),
+    ("arista_eos", "lldp"): ("local_interface", "neighbor_interface", "neighbor_name", "chassis_id"),
+    ("juniper_junos", "version"): ("hostname", "model", "junos_version"),
+    ("juniper_junos", "inventory"): (),
+    ("juniper_junos", "interfaces"): ("interface", "link_status"),
+    ("juniper_junos", "vlans"): ("routing_instance", "vlan_name", "tag"),
+    ("juniper_junos", "mac"): ("mac_address", "logical_interface"),
+}
+_REJECTION = re.compile(
+    r"^[ \t]*(?:%|(?:error|invalid (?:command|input)|incomplete command|ambiguous command|"
+    r"authorization failed|command authorization failed|permission denied|access denied|"
+    r"(?:cdp|lldp) is not enabled)\b)", re.IGNORECASE | re.MULTILINE
+)
+_MAC = re.compile(r"[0-9a-fA-F]{4}\.[0-9a-fA-F]{4}\.[0-9a-fA-F]{4}")
+_COLON_MAC = re.compile(r"(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}")
+
+
+@lru_cache(maxsize=64)
+def _template(platform: str, dataset: str) -> str:
+    command = CATALOG[platform][dataset]
+    stem = _TEMPLATE.get((platform, dataset), command.replace(" ", "_"))
+    resource = files("ntc_templates").joinpath("templates", f"{platform}_{stem}.textfsm")
+    return resource.read_text(encoding="utf-8")
+
+
+def _verify_shape(platform, dataset, text, rows):
+    """Catch permissive template matches and some silently dropped records."""
+    ios, eos, junos = platform == "cisco_ios", platform == "arista_eos", platform == "juniper_junos"
+    if not rows:
+        raise ValueError("unrecognized_output")
+    required = _PLATFORM_REQUIRED.get((platform, dataset), _REQUIRED[dataset])
+    if any(not row.get(key) for row in rows for key in required):
+        raise ValueError("incomplete_output")
+
+    def check_count(pattern, expected=None):
+        if expected is None:
+            expected = len(rows)
+        if sum(1 for _ in re.finditer(pattern, text, re.MULTILINE | re.IGNORECASE)) != expected:
+            raise ValueError("ambiguous_output")
+
+    def check_total(pattern):
+        totals = re.findall(pattern, text, re.MULTILINE | re.IGNORECASE)
+        if totals and totals != [str(len(rows))]:
+            raise ValueError("incomplete_output")
+
+    if dataset in ("version", "hostname"):
+        if len(rows) != 1:
+            raise ValueError("ambiguous_output")
+        if dataset == "hostname" or junos:
+            check_count(r"^Hostname:", 1)
+            check_count(r"^Model:" if junos else r"^FQDN:", 1)
+            return
+        if eos:
+            check_count(r"^Arista\s+", 1)
+            check_count(r"^Software image version:", 1)
+            return
+        if ios:
+            check_count(r"^Cisco IOS Software\b", 1)
+            check_count(r"^[ \t]*\S+ uptime is ", 1)
+            check_count(r"^[ \t]*(?:NXOS|system):\s+version\b", 0)
+        else:
+            check_count(r"^[ \t]*Device name:", 1)
+            check_count(r"^[ \t]*(?:NXOS|system):\s+version\b", 1)
+            check_count(r"^Cisco IOS (?:XE )?Software\b", 0)
+        check_count(r"^(?:Device ID|Chassis id):", 0)
+    elif dataset == "inventory":
+        if junos:
+            check_count(r"^Hardware inventory:", 1)
+            if not rows[0]["chassis_description"]:
+                raise ValueError("incomplete_output")
+            return
+        if eos:
+            check_count(r"^System information", 1)
+            if not rows[0]["pid"] or not rows[0]["sn"]:
+                raise ValueError("incomplete_output")
+            return
+        check_count(r"^NAME:")
+        check_count(r"^PID:")
+        check_count(r"\bSN:")
+    elif dataset == "interfaces":
+        if junos:
+            check_count(r"^[ \t]*(?:Physical interface:|Logical interface )")
+        elif eos:
+            check_count(r"^Interface\s+IP Address\s+Status\s+Protocol\s+MTU", 1)
+        elif ios:
+            check_count(r"^Interface\s+IP-Address\s+OK\?\s+Method\s+Status\s+Protocol", 1)
+            check_count(r"^(?!Interface\s|Load\s+for\s|Time\s+source\s+is\s)\S")
+        else:
+            if not re.search(r"^Interface\s+IP Address\s+Interface Status", text, re.MULTILINE):
+                raise ValueError("unrecognized_output")
+            if re.search(r"^\S+\s+unnumbered\s", text, re.MULTILINE):
+                raise ValueError("incomplete_output")
+    elif dataset == "ports":
+        if not re.search(r"^Port\s+Name\s+Status\s+Vlan\s+Duplex\s+Speed\s+Type", text, re.MULTILINE | re.IGNORECASE):
+            raise ValueError("unrecognized_output")
+    elif dataset in ("cdp", "lldp"):
+        if junos:
+            check_count(r"^Local\s+Interface\s+Parent\s+Interface\s+Chassis\s+Id\s+Port\s+info\s+System\s+Name", 1)
+            if any(len(line.split()) != 5 for line in text.splitlines()
+                   if line.strip() and not line.startswith("Local ")):
+                raise ValueError("ambiguous_output")
+            return
+        if eos:
+            check_count(r"^[ \t]+Chassis ID\s+:")
+            observed = Counter(row["local_interface"] for row in rows)
+            declared = Counter()
+            for port, n in re.findall(r"^Interface (\S+) detected (\d+) LLDP neighbors:", text, re.MULTILINE):
+                declared[port] += int(n)
+            if declared != observed:
+                raise ValueError("incomplete_output")
+            return
+        check_count(r"^Device ID:" if dataset == "cdp" else r"^Chassis id:")
+        check_total(r"^Total entries displayed:\s*(\d+)")
+    elif dataset == "vlans":
+        if junos:
+            check_count(r"^Routing instance\s+VLAN name\s+Tag\s+Interfaces", 1)
+            return
+        check_count(r"^VLAN\s+Name\s+Status\s+Ports", 1)
+        # The full-form upstream examples continue with a separate VLAN type table.
+        summary = re.split(r"^VLAN\s+Type\b", text, maxsplit=1, flags=re.MULTILINE)[0]
+        if len(re.findall(r"^\d+\s", summary, re.MULTILINE)) != len(rows):
+            raise ValueError("incomplete_output")
+    elif dataset == "arp":
+        if junos:
+            check_count(r"^MAC Address\s+Address\s+Interface\s+Flags", 1)
+            check_total(r"^Total entries:\s*(\d+)")
+        elif eos:
+            if not re.search(r"^Address\s+Age\s+\(.*?\)\s+Hardware Addr\s+Interface", text, re.MULTILINE):
+                raise ValueError("unrecognized_output")
+        else:
+            check_count(r"^Protocol\s+Address\s+Age" if ios else r"^Address\s+Age\s+MAC Address", 1)
+            if not ios:
+                check_total(r"^Total number of entries:\s*(\d+)")
+    elif dataset == "mac" and ios:
+        check_total(r"^Total Mac Addresses for this criterion:\s*(\d+)")
+    elif dataset == "mac" and platform == "cisco_nxos":
+        check_count(r"^[ \t]*VLAN\s+MAC Address\s+Type\s+age\s+Secure\s+NTFY\s+Ports", 1)
+        check_count(r"\b[0-9a-f]{4}\.[0-9a-f]{4}\.[0-9a-f]{4}\b")
+    elif dataset == "mac" and junos:
+        check_count(r"^Ethernet switching table\s*:", 1)
+        check_count(_COLON_MAC.pattern)
+        check_total(r"^Ethernet switching table\s*:\s*(\d+)\s+entries")
+    elif dataset == "route_summary":
+        check_count(r"^Router ID:", 1)
+    elif dataset == "routes":
+        if eos:
+            check_count(r" via | is directly connected", sum(len(r["next_hop"]) for r in rows))
+        elif ios:
+            check_count(r" via | is directly connected| is a summary|\[\d+/\d+\],")
+        else:
+            check_count(r"^[ \t]*\**via ")
+
+
+def _verify_values(platform, dataset, rows):
+    ios, eos, junos = platform == "cisco_ios", platform == "arista_eos", platform == "juniper_junos"
+    for row in rows:
+        if dataset == "mac":
+            mac = row["destination_address" if ios else "mac_address"]
+            if not (_COLON_MAC if junos else _MAC).fullmatch(mac):
+                raise ValueError
+        elif dataset == "interfaces" and junos:
+            if row["local"]:
+                ipaddress.ip_address(row["local"])
+        elif dataset in ("interfaces", "arp"):
+            if dataset == "arp":
+                mac = row["mac_address"]
+                if not (_COLON_MAC if junos else _MAC).fullmatch(mac) and mac.lower() != "incomplete":
+                    raise ValueError
+            if dataset == "arp" or row["ip_address"] not in {"unassigned", "forward-enabled"}:
+                if eos and dataset == "interfaces":
+                    ipaddress.IPv4Interface(row["ip_address"])
+                else:
+                    ipaddress.IPv4Address(row["ip_address"])
+        elif dataset == "routes":
+            ipaddress.IPv4Network((row["network"], int(row["prefix_length"])))
+            if eos:
+                for hop in row["next_hop"]:
+                    if hop != "connected":
+                        ipaddress.IPv4Address(hop)
+            elif row["nexthop_ip"]:
+                ipaddress.IPv4Address(row["nexthop_ip"])
+        elif dataset in ("cdp", "lldp"):
+            address = row.get("mgmt_address")
+            if address and not (eos and _MAC.fullmatch(address)):
+                ipaddress.ip_address(address)
+            if dataset == "cdp" and not row["neighbor_name" if ios else "chassis_id"]:
+                raise ValueError
+            if dataset == "lldp" and not row["neighbor_port_id" if ios else "neighbor_interface"]:
+                raise ValueError
+
+
+def parse(platform: str, dataset: str, body: bytes) -> list[dict[str, object]]:
+    """Return original lower-case NTC keys. Errors are log-safe fixed codes."""
+    if not isinstance(platform, str) or platform not in CATALOG:
+        raise ValueError("unsupported_platform")
+    if not isinstance(dataset, str) or dataset not in CATALOG[platform]:
+        raise ValueError("unsupported_dataset")
+    if not isinstance(body, bytes) or not body.strip():
+        raise ValueError("empty_output")
+    try:
+        text = body.decode("utf-8").replace("\r\r\n", "\n").replace("\r\n", "\n")
+    except UnicodeError:
+        raise ValueError("invalid_encoding") from None
+    if re.search(r"--[ \t]*more[ \t]*--", text, re.IGNORECASE):
+        raise ValueError("pager")
+    if _REJECTION.search(text):
+        raise ValueError("command_rejected")
+    if re.search(r"[\x00-\x08\x0b-\x1f\x7f]", text):
+        raise ValueError("unsupported_control")
+    if any(len(line) > 4096 for line in text.splitlines()):
+        raise ValueError("line_too_long")
+
+    try:
+        # A TextFSM instance retains parser state. Never share one across inputs.
+        parser = textfsm.TextFSM(io.StringIO(_template(platform, dataset)))
+        result = parser.ParseTextToDicts(text.strip("\n"))
+        rows = [{key.lower(): value for key, value in row.items()} for row in result]
+    except (OSError, ImportError, textfsm.TextFSMTemplateError):
+        raise ValueError("template_unavailable") from None
+    except textfsm.TextFSMError:
+        raise ValueError("unrecognized_output") from None
+    _verify_shape(platform, dataset, text, rows)
+    try:
+        _verify_values(platform, dataset, rows)
+    except ValueError:
+        raise ValueError("invalid_value") from None
+    return rows

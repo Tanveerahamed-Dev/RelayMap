@@ -1,0 +1,52 @@
+{
+  "devices": [
+    {
+      "name": "core-01",
+      "host": "192.0.2.1",
+      "platform": "cisco_nxos",
+      "datasets": [
+        "interfaces",
+        "ports",
+        "vlans",
+        "lldp",
+        "arp"
+      ]
+    },
+    {
+      "name": "floor-01",
+      "host": "192.0.2.11",
+      "platform": "cisco_ios",
+      "datasets": [
+        "interfaces",
+        "ports",
+        "vlans",
+        "lldp",
+        "arp"
+      ]
+    },
+    {
+      "name": "floor-02",
+      "host": "192.0.2.12",
+      "platform": "cisco_ios",
+      "datasets": [
+        "interfaces",
+        "ports",
+        "vlans",
+        "lldp",
+        "arp"
+      ]
+    },
+    {
+      "name": "floor-03",
+      "host": "192.0.2.13",
+      "platform": "cisco_ios",
+      "datasets": [
+        "interfaces",
+        "ports",
+        "vlans",
+        "lldp",
+        "arp"
+      ]
+    }
+  ]
+}

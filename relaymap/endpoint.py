@@ -1,0 +1,106 @@
+"""Offline IPv4 and MAC observations. See docs/endpoint.md for scope and evidence."""
+
+import ipaddress
+import re
+
+_MAC = re.compile(
+    r"[0-9a-f]{12}|(?:[0-9a-f]{4}\.){2}[0-9a-f]{4}|"
+    r"(?:[0-9a-f]{2}:){5}[0-9a-f]{2}|(?:[0-9a-f]{2}-){5}[0-9a-f]{2}",
+    re.ASCII | re.IGNORECASE,
+)
+
+
+def _mac(value):
+    if isinstance(value, str) and _MAC.fullmatch(value):
+        return bytes.fromhex(re.sub("[:.-]", "", value)).hex(":")
+    return None
+
+
+def _query(value):
+    if isinstance(value, str):
+        value = value.strip()
+        mac = _mac(value)
+        if mac:
+            return "mac", mac
+        try:
+            return "ipv4", str(ipaddress.IPv4Address(value))
+        except ValueError:
+            pass
+    raise ValueError("enter one IPv4 or 48-bit MAC address")
+
+
+def _observations(snapshot, dataset, gaps=None):
+    for device in snapshot["devices"]:
+        source = {"device": device["name"], "platform": device["platform"], "dataset": dataset}
+        result = next((r for r in device["results"] if r["dataset"] == dataset), None)
+        if result is None:
+            if gaps is not None:
+                gaps.append({**source, "reason": "not_requested", "sha256": None})
+            continue
+        source.update(sha256=result["sha256"], captured=result["captured"])
+        if result["status"] != "ok" or not result["rows"]:
+            if gaps is not None:
+                gaps.append({**source, "reason": result["error"] or "empty_output"})
+            continue
+        for index, row in enumerate(result["rows"], start=1):
+            yield {**source, "row_number": index}, row
+
+
+def _ports(row):
+    # NTC returns lists for IOS / EOS, a single string for NX-OS and Junos.
+    value = row.get("destination_port") or row.get("ports") or row.get("logical_interface")
+    if not value:
+        return []
+    return list(value) if isinstance(value, list) else [value]
+
+
+def locate(snapshot, query: str) -> dict:
+    """Search a verified snapshot without merging rows across VRFs, VLANs or devices."""
+    kind, target = _query(query)
+    arp, mac, port_context, gaps = [], [], [], []
+    # Sets only accelerate membership tests. Every observed row survives separately.
+    candidates = {target} if kind == "mac" else set()
+    for source, row in _observations(snapshot, "arp", gaps):
+        address = _mac(row["mac_address"])
+        if (row["ip_address"] if kind == "ipv4" else address) != target:
+            continue
+        arp.append({**source, "ip": row["ip_address"], "mac": address,
+                    "vrf": row.get("vrf") or None, "interface": row.get("interface") or None})
+        if address:
+            candidates.add(address)
+        else:
+            gaps.append({**source, "reason": "unresolved_arp"})
+
+    port_keys = set()
+    for source, row in _observations(snapshot, "mac", gaps):
+        address = _mac(row.get("destination_address") or row.get("mac_address"))
+        if address not in candidates:
+            continue
+        ports = _ports(row)
+        port_keys.update((source["device"], port) for port in ports)
+        mac.append({**source, "mac": address, "ports": ports,
+                    "relation": "arp_mac_candidate" if kind == "ipv4" else "exact_mac",
+                    "vlan": row.get("vlan_id") or None,
+                    "bridge_domain": row.get("bridge_domain_id") or None,
+                    "type": row.get("type") or None, "flags": row.get("mac_flag") or None})
+        if not ports:
+            gaps.append({**source, "reason": "unreported_port"})
+
+    # Same device and literal port label only. A status VLAN is a separate
+    # observation. Trunks and routed ports need not report a numeric VLAN.
+    if port_keys:
+        for source, row in _observations(snapshot, "ports"):
+            if (source["device"], row["port"]) in port_keys:
+                port_context.append({**source, "port": row["port"], "status": row["status"],
+                                     "vlan": row.get("vlan_id") or None})
+
+    if arp or mac:
+        status = "partial" if gaps else "matched"
+    else:
+        status = "unknown" if gaps else "no_captured_match"
+    return {
+        "snapshot": snapshot["id"], "query": target, "kind": kind, "status": status,
+        "arp": arp, "mac": mac, "port_context": port_context, "coverage_gaps": gaps,
+        "scope": "Independent table observations. Equal MACs do not establish a common VLAN, "
+                 "routing instance, physical attachment or forwarding path.",
+    }

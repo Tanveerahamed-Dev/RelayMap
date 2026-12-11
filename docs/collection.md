@@ -1,0 +1,57 @@
+# Collection engine
+
+RelayMap starts with a reviewed list of literal IP addresses. A seed can supply neighbor evidence that activates another listed device in a later round. Each listed address gets at most one session. No address range, external discovery service, shell fragment or credential is accepted in the inventory.
+
+The [IP Fabric discovery overview](https://docs.ipfabric.io/main/overview/How_Discovery_Works/CLI_discovery/) describes a broader scope, including discovery beyond a seed and per-device failures. The reference software separates scheduling, worker execution and platform-specific parsing. RelayMap implements those responsibilities independently using a bounded local thread pool, pinned SSH, a sourced command catalog and pinned public TextFSM templates. Its JSON fields, storage and CLI are local designs. There is no compatibility claim for an IP Fabric endpoint, database or payload.
+
+## Inside a run
+
+1. Validate every device before opening a session. Reject duplicate names or addresses, unknown fields, unsupported platform and dataset pairs, nonliteral hosts and invalid ports. Print the plan with `relaymap plan INVENTORY`.
+2. Process seeds concurrently. One device's commands run sequentially in inventory order. Store received response body bytes after removing the matching prompt and exact leading command echo. No general terminal cleaning runs on the stored bytes.
+3. Apply the selected template and format checks. Preserve original lowercase template keys, lists and missing values. A parser refusal retains the response digest and leaves no parsed rows. A failed exchange without a complete response has no body digest. A session failure skips remaining work for that device.
+4. Start another round only for newly observed management IPs present in the inventory. Unobserved non-seeds are skipped. Empty, missing and rejected responses cannot identify eligible peers.
+5. Save one journal per completed device. Build a snapshot in inventory order, compute directed LLDP/CDP observations, render the offline report and publish the checksum last. The order in the progress display follows device completion time.
+6. Before analysis, re-read the plan and journals, hash each saved response, reparse it and compare generated data. Report verification also checks the HTML bytes. Replay performs no SSH connections.
+
+| File | Use |
+| --- | --- |
+| `plan.json` | Requested devices and datasets, source, parser versions and response limit |
+| `raw/<index>-<dataset>.bin` | Complete received body, possibly empty or unparsable. Zero-based inventory index |
+| `journal/<index>.json` | Completion record with command, status, time and digest per request |
+| `snapshot.json` | Materialized results, coverage, rows and directed observations |
+| `snapshot.sha256` | SHA-256 of the materialized snapshot |
+| `report.html` | Self-contained view of the parsed snapshot |
+
+All files in a run belong together. Keep a separate trusted copy of the digest if you need to detect a replaced run. A local digest cannot authenticate an untrusted source. Never publish real snapshots. Store them in a private local directory outside Git.
+
+## Reading gaps
+
+A complete device has accepted rows in every requested dataset. It does not establish the health of the device or coverage of unrequested features. A partial device has some usable results. A failed device has no accepted results, including the case where it was never observed. Check the dataset-level status for the reason.
+
+| Example | Meaning |
+| --- | --- |
+| `unknown_host_key`, `host_key_mismatch` | Resolve identity out of band. The collector did not submit a password. |
+| `timeout`, `disconnected`, `pager`, `output_limit` | The session did not provide a trusted response boundary within the chosen limits. |
+| `session_aborted` | An earlier exchange ended that session. |
+| `not_observed` | No eligible neighbor management address triggered this non-seed. |
+| `empty_output`, `unrecognized_output`, `incomplete_output`, `ambiguous_output` | No reliable row set for this command. Check stored evidence and the parser's documented scope. |
+| `interrupted` | Recovery found no committed journal for this device. |
+
+A management address and an inconsistent known name leave the match unresolved. An exact name can match when no management IP is advertised. Address conflicts stay visible. A missing local port cannot establish a port-to-port link. The topology view only pairs reciprocal reports when both port labels match exactly. Separate addresses can represent one chassis. A shared name alone cannot disambiguate multiple candidates.
+
+## Validation
+
+Run the test suite offline from a checkout with the locked dependencies installed. Two JavaScript logic tests also use Node.js when available. The window tests need Tk and a working desktop.
+
+```powershell
+uv run --locked python -m unittest discover -s tests -t . -v
+```
+
+The [optional corpus verification](catalog.md#reproduce-the-corpus-check) additionally requires the pinned public NTC source repository and PyYAML. Tests use a localhost-only SSH simulator with ephemeral keys. The demo uses documentation addresses and adapted public examples. No real network credentials are required.
+
+## Limits to qualify in a lab
+
+- Validate prompt framing, terminal dimensions, authorization, paging and timeouts on the exact target releases. Prompt recognition and table completeness are heuristic.
+- Compare sanitized raw responses with the rows and directional links, including inconsistent counts and duplicate identities. A result describes the supplied evidence only.
+- Measure memory and disk on representative inventories. The current implementation holds parsed rows in memory and caps the serialized snapshot at 128 MiB. Maximum worker and inventory settings are input limits, not measured capacity.
+- Unimplemented areas include native vendor API collection, automatic platform detection, private appliance compatibility, distributed workers, broader technology and vendor coverage, scheduled service operation and end-to-end forwarding simulation.

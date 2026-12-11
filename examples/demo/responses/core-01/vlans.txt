@@ -1,0 +1,5 @@
+VLAN Name                             Status    Ports
+---- -------------------------------- --------- -------------------------------
+1    default                          active    Eth1/1, Eth1/2, Eth1/3
+10   Management                       active    Eth1/1, Eth1/2, Eth1/3
+20   Office                           active    Eth1/1, Eth1/2, Eth1/3
