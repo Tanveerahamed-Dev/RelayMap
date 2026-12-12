@@ -18,6 +18,9 @@ from .discovery import Eligibility, trail
 from .inventory import Device, checked_subdir, inventory, read_file, read_json
 from .journal import OFFLINE, reconstruct
 from .pages import compact, manifest_value
+from .refresh import carried, previous
+from .refresh import prepare as refresh_selection
+from .refresh import validate as validate_refresh
 from .report import render
 from .scopes import VIA_PREFIX, name_of
 from .storage import local_folder
@@ -204,7 +207,8 @@ def _build(plan, records, finished):
     data = {**plan, "finished": finished, "devices": records, "links": links(records)}
     if plan["schema"] == 3:
         devices = inventory({"devices": plan["inventory"]})
-        data["discovery"] = trail(devices, records, recovery=plan["source"] == "recovery")
+        data["discovery"] = trail(devices, records, recovery=plan["source"] == "recovery",
+                                  refresh=plan.get("refresh"))
     return data
 
 
@@ -251,14 +255,18 @@ def continuation(root, devices, *, expected=None, source=None, limit=None):
         raise ValueError("collection source differs from the recovered plan")
     if limit is not None and limit < prior["max_bytes"]:
         raise ValueError("byte limit smaller than the recovered plan")
-    if not any(d["session"]["error"] == "interrupted" for d in prior["devices"]):
+    history={int(key):prior["devices"][int(key)] for key in previous(prior)}
+    if not any(d["session"]["error"] == "interrupted" for i,d in enumerate(prior["devices"]) if i not in history):
         raise ValueError("recovery has no interrupted devices")
     kept = {i: r for i, r in enumerate(prior["devices"])
-            if r["depth"] is not None and r["session"]["stage"] != "interrupted"}
+            if i not in history and r["depth"] is not None and r["session"]["stage"] != "interrupted"}
     # Every inherited non-seed must be justified by a prior complete device
     # transaction. Never allow an unsealed partial response to create scope.
     permitted = {d.host for d in devices if d.seed}
     policy = Eligibility(devices)
+    if prior.get("refresh",{}).get("allow_retained_discovery"):
+        for old in history.values():
+            permitted.update(policy.accepted(old))
     for level in sorted({r["depth"] for r in kept.values()}):
         batch = [r for r in kept.values() if r["depth"] == level]
         if any(r["host"] not in permitted for r in batch):
@@ -268,7 +276,9 @@ def continuation(root, devices, *, expected=None, source=None, limit=None):
     info = {"parent_id": prior["id"], "parent_sha256": digest(encode(prior)),
             "original_source": prior["original_source"],
             "retained": {str(i): digest(encode(r)) for i, r in kept.items()}}
-    return info, kept
+    if "refresh" in prior:
+        info["refresh"]=prior["refresh"]
+    return info, {**history,**kept}
 
 
 def _bounded_batch(pool, indices, workers, submit, stop):
@@ -289,24 +299,22 @@ def _bounded_batch(pool, indices, workers, submit, stop):
 
 
 def run(devices: list[Device], source, out: Path, *, workers=4, limit=4 << 20, progress=None, stop=None,
-        resume=None, expected=None):
+        resume=None, expected=None, refresh=None, selected=(), allow_retained=False):
     """Process seeds first. Evidence sources can select only listed non-seeds."""
     try:
-        return _run(devices,source,out,workers,limit,progress,stop,resume,expected)
+        return _run(devices,source,out,workers,limit,progress,stop,resume,expected,refresh,selected,allow_retained)
     finally:
         if isinstance(source,BoundNetwork):
             source.close()
 
 
-def _run(devices,source,out,workers,limit,progress,stop,resume,expected):
+def _run(devices,source,out,workers,limit,progress,stop,resume,expected,refresh,selected,allow_retained):
     devices = inventory({"devices": [d.record() for d in devices]})
     if (type(workers) is not int or not 1 <= workers <= 32
             or type(limit) is not int or not 1 <= limit <= MAX_BODY):
         raise ValueError("workers must be 1..32 and bytes must be 1..16777216")
     if source.mode == "ssh" and any(d.transport != "ssh" for d in devices):
         raise ValueError("HTTPS devices require the network source")
-    if source.mode not in OFFLINE and any(d.transport == "ssh" for d in devices) and not source.pins:
-        raise ValueError("a known-hosts file is required for SSH")
     if source.mode == "toolkit" and any(d.platform not in {"cisco_ios", "cisco_nxos"} for d in devices):
         raise ValueError("toolkit import requires Cisco profiles")
     plan = {"schema": 3, "id": uuid.uuid4().hex, "started": timestamp(),
@@ -316,11 +324,23 @@ def _run(devices,source,out,workers,limit,progress,stop,resume,expected):
     if source.mode not in OFFLINE:
         plan["settings"].update(exchange_seconds=source.timeout, ssh_login_seconds=source.login_timeout)
     kept = {}
+    if refresh is not None and resume is not None:
+        raise ValueError("choose either refresh or continuation")
+    if refresh is None and (selected or allow_retained):
+        raise ValueError("a selection or prior evidence permission requires a refresh parent")
     if resume is not None:
         plan["continuation"], kept = continuation(
             resume, devices, expected=expected, source=source.mode, limit=limit)
+        if "refresh" in plan["continuation"]:
+            plan["refresh"]=plan["continuation"].pop("refresh")
+    elif refresh is not None:
+        plan["refresh"],kept=refresh_selection(refresh,devices,selected,expected=expected,
+                                               source=source.mode,limit=limit,allow_retained=allow_retained)
     elif expected is not None:
         raise ValueError("an expected parent digest requires a continuation")
+    if (source.mode not in OFFLINE and any(d.transport=="ssh" and i not in kept
+                                            for i,d in enumerate(devices)) and not source.pins):
+        raise ValueError("a known-hosts file is required for SSH")
     if isinstance(source,BoundNetwork):
         source.bindings.check(devices,kept)
     elif source.mode not in OFFLINE and uses_accounts(devices):
@@ -331,20 +351,45 @@ def _run(devices,source,out,workers,limit,progress,stop,resume,expected):
     (out / "journal").mkdir()
     (out / "tables").mkdir()
     metadata = encode(plan)
-    write(out / "plan.json", metadata)
+    if len(metadata)>8<<20:
+        raise ValueError("plan exceeds the replay limit, split the inventory")
+    # A refresh cannot start until its retained responses have been copied
+    # and checked. A partially prepared copy cannot be resumed as a full run.
+    refreshing="refresh" in plan
+    marker=out/("preparing.json" if refreshing else "plan.json")
+    write(marker, metadata)
     estimated = len(metadata)
     plan_hash = digest(metadata)
-    pending = set(range(len(devices)))
+    history={int(i) for i in previous(plan)}
+    pending = set(range(len(devices)))-history
     records = [None] * len(devices)
     allowed = {d.host for d in devices if d.seed}
     policy = Eligibility(devices)
     if stop is None:
         stop = threading.Event()
     depth = 0
+    earlier=set()
     for i, prior in kept.items():
         if stop.is_set():
             raise InterruptedError
-        _copy_record(resume, out, i, prior, limit)
+        _copy_record(resume if resume is not None else refresh, out, i, prior, limit)
+        if i in history:
+            if digest(encode(prior))!=previous(plan)[str(i)]:
+                raise ValueError("copied evidence differs from refresh parent")
+            records[i]=prior
+            estimated+=len(encode(prior))
+            if plan["refresh"]["allow_retained_discovery"]:
+                earlier.update(policy.accepted(prior))
+    if refreshing:
+        if estimated>MAX_MANIFEST:
+            raise ValueError("retained evidence exceeds the manifest limit")
+        marker.rename(out/"plan.json")
+        if progress:
+            for i in sorted(history):
+                progress(i,records[i])
+        if not any(devices[i].seed for i in pending):
+            allowed.update(earlier)
+            depth=1
 
     def submit(executor, index):
         return executor.submit(_acquire, out, index, devices[index], source, limit, depth, stop, plan_hash)
@@ -375,6 +420,8 @@ def _run(devices,source,out,workers,limit,progress,stop,resume,expected):
                     if progress:
                         progress(index, record)
                     allowed.update(policy.accepted(record))
+                if depth==0:
+                    allowed.update(earlier)
                 if depth is not None:
                     depth += 1
         except BaseException:
@@ -419,6 +466,8 @@ def _validate_plan(plan):
                 or not re.fullmatch("[0-9a-f]{32}", plan["recovered_from"])):
             raise ValueError("invalid recovery origin")
     schema = plan["schema"]
+    if schema==3 and "refresh" in plan:
+        fields.add("refresh")
     if schema == 3 and "continuation" in plan:
         fields.add("continuation")
         origin = plan["continuation"]
@@ -437,7 +486,7 @@ def _validate_plan(plan):
         _check_settings(plan)
         if schema == 2:
             versions["relaymap"] = "0.2.0"
-        elif plan["versions"].get("relaymap") in ("0.3.0","0.4.0","0.5.0"):
+        elif plan["versions"].get("relaymap") in ("0.3.0","0.4.0","0.5.0","0.6.0"):
             versions["relaymap"] = plan["versions"]["relaymap"]
     elif schema == 1:
         versions["relaymap"] = "0.1.0"
@@ -445,7 +494,11 @@ def _validate_plan(plan):
             or not re.fullmatch("[0-9a-f]{32}", plan["id"])):
         raise ValueError("invalid snapshot plan")
     devices = inventory({"devices": plan["inventory"]})
-    if uses_accounts(devices) and (schema!=3 or versions["relaymap"]!=__version__):
+    if "refresh" in plan:
+        if versions["relaymap"]!=__version__:
+            raise ValueError("selective collection requires a compatible collector")
+        validate_refresh(plan,devices)
+    if uses_accounts(devices) and (schema!=3 or versions["relaymap"] not in ("0.6.0",__version__)):
         raise ValueError("account selection requires the current collector")
     scoped = any(any(name_of(k) for k in d.datasets) or
                  any(name_of(v, VIA_PREFIX) for v in d.via) or
@@ -468,9 +521,12 @@ def _reconstruct(root, plan, require_all):
     raw = checked_subdir(root, "raw")
     journal = checked_subdir(root, "journal")
     records = []
+    retained=carried(plan)
     for i, device in enumerate(devices):
         path = journal / f"{i}.json"
         if not require_all and not path.exists(follow_symlinks=False):
+            if str(i) in previous(plan):
+                raise ValueError("a retained refresh journal is missing")
             progress = path.with_suffix(".progress")
             if schema == 3 and progress.exists(follow_symlinks=False):
                 partial = _progress(progress, plan_hash, i)
@@ -484,7 +540,7 @@ def _reconstruct(root, plan, require_all):
             record = reconstruct(raw, i, device, plan, d)
             if schema == 3:
                 compact(root / "tables", i, record, create=False)
-            retained_hash = plan.get("continuation", {}).get("retained", {}).get(str(i))
+            retained_hash = retained.get(str(i))
             if retained_hash is not None and digest(encode(record)) != retained_hash:
                 raise ValueError("inherited device differs from its original receipt")
             records.append(record)
@@ -523,6 +579,8 @@ def _reconstruct(root, plan, require_all):
 def recover(root: Path, out: Path):
     """Create a separate offline snapshot. Never retry authentication or trust a partial body."""
     local_folder(root)
+    if not (root/"plan.json").exists(follow_symlinks=False) and (root/"preparing.json").exists(follow_symlinks=False):
+        raise ValueError("retained copy did not finish, start a new refresh from the verified parent")
     if (root / "snapshot.sha256").exists(follow_symlinks=False):
         raise ValueError("snapshot was sealed, use replay")
     try:

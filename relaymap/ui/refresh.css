@@ -1,0 +1,15 @@
+#ageNotice[hidden] {display:none}
+.ageNotice {margin:0 0 16px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;
+            gap:4px 18px;border-radius:11px;border:1px solid #e6d4b2;background:#fffbf2;padding:15px 19px;color:#503b1e}
+.ageNotice div,.ageProof {display:flex;flex-wrap:wrap;align-items:center;gap:8px 15px}
+.ageNotice p {grid-column:1/-1;font-size:12px;line-height:1.6;margin:0;color:#6f552e}
+.ageNotice span,.ageProof span {font-size:12px}
+.ageProof {padding:0 0 13px;margin:0 0 16px;border-bottom:1px solid #e1e8ed}
+.priorWarning,.olderDevice::after {color:#865214}
+.olderDevice::after {content:' · earlier';font-size:11px;font-weight:500}
+@media(max-width:660px) {
+  .ageNotice {grid-template-columns:1fr;padding:12px;justify-items:start}
+  .ageNotice button {grid-row:3}
+  #custom .toolForm {display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch}
+  #custom .toolForm input,#custom .toolForm select {min-width:0;width:100%}
+}

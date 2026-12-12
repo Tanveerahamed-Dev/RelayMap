@@ -14,6 +14,7 @@ from .checks import evaluate, validate_rules
 from .connections import connections
 from .engine import Files, digest, encode, run, verify, write
 from .inventory import inventory, read_file, read_json
+from .refresh import assert_lineage, context, coverage
 from .report import workspace
 
 MAX_VIEW = 512 << 20
@@ -103,24 +104,37 @@ def _receipt(snapshot):
             "sha256": digest(encode(snapshot))}
 
 
-def _save(out, after, before, rules):
+def _summaries(after, before, rules):
     results = [r for device in after["devices"] for r in device["results"]]
     info = {"current": _receipt(after), "incomplete": connections(after)["incomplete"],
             "parsed": sum(r["status"] == "ok" for r in results), "requested": len(results)}
+    info.update(context(after))
+    delta=assessment=None
+    if "refresh" in after:
+        info["current_coverage"]=coverage(after)
     if before is not None:
         info["baseline"] = _receipt(before)
+        if after.get("refresh",{}).get("parent_id")==before["id"]:
+            info["lineage"]=assert_lineage(before,after)
         delta = changes(before, after)
         info["changes"] = delta["summary"]
         info["caveats"] = delta["caveats"]
         info["incomplete"] |= bool(delta["caveats"])
-        write(out / "changes.json", encode(delta))
     if rules is not None:
         validate_rules(rules)
         assessment = evaluate(after, rules)
         info["checks"] = assessment["summary"]
         info["incomplete"] |= bool(assessment["summary"].get("unknown"))
-        write(out / "checks.json", encode(rules))
-        write(out / "evaluations.json", encode(assessment))
+    return info,delta,assessment
+
+
+def _save(out, after, before, rules):
+    info,delta,assessment=_summaries(after,before,rules)
+    if delta is not None:
+        write(out/"changes.json",encode(delta))
+    if assessment is not None:
+        write(out/"checks.json",encode(rules))
+        write(out/"evaluations.json",encode(assessment))
     body = workspace(after, before, checks=rules).encode()
     if len(body) > MAX_VIEW:
         raise ValueError("workspace exceeds view limit, select a smaller inventory")
@@ -142,15 +156,16 @@ def build_workspace(current, out, *, before=None, rules=None):
     return _save(out, after_record, prior, conditions)
 
 
-def build_lab(out, *, stop=None, progress=None):
+def build_lab(out, *, stop=None, progress=None, refresh=False):
     """Two independent, isolated file imports. A missing after file stays missing."""
     with lab_assets() as assets:
         spec = inventory(read_json(assets / "inventory.json"))
         rules = read_json(assets / "checks.json")
         validate_rules(rules)
         out.mkdir(parents=True, exist_ok=False, mode=0o700)
-        for period in ("before", "after"):
-            run(spec, Files(assets / period), out / period, stop=stop, progress=progress)
+        run(spec,Files(assets/"before"),out/"before",stop=stop,progress=progress)
+        run(spec,Files(assets/"after"),out/"after",stop=stop,progress=progress,
+            refresh=out/"before" if refresh else None,selected=("core-01","border-01") if refresh else ())
     return _save(out, verify(out / "after"), verify(out / "before"), rules)
 
 
@@ -164,14 +179,12 @@ def verify_lab(folder):
     if not isinstance(receipt, dict):
         raise TypeError("invalid workspace receipt")
     data = workspace(current, earlier, checks=rules).encode()
-    if (receipt.get("current") != _receipt(current) or receipt.get("baseline") != _receipt(earlier)
-            or digest(data) != receipt.get("report_sha256")
-            or read_file(folder / "report.html", MAX_VIEW) != data
-            or read_file(folder / "changes.json", MAX_VIEW) != encode(changes(earlier, current))
-            or read_file(folder / "evaluations.json", MAX_VIEW) != encode(evaluate(current, rules))):
+    expected,delta,assessment=_summaries(current,earlier,rules)
+    expected["report_sha256"]=digest(data)
+    if "refresh" in current and ("lineage" not in expected or receipt.get("lineage")!=expected["lineage"]):
+        raise ValueError("invalid refresh lineage")
+    if (encode(receipt)!=encode(expected) or read_file(folder / "report.html", MAX_VIEW) != data
+            or read_file(folder / "changes.json", MAX_VIEW) != encode(delta)
+            or read_file(folder / "evaluations.json", MAX_VIEW) != encode(assessment)):
         raise ValueError("paired workspace differs from its records")
-    results = [r for d in current["devices"] for r in d["results"]]
-    if (receipt.get("parsed") != sum(r["status"] == "ok" for r in results)
-            or receipt.get("requested") != len(results)):
-        raise ValueError("invalid coverage totals")
     return receipt

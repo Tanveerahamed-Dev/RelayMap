@@ -6,6 +6,7 @@ from collections import Counter
 from .accounts import assignment
 from .analysis import _state
 from .facts import identity
+from .refresh import context, retained_names
 
 # Only the time fields listed here can be classified as timer-only drift.
 # The standard compare command still shows the exact, unmodified record deltas.
@@ -62,6 +63,7 @@ def changes(before, after):
     old, new = _index(before), _index(after)
     summary = Counter()
     inventory, comparisons = [], []
+    retained=retained_names(after)
     limited=any(s.get("controller",{}).get("incomplete") for s in (before,after))
     for address in sorted(old.keys() | new.keys()):
         first, second = old.get(address), new.get(address)
@@ -96,7 +98,9 @@ def changes(before, after):
                       "dataset": key, "before": prior, "after": current,
                       "before_sha256": left["sha256"] if left else None,
                       "after_sha256": right["sha256"] if right else None}
-            if prior != "ok" or current != "ok":
+            if second["name"] in retained:
+                result["kind"]="not_refreshed"
+            elif prior != "ok" or current != "ok":
                 if prior == "ok":
                     result["kind"] = "coverage_lost"
                 elif current == "ok":
@@ -119,6 +123,10 @@ def changes(before, after):
             comparisons.append(result)
             summary[result["kind"]] += 1
     caveats = []
+    if retained:
+        caveats.append("retained_evidence")
+    if retained_names(before):
+        caveats.append("mixed_baseline")
     if any(item["kind"]=="account_assignment_changed" for item in inventory):
         caveats.append("account_assignment_changed")
     if limited:
@@ -129,6 +137,6 @@ def changes(before, after):
         caveats.append("inventory_scope_changed")
     if any(summary[k] for k in ("coverage_lost", "coverage_gained", "unknown")):
         caveats.append("partial_comparison")
-    return {"before": before["id"], "after": after["id"],
+    return {"before": before["id"], "after": after["id"],**context(after),
             "before_time": before["finished"], "after_time": after["finished"],
             "caveats": caveats, "inventory": inventory, "summary": dict(summary), "datasets": comparisons}

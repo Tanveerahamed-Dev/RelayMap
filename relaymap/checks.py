@@ -11,6 +11,7 @@ import textfsm
 from .catalog import COMMANDS, template_files
 from .facts import inventory_facts, observed
 from .meraki_contract import DATASETS, FIELDS, PROFILE
+from .refresh import context, retained_names
 from .scopes import name_of, route_command
 from .topology import circuits
 
@@ -124,6 +125,7 @@ def evaluate(snapshot, document):
     """Evaluate only the declared local columns. Unknown coverage cannot pass."""
     review = []
     by_name = {d["name"]: d for d in snapshot["devices"]}
+    retained=retained_names(snapshot)
     for rule in validate_rules(document):
         targets = rule.get("devices") or [n for n, d in by_name.items() if d["platform"] == rule["platform"]]
         for name in targets or [None]:
@@ -131,9 +133,11 @@ def evaluate(snapshot, document):
             item = {"name": rule["name"], "device": name, "dataset": rule["dataset"], "column": rule["column"]}
             if device is None or device["platform"] != rule["platform"]:
                 review.append({**item, "state": "unknown", "reason": "outside_snapshot_scope"})
+            elif name in retained:
+                review.append({**item,"state":"unknown","reason":"not_refreshed"})
             else:
                 review.append({**item, **_evaluate(device, rule)})
-    return {"snapshot": snapshot["id"], "source": snapshot["source"], "checks": document["checks"],
+    return {"snapshot": snapshot["id"], "source": snapshot["source"], "checks": document["checks"],**context(snapshot),
             "summary": dict(Counter(r["state"] for r in review)), "evaluations": review}
 
 
@@ -191,6 +195,7 @@ def assurance(snapshot, facts=None):
                                          "dataset": "neighbors" if "controller" in snapshot else r["protocol"].lower(),
                                          "row": r.get("row"), "sha256": r["sha256"]} for r in inputs]})
     return {"snapshot": snapshot["id"], "source": snapshot["source"], "dataset_coverage": dict(counts),
+            **context(snapshot),
             "gaps": gaps, "review": issues,
             "evaluated": {"interface_rows": len(facts["interfaces"]), "peer_rows": len(facts["peers"]),
                           "neighbor_pairs": len(pairs), "identity_records": len(facts["devices"])},

@@ -68,6 +68,7 @@ uv run --isolated --no-project --with playwright python tests/check_report_brows
 | Encrypted SSH loopback | Ten profiles returned 1,073 expected rows across 127 fixed selections. The same NX-OS and EOS fixtures were also delivered over loopback HTTPS. Neither establishes device compatibility. |
 | Parser corpus | 356 full examples matched pinned YAML, 21 were refused, and five separate excerpts passed. Wrong-dataset checks rejected 6,061 combinations. See the [original cases](catalog.md#reproduce-the-corpus-check) and [extended cases](profiles.md#what-was-checked). |
 | [Routing scopes](routing-scopes.md) | Each named request requires a matching inventory observation. Ten named route sections matched 105 rows. A section with no expected records remained unverified. |
+| [Selective refresh](refresh.md) | A 96-device synthetic file run replaced only two transactions, preserved 94 parent records and replayed 1,152,000 distinct MAC rows. A separate loopback test verified device and account selection. |
 | Recovery and evidence | A simulated interruption during the final checksum write is recoverable. Altered response bytes, parsed rows, journals and HTML are rejected by replay. |
 | Offline report | Browser checks cover 1420 × 915 and 390 × 844 layouts, filtering, refocusing, LLDP and MAC evidence, and the missing capture. Only the local report file is requested. |
 

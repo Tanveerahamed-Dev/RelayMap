@@ -96,19 +96,26 @@ class Eligibility:
         return {address for address, evidence in self.decisions(record) if not evidence["conflict"]}
 
 
-def trail(devices, records, *, recovery=False):
+def trail(devices, records, *, recovery=False, refresh=None):
     """Recompute the first eligible round and keep bounded provenance for each target."""
     policy = Eligibility(devices)
     causes = {addr: [] for addr in policy.by_host}
     conflicts = Counter()
     totals = Counter()
     earliest = {}
-    for source in records:
+    history=(refresh or {}).get("retained",{})
+    for index,source in enumerate(records):
+        old=str(index) in history
+        if old and not refresh["allow_retained_discovery"]:
+            continue
         for address, proof in policy.decisions(source):
             if proof["conflict"]:
                 conflicts[address] += 1
                 continue
-            level = proof["depth"] + 1
+            level = 1 if old else proof["depth"] + 1
+            if old:
+                proof.update(basis="retained",origin=refresh["origins"][str(index)]["id"],
+                             original_depth=proof["depth"],depth=None)
             if address not in earliest or level < earliest[address]:
                 earliest[address] = level
                 causes[address].clear()
@@ -118,7 +125,13 @@ def trail(devices, records, *, recovery=False):
                 if len(causes[address]) < MAX_REASONS:
                     causes[address].append(proof)
     result = []
-    for device, record in zip(devices, records, strict=True):
+    for index,(device, record) in enumerate(zip(devices, records, strict=True)):
+        if str(index) in history:
+            result.append({"device":device.name,"host":device.host,"round":None,"reason":"retained",
+                           "eligible_via":[],"conflicts":0,"eligible_rows":0,"evidence":[],
+                           "origin":refresh["origins"][str(index)]["id"],
+                           "original_round":record["depth"]+1 if record["depth"] is not None else None})
+            continue
         expected = 0 if device.seed else earliest.get(device.host)
         actual = record["depth"]
         if actual != expected and not recovery:

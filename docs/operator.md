@@ -26,6 +26,8 @@ Only `name`, `host` and `platform` are mandatory. Separate dataset keys with a v
 
 ## Connect
 
+To update a subset of a verified device run, open **Selective refresh** and choose the parent snapshot. The [refresh guide](refresh.md) explains which responses may qualify a conditional target and how to distinguish retained evidence.
+
 1. Choose **Live collection**, select the inventory and choose a private local output folder. Only collect from devices that you administer or have approval to inspect.
 2. Provide trusted OpenSSH host keys for SSH targets. HTTPS uses verified server certificates. If needed, select a local CA bundle. See [vendor API evidence and limits](vendor-api.md).
 3. Choose **Review plan**. Read the IPs, trust checks, transports, conditional branches, session effects and exact operational commands. Enter each selected read-only login. After reviewing the last group click **Connect and collect**.

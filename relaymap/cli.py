@@ -33,7 +33,19 @@ from .inventory import identify, read_file, read_json
 from .jobs import inspect_result, job_status, preview
 from .paths import adjacency, route_candidates
 from .preflight import inspect_local
+from .refresh import assert_lineage, context, coverage, freshness, previous
+from .refresh import prepare as refresh_selection
 from .workspace import build_lab, build_routing_demo, build_workspace
+
+
+def _parents(parser):
+    original=parser.add_mutually_exclusive_group()
+    original.add_argument("--continue-from",type=Path,help="verified interrupted recovery for this inventory")
+    original.add_argument("--refresh-from",type=Path,help="verified device snapshot to refresh into a new folder")
+    parser.add_argument("--select",action="append",default=[],metavar="DEVICE",help="exact device name, repeat for each selection")
+    parser.add_argument("--allow-retained-discovery",action="store_true",
+                        help="allow observations from unselected baseline devices to qualify selected non-seeds")
+    parser.add_argument("--parent-sha256",help="separately retained digest of the parent snapshot")
 
 
 def _parser():
@@ -59,14 +71,19 @@ def _parser():
     readiness.add_argument("inventory",type=Path)
     readiness.add_argument("--known-hosts",type=Path)
     readiness.add_argument("--ca-file",type=Path)
-    readiness.add_argument("--continue-from",type=Path)
-    readiness.add_argument("--parent-sha256")
+    _parents(readiness)
+    parent=sub.add_parser("freshness",help="show current and earlier evidence and optionally verify the parent")
+    parent.add_argument("snapshot",type=Path)
+    parent.add_argument("--parent",type=Path)
+    parent.add_argument("--parent-sha256")
+    parent.add_argument("--expected")
     state = sub.add_parser("status", help="read durable progress without contacting devices")
     state.add_argument("run", type=Path)
     reason = sub.add_parser("discovery", help="inspect the evidence for each listed non-seed")
     reason.add_argument("snapshot", type=Path)
     lab = sub.add_parser("lab", help="replay two simulated multi-vendor runs offline")
     lab.add_argument("--out", type=Path, required=True)
+    lab.add_argument("--refresh",action="store_true",help="refresh only the core and border in the follow-up")
     routing = sub.add_parser("routing-demo", help="exercise two overlapping IPv4 routing scopes offline")
     routing.add_argument("--out", type=Path, required=True)
     routing.add_argument("--accounts",action="store_true",help="include example labels and login methods, still offline")
@@ -108,8 +125,7 @@ def _parser():
     ]:
         p = sub.add_parser(action, help=message)
         p.add_argument("inventory", type=Path)
-        p.add_argument("--continue-from", type=Path, help="verified interrupted recovery with this exact inventory")
-        p.add_argument("--parent-sha256", help="trusted SHA-256 of the recovery snapshot")
+        _parents(p)
         if action == "plan":
             continue
         if action == "collect":
@@ -174,12 +190,18 @@ def _summary(path, snapshot):
     if "continuation" in snapshot:
         info["parent"] = snapshot["continuation"]["parent_id"]
         info["retained"] = len(snapshot["continuation"]["retained"])
+    if "refresh" in snapshot:
+        current=coverage(snapshot)
+        info.update(**context(snapshot),mixed_times=bool(current["earlier_devices"]),current_coverage=current,
+                    selected_devices=current["current_devices"],selected_datasets=current["requested"],
+                    selected_parsed=current["parsed"])
     controller = snapshot.get("controller", {})
     if controller:
         info.update(controller_requests=len(controller["requests"]), review_items=len(controller["issues"]),
                     incomplete=controller["incomplete"], halt=controller["halt"])
     _print(info)
-    return 0 if ok == len(results) and snapshot["source"] != "recovery" and not controller.get("incomplete") else 2
+    return 0 if (ok == len(results) and snapshot["source"] != "recovery" and
+                 not controller.get("incomplete") and not previous(snapshot)) else 2
 
 
 def _meraki(args):
@@ -217,16 +239,24 @@ def _meraki(args):
     return _summary(args.out,verify(args.out))
 
 
-def _bound_source(devices,args,needs_tls):
-    """Resolve only the accounts needed by this exact, reviewed continuation."""
+def _retained(devices,args,kind,limit=None):
+    if args.continue_from:
+        info,kept=continuation(args.continue_from,devices,expected=args.parent_sha256,source=kind,limit=limit)
+        if info.get("refresh",{}).get("allow_retained_discovery"):
+            print("This continuation uses retained baseline observations for selected conditional devices.",file=sys.stderr)
+    elif args.refresh_from:
+        info,kept=refresh_selection(args.refresh_from,devices,args.select,expected=args.parent_sha256,
+                                     source=kind,limit=limit,allow_retained=args.allow_retained_discovery)
+    else:
+        return ()
+    args.parent_sha256=info["parent_sha256"]
+    return tuple(kept)
+
+
+def _bound_source(devices,args,retained):
+    """Prompt only for current assignments after validation of an optional parent."""
     if args.username is not None:
         raise ValueError("omit --username for named accounts and SSH keys")
-    retained=()
-    if args.continue_from:
-        parent,kept=continuation(args.continue_from,devices,expected=args.parent_sha256,
-                                 source="network" if needs_tls else "ssh",limit=args.max_bytes)
-        args.parent_sha256=parent["parent_sha256"]
-        retained=tuple(kept)
     logins={}
     try:
         with warnings.catch_warnings():
@@ -256,21 +286,36 @@ def _bound_source(devices,args,needs_tls):
 def _execute(args):
     if args.action == "meraki":
         return _meraki(args)
+    if args.action=="freshness":
+        snap=verify(args.snapshot,expected=args.expected)
+        if snap["schema"]!=3:
+            raise ValueError("freshness requires a device snapshot with transaction timing")
+        if args.parent_sha256 and not args.parent:
+            raise ValueError("provide the parent directory as well as its digest")
+        parent=None
+        if args.parent:
+            parent=assert_lineage(verify(args.parent,expected=args.parent_sha256),snap)
+        rows=freshness(snap)
+        _print({"snapshot":snap["id"],"source":snap["source"],**context(snap),"devices":rows,
+                "verified_parent":parent})
+        return 2 if snap["source"]=="recovery" or any(r["status"]!="complete" for r in rows
+                                                       if r["basis"]!="retained") else 0
     if args.action == "routing-demo":
         return _summary(args.out,build_routing_demo(args.out,accounts=args.accounts))
     if args.action == "discovery":
         snap = verify(args.snapshot)
         if "discovery" not in snap:
             raise ValueError("no discovery trail in this earlier format")
-        _print({"snapshot": snap["id"], "discovery": snap["discovery"]})
-        return 2 if any(r["round"] is None or r["conflicts"] for r in snap["discovery"]) else 0
+        _print({"snapshot": snap["id"], "discovery": snap["discovery"], **context(snap)})
+        return 2 if any((r["round"] is None and r["reason"]!="retained") or r["conflicts"]
+                        for r in snap["discovery"]) else 0
     if args.action == "status":
         result = job_status(args.run)
         _print(result)
         return 0 if result["state"] == "verified" and not result.get("incomplete") else 2
     if args.action in {"lab", "workspace"}:
         if args.action == "lab":
-            info = build_lab(args.out)
+            info = build_lab(args.out,refresh=args.refresh)
         else:
             info = build_workspace(args.current, args.out, before=args.before, rules=args.rules)
         _print({**info, "report": str((args.out / "report.html").resolve())})
@@ -301,17 +346,20 @@ def _execute(args):
     if args.action == "inventory":
         snap = verify(args.snapshot)
         facts = inventory_facts(snap)
-        _print(facts if not args.table else {"snapshot": snap["id"], args.table: facts[args.table]})
+        _print({**(facts if not args.table else {"snapshot": snap["id"], args.table: facts[args.table]}),
+                **context(snap)})
         return 2 if connections(snap)["incomplete"] else 0
     if args.action == "path":
-        result = adjacency(verify(args.snapshot), args.source, args.target, one_sided=args.one_sided)
-        _print(result)
-        return 0 if result["status"] == "reciprocal_chain" else 2
+        snap=verify(args.snapshot)
+        result = adjacency(snap, args.source, args.target, one_sided=args.one_sided)
+        _print({**result,**context(snap)})
+        return 0 if result["status"] == "reciprocal_chain" and not previous(snap) else 2
     if args.action == "explain":
-        result = route_candidates(verify(args.snapshot), args.source, args.destination, args.vrf, max_hops=args.max_hops)
-        _print(result)
+        snap=verify(args.snapshot)
+        result = route_candidates(snap, args.source, args.destination, args.vrf, max_hops=args.max_hops)
+        _print({**result,**context(snap)})
         uncertain = any(b["stop"] not in {"connected_route", "local_route"} for b in result["branches"])
-        return 2 if result["truncated"] or uncertain or not result["branches"] else 0
+        return 2 if result["truncated"] or uncertain or not result["branches"] or previous(snap) else 0
     if args.action == "identify":
         _print({"matched_profile": identify(read_file(args.file, MAX_BODY))})
         return 0
@@ -337,13 +385,14 @@ def _execute(args):
         return 2 if result["coverage_gaps"] else 0
     if args.action == "locate":
         from .endpoint import locate
-        result = locate(verify(args.snapshot), args.query)
-        _print(result)
-        return 0 if result["status"] == "matched" else 2
+        snap=verify(args.snapshot)
+        result = locate(snap, args.query)
+        _print({**result,**context(snap)})
+        return 0 if result["status"] == "matched" and not previous(snap) else 2
     if args.action == "route":
         result = lookup(verify(args.snapshot), args.device, args.address, args.vrf)
         _print(result)
-        return 0 if result["status"] == "matched" else 2
+        return 0 if result["status"] == "matched" and result.get("basis")!="retained" else 2
     if args.action == "replay":
         replay = verify(args.snapshot, expected=args.expected, check_report=args.report is None)
         if args.report:
@@ -356,23 +405,25 @@ def _execute(args):
         return _summary(args.out, verify(args.out))
 
     devices = read_inventory(args.inventory)
-    if args.parent_sha256 and not args.continue_from:
-        raise ValueError("a parent digest requires a continuation")
+    if args.parent_sha256 and not (args.continue_from or args.refresh_from):
+        raise ValueError("a parent digest requires a continuation or refresh")
+    if not args.refresh_from and (args.select or args.allow_retained_discovery):
+        raise ValueError("--select and --allow-retained-discovery require --refresh-from")
     if args.action == "plan":
-        _print(preview(devices, args.continue_from, expected=args.parent_sha256))
+        _print(preview(devices,args.continue_from,expected=args.parent_sha256,refresh=args.refresh_from,
+                       selected=args.select,allow_retained=args.allow_retained_discovery))
         return 0
+    needs_tls=any(d.transport!="ssh" for d in devices)
+    kind="network" if needs_tls else "ssh"
+    retained=()
     if args.action=="preflight":
-        retained=()
-        if args.continue_from:
-            kind="network" if any(d.transport!="ssh" for d in devices) else "ssh"
-            _,kept=continuation(args.continue_from,devices,expected=args.parent_sha256,source=kind)
-            retained=tuple(kept)
+        retained=_retained(devices,args,kind)
         assessment=inspect_local(devices,known_hosts=args.known_hosts,ca_file=args.ca_file,retained=retained)
         _print(assessment)
         return 2 if assessment["attention"] else 0
     if args.action == "collect":
-        needs_pins = any(d.transport == "ssh" for d in devices)
-        needs_tls = any(d.transport != "ssh" for d in devices)
+        retained=_retained(devices,args,kind,args.max_bytes)
+        needs_pins=any(d.transport=="ssh" and i not in retained for i,d in enumerate(devices))
         if needs_pins and (not args.known_hosts or not args.known_hosts.is_file()):
             raise ValueError("a known-hosts file is required for SSH")
         if not needs_tls and args.ca_file:
@@ -383,7 +434,7 @@ def _execute(args):
         if args.out.exists():
             raise FileExistsError
         if uses_accounts(devices):
-            source=_bound_source(devices,args,needs_tls)
+            source=_bound_source(devices,args,retained)
         else:
             if not args.username or not args.username.strip():
                 raise ValueError("--username is required for single-password collection")
@@ -402,13 +453,17 @@ def _execute(args):
         if args.toolkit and any(d.platform not in {"cisco_ios", "cisco_nxos"} for d in devices):
             raise ValueError("toolkit import requires Cisco profiles")
         source = Files(args.folder, args.toolkit)
+        if args.refresh_from:
+            retained=tuple(i for i,d in enumerate(devices) if d.name not in args.select)
 
     def progress(i, record):
         count = sum(r["status"] == "ok" for r in record["results"])
-        print(f"Device {i + 1}  {record['status']}  {count}/{len(record['results'])}", file=sys.stderr)
+        state="retained" if i in retained else record["status"]
+        print(f"Device {i + 1}  {state}  {count}/{len(record['results'])}", file=sys.stderr)
 
     run(devices, source, args.out, workers=args.workers, limit=args.max_bytes, progress=progress,
-        resume=args.continue_from, expected=args.parent_sha256)
+        resume=args.continue_from,expected=args.parent_sha256,refresh=args.refresh_from,
+        selected=args.select,allow_retained=args.allow_retained_discovery)
     return _summary(args.out, verify(args.out))
 
 

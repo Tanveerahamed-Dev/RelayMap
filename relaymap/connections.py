@@ -3,6 +3,7 @@
 from collections import Counter
 
 from .accounts import DEFAULT, PASSWORD
+from .refresh import carried, previous
 
 
 def _outcome(device, session):
@@ -36,7 +37,7 @@ def connections(snapshot):
     rows = []
     grouped=any("account" in d for d in snapshot["devices"])
     accounts={}
-    retained = snapshot.get("continuation", {}).get("retained", {})
+    retained = carried(snapshot)
     for index, device in enumerate(snapshot["devices"]):
         session = device.get("session", {})
         results = device["results"]
@@ -57,6 +58,8 @@ def connections(snapshot):
         }
         if str(index) in retained:
             row.update(retained=True, prior_outcome=row["outcome"], outcome="retained")
+            if str(index) in previous(snapshot):
+                row.update(basis="retained",origin=snapshot["refresh"]["origins"][str(index)]["id"])
             summary[outcome] -= 1
             if not summary[outcome]:
                 del summary[outcome]
@@ -84,6 +87,6 @@ def connections(snapshot):
             **({"accounts":list(accounts.values())} if grouped else {}),
             "attempted": None if legacy or uncertain else sum(bool(r["attempted"]) for r in current),
             "authenticated": None if legacy or uncertain else sum(bool(r["authenticated"]) for r in current),
-            "incomplete": legacy or snapshot["source"] == "recovery" or
+            "incomplete": legacy or snapshot["source"] == "recovery" or bool(previous(snapshot)) or
                           snapshot.get("controller", {}).get("incomplete", False) or any(r["gaps"] for r in rows),
             "outcomes": dict(summary), "devices": rows}

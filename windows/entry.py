@@ -53,6 +53,11 @@ def check_desktop():
             if (verify_lab(folder) != info or info["changes"].get("rows_changed") != 6
                     or info["checks"] != {"pass": 3, "fail": 1, "unknown": 2}):
                 raise RuntimeError("Paired demo or intent checks differ from expected results")
+            subset=Path(destination)/"refresh-lab"
+            sample=build_lab(subset,refresh=True)
+            if (verify_lab(subset)!=sample or sample["changes"].get("not_refreshed")!=32
+                    or sample["lineage"]["retained_verified"]!=4):
+                raise RuntimeError("Selective refresh differs from expected results")
             dashboard = Path(destination) / "dashboard"
             with controller_assets() as assets:
                 scope = parse_scope(read_json(assets / "scope.json"))

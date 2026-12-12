@@ -10,6 +10,7 @@ from .checks import assurance, columns, evaluate, validate_rules
 from .connections import connections
 from .facts import inventory_facts
 from .pages import PagedRows, route_index
+from .refresh import freshness
 from .scopes import decision, name_of
 from .topology import circuits
 
@@ -44,6 +45,9 @@ def _project(snapshot, checks):
     data.update(_select(snapshot, "schema original_source recovered_from"))
     if snapshot.get("schema") == 3:
         data["discovery"] = snapshot.get("discovery", [])
+    if "refresh" in snapshot:
+        data["refresh"]=_select(snapshot["refresh"],"parent_id parent_sha256 parent_finished selected allow_retained_discovery")
+        data["freshness"]=freshness(snapshot)
     if snapshot.get("provider") == "meraki":
         data["provider"] = "meraki"
         data["scope"] = snapshot["scope"]
@@ -136,6 +140,11 @@ def workspace(snapshot, baseline=None, *, checks=None):
         style += "\n" + _asset("scopes.css")
     if any(s["connections"].get("accounts") for s in payload["runs"]):
         script += "\n" + _asset("accounts.js")
+    if any("refresh" in item for item in snapshots):
+        if any("controller" in item for item in snapshots) and _asset("receipts.js").splitlines()[0] not in script:
+            script += "\n"+_asset("receipts.js").replace("if (d.name!==name ||","if (snapshot.controller || d.name!==name ||")
+        script += "\n"+_asset("refresh.js")
+        style += "\n"+_asset("refresh.css")
     if packed_size:
         initializer = "const payload = JSON.parse($('snapshot').textContent);"
         if script.count(initializer) != 1:

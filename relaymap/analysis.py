@@ -7,6 +7,7 @@ from collections import Counter
 
 from .accounts import assignment
 from .endpoint import _mac
+from .refresh import context, retained_names
 from .routing import prefix, select_route_table
 
 
@@ -27,11 +28,15 @@ def compare(before, after):
     old = {d["name"]: d for d in before["devices"]}
     new = {d["name"]: d for d in after["devices"]}
     changes, gaps, same = [], [], 0
+    retained=retained_names(after)
     limited = any(s.get("controller", {}).get("incomplete") for s in (before, after))
     if limited:
         gaps.append({"device": None, "reason": "incomplete_controller_scope"})
     for name in sorted(old.keys() | new.keys()):
         left, right = old.get(name), new.get(name)
+        if name in retained:
+            gaps.append({"device":name,"reason":"not_refreshed"})
+            continue
         if not left or not right:
             gaps.append({"device": name, "reason": "scope_unverified" if limited else
                          "inventory_added" if right else "inventory_removed"})
@@ -58,7 +63,7 @@ def compare(before, after):
                 changes.append({**item, "before_sha256": a["sha256"], "after_sha256": b["sha256"],
                                 "removed": [json.loads(r) for r in (x - y).elements()],
                                 "added": [json.loads(r) for r in (y - x).elements()]})
-    return {"before": before["id"], "after": after["id"], "unchanged_datasets": same,
+    return {"before": before["id"], "after": after["id"], "unchanged_datasets": same,**context(after),
             "changed": changes, "not_comparable": gaps}
 
 
@@ -72,7 +77,9 @@ def lookup(snapshot, device_name, address, vrf=None):
     if device is None:
         raise ValueError("unknown device")
     routes, vrf, failure = select_route_table(device,vrf)
-    result = {"device": device_name, "address": str(target), "snapshot": snapshot["id"]}
+    result = {"device": device_name, "address": str(target), "snapshot": snapshot["id"],**context(snapshot)}
+    if device_name in retained_names(snapshot):
+        result["basis"]="retained"
     if failure:
         return {**result, "status":"unknown", **failure}
     if routes:
@@ -149,5 +156,5 @@ def find(snapshot, term, *, offset=0, limit=None):
                     if total >= offset and (limit is None or len(hits) < limit):
                         hits.append({**key, "sha256": result["sha256"], "row_number": n, "row": row})
                     total += 1
-    return {"snapshot": snapshot["id"], "hits": hits, "coverage_gaps": gaps, "total": total,
+    return {"snapshot": snapshot["id"], "hits": hits, "coverage_gaps": gaps, "total": total,**context(snapshot),
             "offset": offset, "next_offset": offset+len(hits) if offset+len(hits) < total else None}

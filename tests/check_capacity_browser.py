@@ -7,7 +7,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 
-def check(browser, target, total):
+def check(browser, target, total, retained=None):
     page = browser.new_page(viewport={"width":1440,"height":900}, offline=True)
     errors, requests = [], []
     page.on("pageerror", lambda e: errors.append(str(e)))
@@ -21,7 +21,7 @@ def check(browser, target, total):
     page.locator('#views [data-view="tables"]').click()
     page.locator('#filter').select_option('mac')
     assert page.locator("#count").inner_text() == f"{total:,} results"
-    for n in [1, 1024, 1025, total]:
+    for n in [1, 1024, 1025, *([retained] if retained else []), total]:
         value = f"{n:08x}"
         mac = f"0200.{value[:4]}.{value[4:]}"
         page.locator("#query").fill(mac)
@@ -30,6 +30,9 @@ def check(browser, target, total):
         page.locator("#table").get_by_text("Inspect", exact=True).first.click()
         assert mac in page.locator("#detail").inner_text()
         assert page.locator("#detail tbody tr").count() == 1
+        if retained:
+            expected="Retained" if retained==n else "Selected"
+            assert expected in page.locator("#ageProof").inner_text()
         page.keyboard.press("Escape")
     page.locator('#views [data-view="endpoint"]').click()
     page.locator("#endpointQuery").fill(mac)
@@ -48,12 +51,13 @@ if __name__ == "__main__":
     parser.add_argument("folder", type=Path)
     parser.add_argument("expected_macs", type=int)
     parser.add_argument("--chromium", type=Path)
+    parser.add_argument("--retained",type=int,help="also check the supplied retained MAC ordinal in a selective refresh")
     args = parser.parse_args()
     if args.expected_macs < 1025:
         parser.error("Use at least 1,025 MACs for the boundary check.")
     with sync_playwright() as api:
         chromium = api.chromium.launch(executable_path=args.chromium, headless=True)
         try:
-            check(chromium, (args.folder/"report.html").resolve(strict=True).as_uri(), args.expected_macs)
+            check(chromium, (args.folder/"report.html").resolve(strict=True).as_uri(), args.expected_macs,args.retained)
         finally:
             chromium.close()

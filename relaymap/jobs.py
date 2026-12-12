@@ -12,11 +12,28 @@ from .engine import (
     write,
 )
 from .inventory import checked_subdir, read_file, read_json
+from .refresh import carried, prior_origin
+from .refresh import prepare as refresh_selection
 from .scopes import decision
 from .storage import local_folder
 
 
-def preview(devices, recovery=None, *, expected=None):
+def preview(devices, recovery=None, *, expected=None,refresh=None,selected=(),allow_retained=False):
+    if refresh is not None:
+        if recovery is not None:
+            raise ValueError("choose either refresh or continuation")
+        info,retained=refresh_selection(refresh,devices,selected,expected=expected,allow_retained=allow_retained)
+        items=[]
+        for i,d in enumerate(devices):
+            if i in retained:
+                items.append({**d.record(),"action":"retain_device","commands":{},
+                              "prior_status":retained[i]["status"],"captured":retained[i]["started"],
+                              "origin":info["origins"][str(i)]["id"]})
+            else:
+                items.append({**d.preview(),"action":"refresh_device" if d.seed else "if_observed"})
+        return {"refresh":info,"devices":items}
+    if selected or allow_retained:
+        raise ValueError("a selection or prior evidence permission requires a refresh parent")
     if not recovery:
         if expected:
             raise ValueError("a parent digest requires a continuation")
@@ -53,6 +70,13 @@ def _entry(journal, index, plan_hash):
 def job_status(root):
     """A progress file does not establish that a collector is still running."""
     root = local_folder(root)
+    if not (root/"plan.json").exists(follow_symlinks=False) and (root/"preparing.json").exists(follow_symlinks=False):
+        plan=read_json(root/"preparing.json",8 << 20)
+        _validate_plan(plan)
+        if "refresh" not in plan:
+            raise ValueError("unexpected preparation marker")
+        return {"state":"preparing","id":plan["id"],"source":plan["source"],"incomplete":True,
+                "scope":"The retained copy has no committed plan. No collection session is authorized yet."}
     metadata = read_json(root / "plan.json", 8 << 20)
     if metadata.get("provider") == "meraki":
         if not (root/"snapshot.sha256").exists(follow_symlinks=False):
@@ -69,6 +93,7 @@ def job_status(root):
     journal = checked_subdir(root, "journal")
     states = Counter()
     items = []
+    retained=carried(metadata)
     for i, device in enumerate(devices):
         if sealed:
             state, record = "verified", snapshot["devices"][i]
@@ -76,6 +101,8 @@ def job_status(root):
             state, record = _entry(journal, i, plan_hash)
         row = {"device": device.name, "requested": len(device.datasets), "captured": 0,
                "parsed": 0, "uncertain": 0}
+        if "refresh" in metadata:
+            row["retained"]=str(i) in retained
         if record is not None:
             try:
                 results = record["results"]
@@ -121,6 +148,7 @@ def inspect_result(root, name, key, *, offset=0, limit=100, raw_out=None):
         end = min(offset+limit, total)
         routing_scope = decision(device["platform"],key,device["results"])
         return {"snapshot": snap["id"], "device": name,
+                **({"prior_origin":prior_origin(snap,index)} if "refresh" in snap else {}),
                 **({"routing_scope":routing_scope} if routing_scope else {}),
                 **{k: v for k, v in result.items() if k != "rows"},
                 "total": total, "offset": offset, "next_offset": end if end < total else None,

@@ -30,6 +30,9 @@ from .meraki_contract import Scope, parse_scope
 from .meraki_editor import edit_scope
 from .meraki_input import Dashboard, Responses
 from .preflight import inspect_local
+from .refresh import coverage
+from .refresh import prepare as refresh_selection
+from .refresh_dialog import Choice, choose_devices, review
 from .storage import local_folder
 from .transport import PINS_LIMIT
 from .workspace import (
@@ -54,6 +57,8 @@ ROUTING_DEMO = "Routing demo"
 RECOVER = "Recover collection"
 MERAKI_DEMO, MERAKI_FILES, MERAKI_LIVE = "Meraki demo", "Dashboard files", "Live Dashboard"
 CONTROLLER_MODES = {MERAKI_DEMO, MERAKI_FILES, MERAKI_LIVE}
+REFRESH_MODES = {RAW,TOOLKIT,LIVE}
+REVIEW_REFRESH = "Verify refresh parent"
 MODES = {
     DEMO: ("Four simulated switches. One deliberately missing capture. No network access.", "Run demo"),
     ROUTING_DEMO: ("Open Routing tables. Choose BLUE or RED on edge and trace 198.51.100.55. AMBER is deliberately missing.", "Run demo"),
@@ -84,6 +89,8 @@ class Plan:
     anchor: str | None = None
     retained: tuple[int, ...] = ()
     local_trust: tuple[str, ...] = ()
+    selection: Choice | None = None
+    continuation_history: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -125,7 +132,13 @@ def _output(destination):
     return local_folder(destination, strict=True) / name
 
 
-def prepare(mode, config, source, destination, ca_file=None, resume=None, *, demo_path=None):
+def _source_kind(mode,devices):
+    if mode==LIVE:
+        return "network" if any(d.transport!="ssh" for d in devices) else "ssh"
+    return {RAW:"files",TOOLKIT:"toolkit"}[mode]
+
+
+def prepare(mode, config, source, destination, ca_file=None, resume=None, selection=None, *, demo_path=None):
     if mode not in MODES or not destination:
         raise ValueError
     if mode == DEMO:
@@ -134,6 +147,19 @@ def prepare(mode, config, source, destination, ca_file=None, resume=None, *, dem
     if not config or not source and mode != LIVE:
         raise ValueError
     devices = tuple(read_inventory(config))
+    folder=anchor=history=None
+    kept={}
+    if selection is not None:
+        if resume or mode not in REFRESH_MODES or not isinstance(selection,Choice):
+            raise ValueError("invalid refresh selection")
+        parent,kept=refresh_selection(selection.folder,devices,selection.names,source=_source_kind(mode,devices),
+                                      expected=selection.expected,limit=4<<20,allow_retained=selection.allow_retained)
+        anchor=parent["parent_sha256"]
+    elif resume and mode in REFRESH_MODES:
+        folder = local_folder(resume, strict=True)
+        parent,kept = continuation(folder,devices,source=_source_kind(mode,devices),limit=4 << 20)
+        anchor=parent["parent_sha256"]
+        history=parent.get("refresh",{}).get("allow_retained_discovery")
     if mode == TOOLKIT and any(d.platform not in {"cisco_ios", "cisco_nxos"} for d in devices):
         raise ValueError
     path = Path(source) if source else None
@@ -141,7 +167,7 @@ def prepare(mode, config, source, destination, ca_file=None, resume=None, *, dem
     pin_bytes=ca_bytes=None
     checks=()
     if mode == LIVE:
-        if any(d.transport == "ssh" for d in devices):
+        if any(d.transport=="ssh" and i not in kept for i,d in enumerate(devices)):
             if not path:
                 raise ValueError("missing trusted host keys")
             pin_bytes=read_file(path, PINS_LIMIT)
@@ -152,19 +178,11 @@ def prepare(mode, config, source, destination, ca_file=None, resume=None, *, dem
             ca = Path(ca_file)
             ca_bytes=read_file(ca, 4 << 20)
             ca_digest = digest(ca_bytes)
-        inspected=inspect_local(devices,known_hosts=pin_bytes,ca_file=ca_bytes)
+        inspected=inspect_local(devices,known_hosts=pin_bytes,ca_file=ca_bytes,retained=kept)
         checks=tuple(row["local_trust"] for row in inspected["devices"])
     else:
         path = local_folder(path, strict=True)
-    if resume and mode in (RAW, TOOLKIT, LIVE):
-        folder = local_folder(resume, strict=True)
-        kind = {RAW: "files", TOOLKIT: "toolkit", LIVE: "ssh"}[mode]
-        if mode == LIVE and any(d.transport != "ssh" for d in devices):
-            kind = "network"
-        parent, retained = continuation(folder, devices, source=kind, limit=4 << 20)
-        return Plan(mode, devices, path, _output(destination), pins, ca, ca_digest,
-                    folder, parent["parent_sha256"], tuple(retained),checks)
-    return Plan(mode, devices, path, _output(destination), pins, ca, ca_digest,local_trust=checks)
+    return Plan(mode,devices,path,_output(destination),pins,ca,ca_digest,folder,anchor,tuple(kept),checks,selection,history)
 
 
 def preview(plan):
@@ -183,6 +201,12 @@ def preview(plan):
             *review["conditional_requests"],
         ])
     lines = []
+    if plan.selection:
+        choice=plan.selection
+        lines.extend([f"Selective refresh  ·  {len(choice.names)} selected  ·  {len(plan.retained)} retained",
+                      f"Parent SHA-256  {plan.anchor}",
+                      ("Earlier neighbor and routing evidence may qualify selected targets."
+                       if choice.allow_retained else "Discovery uses selected transactions only."),""])
     assigned=uses_accounts(plan.devices)
     if assigned:
         lines.append(f"{len(groups(plan.devices,plan.retained))} active account groups. One method per device.")
@@ -192,6 +216,10 @@ def preview(plan):
         lines.extend([f"Local trust check   ·   {attention} need attention",
                       "No connections made. Peer identity and account access are untested.", ""])
     if plan.resume:
+        if plan.continuation_history is not None:
+            lines.append("Continuing a selective refresh. "+(
+                "Retained baseline observations may qualify the selected conditional devices."
+                if plan.continuation_history else "Unselected baseline observations cannot trigger new work."))
         lines.extend([f"Continuation from {plan.resume.name} • {len(plan.retained)} devices retained",
                       "Interrupted devices restart from their first command. In-flight delivery is uncertain.",
                       f"Recovery SHA-256 {plan.anchor}", ""])
@@ -233,8 +261,21 @@ def preview(plan):
 def worker(events, stop, *, request=None, plan=None, credentials=None, existing=None):
     """Worker never touches Tk. Only display-safe status and counts cross the queue."""
     error = "Check the inventory, input files and local destination folder."
+    def timing(summary):
+        if summary:
+            events.put(("refresh_summary",(summary["current_devices"],summary["earlier_devices"],
+                                            summary["requested"]-summary["parsed"])))
     temp = None
     try:
+        if existing is None and plan is None and request[0]==REVIEW_REFRESH:
+            error="Choose a sealed device snapshot with the same inventory and collection method."
+            mode,config,folder=request[1:]
+            devices=tuple(read_inventory(config))
+            baseline=review(local_folder(folder,strict=True),devices,_source_kind(mode,devices))
+            if stop.is_set():
+                raise InterruptedError
+            events.put(("refresh_review",baseline))
+            return
         if existing is None and plan is None and request[0] == ROUTING_DEMO:
             if stop.is_set():
                 raise InterruptedError
@@ -287,6 +328,7 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
             if (folder / "workspace.json").exists(follow_symlinks=False):
                 error = "Reopen the original snapshots in Compare snapshots, or select an intact change lab."
                 info = verify_lab(folder)
+                timing(info.get("current_coverage"))
                 events.put(("verified", (folder, info["parsed"], info["requested"])))
                 return
         if existing is None and plan is None and request[0] in {LAB, ANALYZE}:
@@ -295,7 +337,7 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
             out = _output(request[3])
             if request[0] == LAB:
                 error = "Could not verify the change lab resources. Check the installation and destination."
-                info = build_lab(out, stop=stop)
+                info = build_lab(out,stop=stop,refresh=request[1] is True)
             else:
                 error = "Select a verified current run, a distinct optional baseline and a valid rule file."
                 if not request[1]:
@@ -306,6 +348,7 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
                     raise ValueError
                 rules = Path(request[4]) if request[4] else None
                 info = build_workspace(current, out, before=baseline, rules=rules)
+            timing(info.get("current_coverage"))
             events.put(("verified", (out, info["parsed"], info["requested"])))
             return
         if existing is None:
@@ -315,6 +358,8 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
                     _copy_wheel_demo(Path(temp.name))
                 if len(request) > 5 and request[5]:
                     error = "Check the recovery folder, original inventory, session settings and input source."
+                if len(request)>6 and request[6]:
+                    error="Check the selected devices, verified parent, original inventory and trust files."
                 plan = prepare(*request, demo_path=Path(temp.name) if temp else None)
                 if plan.mode == LIVE:
                     events.put(("review", plan))
@@ -353,8 +398,10 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
             error = "Collection stopped. Check free space, permissions and the source files."
             local_folder(plan.output.parent, strict=True)
             events.put(("starting", plan.output))
+            pick=plan.selection
             run(plan.devices, source, plan.output, progress=progress, stop=stop,
-                resume=plan.resume, expected=plan.anchor)
+                resume=plan.resume,expected=plan.anchor,refresh=pick.folder if pick else None,
+                selected=pick.names if pick else (),allow_retained=pick.allow_retained if pick else False)
             existing = plan.output
         error = "Verification failed. Check the snapshot files and collector version."
         events.put(("checking", None))
@@ -362,6 +409,8 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
         snapshot = verify(folder)
         results = [r for d in snapshot["devices"] for r in d["results"]]
         parsed = sum(r["status"] == "ok" for r in results)
+        if "refresh" in snapshot:
+            timing(coverage(snapshot))
         if "controller" in snapshot:
             data = snapshot["controller"]
             events.put(("dashboard_summary", (len(data["requests"]), len(data["issues"]),
@@ -471,6 +520,8 @@ class Desktop:
         self.open.pack(side="right")
         self.edit = ttk.Button(header, text="Build inventory…", command=self.edit_devices)
         self.edit.pack(side="right", padx=6)
+        self.selections={}
+        self.refresh_button=ttk.Button(header,text="Selective refresh…",command=self.choose_refresh)
         self.headline = tk.Label(frame, bg="white", fg=NAVY, font=("Segoe UI", 18, "bold"))
         self.headline.grid(row=1, columnspan=3, sticky="w")
         self.info = tk.Label(frame, bg="white", fg=MUTED, wraplength=524, justify="left")
@@ -483,6 +534,10 @@ class Desktop:
         self.account_toggle=tk.Checkbutton(frame,text="Include example account groups (offline)",
                                            variable=self.account_example,anchor="w",bg="white",fg=NAVY)
         self.account_toggle.grid(row=4,columnspan=3,sticky="w")
+        self.partial_lab=tk.BooleanVar(root,False)
+        self.partial_toggle=tk.Checkbutton(frame,text="Refresh only the core and border in the second run",
+                                           variable=self.partial_lab,anchor="w",bg="white",fg=NAVY)
+        self.partial_toggle.grid(row=4,columnspan=3,sticky="w")
         self.fields = []
         for i in range(5):
             widgets = (tk.Label(frame, bg="white", fg=NAVY, anchor="w"),
@@ -504,6 +559,23 @@ class Desktop:
 
     def select(self, mode):
         self.mode = mode
+        if mode==LAB:
+            self.partial_toggle.grid()
+        else:
+            self.partial_toggle.grid_remove()
+        if mode in REFRESH_MODES:
+            self.refresh_button.pack(side="right",padx=3)
+        else:
+            self.refresh_button.pack_forget()
+        choice=self.selections.get(mode)
+        if choice:
+            self.refresh_button.configure(text="Clear refresh")
+            self.tip.configure(text=f"Refreshing {len(choice.names)} of {choice.total} · Parent {choice.folder.name}\n"+
+                               ("Earlier discovery evidence permitted." if choice.allow_retained
+                                else "Discovery uses selected transactions only."))
+        else:
+            self.refresh_button.configure(text="Selective refresh…")
+            self.tip.configure(text="Each run creates a new folder. Keep network evidence in a private location.")
         if mode==ROUTING_DEMO:
             self.account_toggle.grid()
         else:
@@ -527,7 +599,8 @@ class Desktop:
             entries = [("scope", "Dashboard scope JSON"), (MERAKI_FILES if mode == MERAKI_FILES else None, "Responses"),
                        (None, ""), (None, ""), ("out", "Save under")]
         for (key, title), widgets in zip(entries, self.fields, strict=True):
-            if key is None or (mode in (DEMO, LAB, ROUTING_DEMO, MERAKI_DEMO) and key != "out") or (mode != LIVE and key == "ca"):
+            if (key is None or (mode in (DEMO, LAB, ROUTING_DEMO, MERAKI_DEMO) and key != "out")
+                    or (mode != LIVE and key == "ca") or (choice and key=="resume")):
                 for widget in widgets:
                     widget.grid_remove()
                 continue
@@ -563,6 +636,25 @@ class Desktop:
         if path:
             self.values[key].set(path)
 
+    def choose_refresh(self):
+        if self.mode not in REFRESH_MODES or self.busy:
+            return
+        if self.mode in self.selections:
+            del self.selections[self.mode]
+            self.select(self.mode)
+            self.status.configure(text="Refresh cleared. A full run is selected.")
+            return
+        if self.values["resume"].get():
+            self.status.configure(text="Clear the recovery field to select a refresh parent.")
+            return
+        if not self.values["inventory"].get():
+            self.pick("inventory")
+        if not self.values["inventory"].get():
+            return
+        folder=filedialog.askdirectory(parent=self.root,mustexist=True,title="Verify the original device snapshot")
+        if folder:
+            self.start(refresh_parent=folder)
+
     def open_snapshot(self):
         path = filedialog.askdirectory(parent=self.root, mustexist=True, title="Verify and open snapshot")
         if path:
@@ -573,21 +665,27 @@ class Desktop:
         self.action.configure(state="disabled")
         self.status.configure(text="Stopping after the current operation…")
 
-    def start(self, existing=None):
+    def start(self, existing=None,refresh_parent=None):
         if self.busy:
             self.cancel()
             return
         self.busy, self.stop, self.running_path = True, threading.Event(), None
         self.controller_summary = None
-        for widget in [self.open, self.edit, *self.tabs.values(), *(row[2] for row in self.fields)]:
+        self.refresh_summary=None
+        for widget in [self.open,self.edit,self.refresh_button,self.partial_toggle,self.account_toggle,
+                       *self.tabs.values(), *(row[2] for row in self.fields)]:
             widget.configure(state="disabled")
         self.action.configure(text="Stop")
         self.status.configure(text="Checking local files…")
         self.gauge.configure(value=0)
         request = (self.mode, self.values["inventory"].get(), self.values.get(self.mode, self.values["out"]).get(),
                    self.values["out"].get(), self.values["ca"].get(),
-                   self.values["resume"].get() if self.mode in (LIVE, RAW, TOOLKIT) else "")
-        if self.mode == ANALYZE:
+                   self.values["resume"].get() if self.mode in REFRESH_MODES else "",self.selections.get(self.mode))
+        if refresh_parent:
+            request=(REVIEW_REFRESH,self.mode,self.values["inventory"].get(),refresh_parent)
+        elif self.mode==LAB:
+            request=(LAB,self.partial_lab.get(),"",self.values["out"].get())
+        elif self.mode == ANALYZE:
             request = (ANALYZE, *(self.values[k].get() for k in ("current", "before", "out", "rules")))
         elif self.mode == RECOVER:
             request = (RECOVER, self.values["interrupted"].get(), "", self.values["out"].get())
@@ -614,6 +712,9 @@ class Desktop:
             if kind == "dashboard_summary":
                 self.controller_summary = data
                 continue
+            if kind=="refresh_summary":
+                self.refresh_summary=data
+                continue
             if kind == "progress":
                 if not self.stop.is_set():
                     self.gauge.configure(value=data[0], maximum=data[1])
@@ -623,10 +724,19 @@ class Desktop:
                 self.status.configure(text="Checking snapshot integrity…")
                 continue
             if self.stop.is_set():
+                if self.running_path and (self.running_path/"preparing.json").exists(follow_symlinks=False):
+                    return self.finish("Stopped before collection. Start the refresh again from the parent.")
                 if self.running_path and kind != "verified":
                     self.values["interrupted"].set(str(self.running_path))
                     return self.finish("Stopped. Use Recover collection for this run.")
                 return self.finish("Stopped. No report opened.")
+            if kind=="refresh_review":
+                selected=choose_devices(self.root,data,self.selections.get(self.mode))
+                if not selected:
+                    return self.finish("Selection cancelled. No collection started.")
+                self.selections[self.mode]=selected
+                self.select(self.mode)
+                return self.finish(f"Refresh ready · {len(selected.names)} of {selected.total} selected")
             if kind == "review":
                 credentials = approve(self.root, data)
                 if not credentials:
@@ -644,6 +754,9 @@ class Desktop:
                     opened = False
                 gap = "1 gap" if total - ok == 1 else f"{total - ok} gaps"
                 summary = f"Evidence checked  ·  {ok}/{total} parsed  ·  {gap}"
+                if self.refresh_summary:
+                    current,prior,gaps=self.refresh_summary
+                    summary=f"{current} selected  ·  {prior} earlier  ·  {gaps} current gaps"
                 if self.controller_summary:
                     count, issues, halt, incomplete = self.controller_summary
                     state = "Stopped" if halt else "Partial coverage" if incomplete else "Evidence checked"
@@ -656,7 +769,8 @@ class Desktop:
 
     def finish(self, message):
         self.busy = False
-        for widget in [self.open, self.edit, *self.tabs.values(), *(row[2] for row in self.fields)]:
+        for widget in [self.open,self.edit,self.refresh_button,self.partial_toggle,self.account_toggle,
+                       *self.tabs.values(), *(row[2] for row in self.fields)]:
             widget.configure(state="normal")
         self.action.configure(text=MODES[self.mode][1], state="normal")
         self.status.configure(text=message)

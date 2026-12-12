@@ -2,7 +2,9 @@
 
 For Dashboard runs, use [request recovery](meraki.md#import-and-replay-offline). The same `status` and `recover` commands work for committed API responses. Recovered Dashboard evidence cannot resume a live token or continue a previous pagination chain.
 
-RelayMap 0.3 preserves completed device transactions and checkpoints a completed command prefix when another exchange is pending. An unsealed folder is never treated as a finished snapshot. The recovery operation is offline.
+RelayMap preserves completed device transactions and checkpoints a completed command prefix when another exchange is pending. An unsealed folder is never treated as a finished snapshot. The recovery operation is offline.
+
+An interrupted [selective refresh](refresh.md) preserves its selection during continuation. The `preparing` state means the original copy never committed its plan. In that case return to the verified parent and start a new refresh. An unselected device must never become a new connection merely because the local copy was interrupted.
 
 ## Inspect durable progress
 
