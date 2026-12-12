@@ -8,6 +8,11 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
+if __package__:
+    from .browser_views import check_device_views
+else:
+    from browser_views import check_device_views
+
 
 def exercise(browser, folder, width, height):
     folder = folder.resolve(strict=True)
@@ -30,7 +35,7 @@ def exercise(browser, folder, width, height):
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), view
 
     assert page.locator("#snapshotId").inner_text() == receipt["current"]["id"]
-    assert page.locator("#views button").count() == 16
+    check_device_views(page)
     page.locator("#table").get_by_text("border-01", exact=True).first.click()
     proof = page.locator("#discoveryProof")
     proof.wait_for()
@@ -39,7 +44,7 @@ def exercise(browser, folder, width, height):
     assert page.locator("#modalTitle").inner_text() == "core-01"
     assert page.locator("#detail tbody tr").count() == 1
     page.keyboard.press("Escape")
-    for key, expected in {"inventory": 6, "connections": 6, "gaps": 2, "interfaces": 32,
+    for key, expected in {"inventory": 6, "rounds": 6, "connections": 6, "gaps": 2, "interfaces": 32,
                           "addresses": 8, "components": 6, "peers": 4, "neighbors": 9,
                           "review": 3, "checks": 6, "changes": 51, "search": 97}.items():
         select(key)
@@ -144,7 +149,7 @@ def exercise(browser, folder, width, height):
     assert not errors, errors
     assert requests == [target], requests
     page.close()
-    print(f"{width} by {height} passed all 16 views. One local document request.")
+    print(f"{width} by {height} passed all 17 views. One local document request.")
 
 
 if __name__ == "__main__":

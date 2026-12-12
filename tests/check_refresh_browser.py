@@ -8,6 +8,11 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
+if __package__:
+    from .browser_views import check_device_views
+else:
+    from browser_views import check_device_views
+
 
 def exercise(browser, root, width, height):
     folder = root.resolve(strict=True)
@@ -36,7 +41,7 @@ def exercise(browser, root, width, height):
         return list(csv.reader(io.StringIO(saved.value.path().read_text("utf-8-sig"))))
 
     assert page.locator("#snapshotId").inner_text() == receipt["current"]["id"]
-    assert page.locator("#views button").count() == 17
+    check_device_views(page, "freshness")
     assert page.locator("#summary").inner_text() == "Mixed collection times"
     assert "2 selected" in page.locator("#ageNotice").inner_text()
     assert "4 retained" in page.locator("#ageNotice").inner_text()
@@ -85,11 +90,11 @@ def exercise(browser, root, width, height):
         if key in ("interfaces", "connections", "search"):
             assert {r[1] for r in data[1:]} == {"selected", "retained"}, key
     page.locator("#snapshotPicker").select_option("0")
-    assert page.locator("#views button").count() == 16
+    check_device_views(page)
     assert not page.locator("#ageNotice").is_visible()
     assert "Mixed collection times" not in page.locator("#summary").inner_text()
     page.locator("#snapshotPicker").select_option("1")
-    assert page.locator("#views button").count() == 17
+    check_device_views(page, "freshness")
     assert not errors, errors
     assert requests == [target], requests
     page.close()

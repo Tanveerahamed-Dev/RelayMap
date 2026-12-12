@@ -6,6 +6,11 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
+if __package__:
+    from .browser_views import check_device_views
+else:
+    from browser_views import check_device_views
+
 
 def exercise(browser, root, width, height):
     folder = root.resolve(strict=True)
@@ -31,7 +36,7 @@ def exercise(browser, root, width, height):
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"), view
 
     assert page.locator("#snapshotId").inner_text() == data["id"]
-    assert page.locator("#views button").count() == 17
+    check_device_views(page, "routing")
     for view in page.locator("#views button").all():
         select(view.get_attribute("data-view"))
     select("routing")
@@ -99,7 +104,7 @@ def exercise(browser, root, width, height):
     assert requests == [target], requests
     page.close()
     print(
-        f"{width} x {height} passed. 17 views, scoped trace, matched and mismatched bytes, discovery trail."
+        f"{width} x {height} passed. 18 views, scoped trace, matched and mismatched bytes, discovery trail."
     )
 
 

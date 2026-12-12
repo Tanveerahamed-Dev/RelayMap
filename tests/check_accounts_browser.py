@@ -8,6 +8,11 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
+if __package__:
+    from .browser_views import check_device_views
+else:
+    from browser_views import check_device_views
+
 
 def exercise(browser, folder, width, height):
     folder = folder.resolve(strict=True)
@@ -31,7 +36,9 @@ def exercise(browser, folder, width, height):
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"), view
 
     assert page.locator("#snapshotId").inner_text() == snapshot["id"]
-    assert page.locator("#views button").count() == 18
+    check_device_views(page, "routing", "accounts")
+    select("rounds")
+    assert page.locator("#table tbody tr").count() == 4
     select("accounts")
     assert page.locator("#count").inner_text() == "3 results"
     assert "Connection attempts" in page.locator("#metrics").inner_text()
