@@ -1,0 +1,15 @@
+------------------------------------------------
+Local Intf: Gi1/0/24
+Chassis id: 0200.0000.0001
+Port id: Eth1/3
+Port Description: Eth1/3
+System Name: core-01
+
+Time remaining: 110 seconds
+System Capabilities: B,R
+Enabled Capabilities: B,R
+Management Addresses:
+    IP: 192.0.2.1
+Vlan ID: 1
+
+Total entries displayed: 1

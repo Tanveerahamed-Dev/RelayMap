@@ -1,0 +1,5 @@
+VRF name: default
+Codes: C - connected, S - static, K - kernel,
+
+ B E    198.51.100.0/24 [200/0] via 192.0.2.1, Ethernet1
+ C      203.0.113.0/24 is directly connected, Ethernet5

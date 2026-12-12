@@ -79,7 +79,8 @@ def lookup(snapshot, device_name, address, vrf=None):
             if network.prefixlen > best:
                 best, matches = network.prefixlen, []
             matches.append(row)
-    return {**result, "status": "matched" if matches else "no_captured_match", "rows": matches}
+    return {**result, "status": "matched" if matches else "no_captured_match",
+            "prefix_length": best if matches else None, "rows": matches}
 
 
 def find(snapshot, term):

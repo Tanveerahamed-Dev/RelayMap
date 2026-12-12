@@ -1,0 +1,3 @@
+Interface              IP Address         Status     Protocol         MTU
+Ethernet1              192.0.2.21/24      up         up              1500
+Ethernet5              203.0.113.1/24     up         up              1500

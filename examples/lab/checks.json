@@ -1,0 +1,48 @@
+{
+  "checks": [
+    {
+      "name": "Core receives at least one prefix from the border peer",
+      "platform": "cisco_nxos",
+      "dataset": "bgp",
+      "column": "state_pfxrcd",
+      "test": "at_least",
+      "expect": 1,
+      "where": {
+        "bgp_neigh": "192.0.2.21"
+      }
+    },
+    {
+      "name": "Border peer reports established",
+      "platform": "arista_eos",
+      "dataset": "bgp",
+      "column": "state",
+      "test": "equals",
+      "expect": "Estab",
+      "where": {
+        "bgp_neigh": "192.0.2.1"
+      }
+    },
+    {
+      "name": "Lab uplink names the core",
+      "platform": "juniper_junos",
+      "dataset": "lldp",
+      "column": "neighbor_name",
+      "test": "equals",
+      "expect": "core-01",
+      "where": {
+        "local_interface": "ge-0/0/0"
+      }
+    },
+    {
+      "name": "Floor uplink is connected",
+      "platform": "cisco_ios",
+      "dataset": "ports",
+      "column": "status",
+      "test": "equals",
+      "expect": "connected",
+      "where": {
+        "port": "Gi1/0/24"
+      }
+    }
+  ]
+}

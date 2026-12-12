@@ -1,0 +1,118 @@
+"""Evidence-aware comparison of two verified snapshots. Retain exact diffs separately."""
+
+import json
+from collections import Counter
+
+from .analysis import _state
+from .facts import identity
+
+# Only the time fields listed here can be classified as timer-only drift.
+# The standard compare command still shows the exact, unmodified record deltas.
+TIMERS = {
+    "arp": {"age"},
+    "mac": {"age"},
+    "version": {"uptime"},
+    "bgp": {"up_down"},
+    "ospf": {"uptime", "dead_time", "up_time"},
+    "lldp": {"age"},
+    "routes": {"uptime", "last_time_update"},
+    "ipv6_neighbors": {"age"},
+}
+
+
+def _multiset(result, without):
+    def encode(row):
+        return json.dumps({k: v for k, v in row.items() if k not in without},
+                          sort_keys=True, separators=(",", ":"))
+    return Counter(encode(row) for row in result["rows"])
+
+
+def _binding(device):
+    return device["host"], device["port"], device["platform"], device.get("transport", "ssh")
+
+
+def _index(snapshot):
+    return {d["host"]: d for d in snapshot["devices"]}
+
+
+def _version_evidence(record):
+    return [(r["dataset"], r["sha256"]) for r in record["results"]
+            if r["dataset"] in {"version", "inventory"} and r["status"] == "ok"]
+
+
+def _summary(device):
+    return {"name": device["name"], "host": device["host"], "port": device["port"],
+            "platform": device["platform"], "transport": device.get("transport", "ssh"),
+            "status": device["status"]}
+
+
+def _examples(delta, count=4):
+    # Do not expand repeated records to compute the sample.
+    from itertools import islice
+    return [json.loads(row) for row in islice(delta.elements(), count)]
+
+
+def changes(before, after):
+    """Correlate the same declared endpoint. Never infer removals from lost coverage."""
+    old, new = _index(before), _index(after)
+    summary = Counter()
+    inventory, comparisons = [], []
+    for address in sorted(old.keys() | new.keys()):
+        first, second = old.get(address), new.get(address)
+        if first is None or second is None:
+            inventory.append({"kind": "added_to_inventory" if second else "removed_from_inventory",
+                              "before": _summary(first) if first else None,
+                              "after": _summary(second) if second else None})
+            continue
+        pair = {"before": _summary(first), "after": _summary(second)}
+        if _binding(first) != _binding(second):
+            inventory.append({"kind": "binding_changed", **pair})
+            continue
+        a, b = identity(first), identity(second)
+        if a["serials"] and b["serials"] and set(a["serials"]) != set(b["serials"]):
+            inventory.append({"kind": "serial_set_changed", **pair,
+                              "before_serials": a["serials"], "after_serials": b["serials"],
+                              "before_evidence": _version_evidence(first), "after_evidence": _version_evidence(second)})
+            continue
+        if first["name"] != second["name"]:
+            inventory.append({"kind": "inventory_label_changed", **pair})
+        tables_a, tables_b = ({row["dataset"]: row for row in d["results"]} for d in (first, second))
+        for key in sorted(tables_a.keys() | tables_b.keys()):
+            left, right = tables_a.get(key), tables_b.get(key)
+            prior, current = _state(left), _state(right)
+            result = {"device": second["name"], "previous_name": first["name"], "host": address,
+                      "dataset": key, "before": prior, "after": current,
+                      "before_sha256": left["sha256"] if left else None,
+                      "after_sha256": right["sha256"] if right else None}
+            if prior != "ok" or current != "ok":
+                if prior == "ok":
+                    result["kind"] = "coverage_lost"
+                elif current == "ok":
+                    result["kind"] = "coverage_gained"
+                else:
+                    result["kind"] = "unknown"
+            else:
+                earlier, later = _multiset(left, ()), _multiset(right, ())
+                kind = "unchanged" if earlier == later else "rows_changed"
+                ignore = TIMERS.get(key)
+                if ignore and kind == "rows_changed":
+                    stable_x, stable_y = _multiset(left, ignore), _multiset(right, ignore)
+                    if stable_x == stable_y:
+                        kind = "timers_only"
+                    result["non_timer_removed"] = (stable_x - stable_y).total()
+                    result["non_timer_added"] = (stable_y - stable_x).total()
+                removed, added = earlier - later, later - earlier
+                result.update(kind=kind, removed=removed.total(), added=added.total(),
+                              old_sample=_examples(removed), new_sample=_examples(added))
+            comparisons.append(result)
+            summary[result["kind"]] += 1
+    caveats = []
+    if "recovery" in (before["source"], after["source"]):
+        caveats.append("recovered_input")
+    if inventory and any(i["kind"] != "inventory_label_changed" for i in inventory):
+        caveats.append("inventory_scope_changed")
+    if any(summary[k] for k in ("coverage_lost", "coverage_gained", "unknown")):
+        caveats.append("partial_comparison")
+    return {"before": before["id"], "after": after["id"],
+            "before_time": before["finished"], "after_time": after["finished"],
+            "caveats": caveats, "inventory": inventory, "summary": dict(summary), "datasets": comparisons}

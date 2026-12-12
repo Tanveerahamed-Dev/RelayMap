@@ -1,0 +1,241 @@
+"""RelayMap-local projections. Every factual row links to a parsed, hashed response."""
+
+import ipaddress
+from collections import defaultdict
+
+# Each tuple lists the actual NTC columns for observed host name, software,
+# model and device serial, in that order. None means no binding was established.
+VERSION_FIELDS = {
+    "cisco_ios": ("hostname", "version", "hardware", "serial"),
+    "cisco_nxos": ("hostname", "os", "platform", "serial"),
+    "arista_eos": (None, "image", "model", "serial_number"),
+    "juniper_junos": ("hostname", "junos_version", "model", "serial_number"),
+    "cisco_xr": (None, "version", "hardware", None),
+    "cisco_asa": ("hostname", "version", "model", "serial"),
+    "huawei_vrp": (None, "vrp_version", "model", None),
+    "fortinet": ("hostname", "version", None, "serial_number"),
+    "paloalto_panos": ("hostname", "os", "model", "serial"),
+    "aruba_aoscx": ("hostname", "version", "product", "serial"),
+}
+
+# Label, administrative indication, link, protocol, addresses. Preserve the
+# reported words. In XR the NTC admin_state is captured from "line protocol is".
+INTERFACE_FIELDS = {
+    ("cisco_ios", "interfaces"): ("interface", None, "status", "proto", ("ip_address",)),
+    ("cisco_nxos", "interfaces"): ("interface", "status", "link", "proto", ("ip_address",)),
+    ("arista_eos", "interfaces"): ("interface", None, "status", "protocol", ("ip_address",)),
+    ("juniper_junos", "interfaces"): ("interface", "admin_state", "link_status", None, ("local",)),
+    ("cisco_xr", "interfaces"): ("interface", None, "link_status", "admin_state", ("ip_address",)),
+    ("cisco_asa", "interfaces"): ("interface", None, "link_status", "protocol_status", ("ip_address",)),
+    ("huawei_vrp", "interfaces"): ("interface", None, "link_status", "protocol_status", ("ip_address",)),
+    ("fortinet", "interfaces"): ("name", None, "status", None, ("ip_address", "management_ip")),
+    ("fortinet", "physical"): ("name", None, "status", None, ("ip_address", "ipv6_address")),
+    ("paloalto_panos", "management"): ("name", None, None, None, ("ipv4_address", "ipv6_address")),
+    ("aruba_aoscx", "interfaces"): ("interface", "link_admin", "link_status", None,
+                                      ("ip_address", "secondary_ip_address")),
+    ("cisco_ios", "interface_detail"): ("interface", None, "link_status", "protocol_status", ("ip_address",)),
+    ("arista_eos", "interface_detail"): ("interface", None, "link_status", "protocol_status", ("ip_address",)),
+    ("cisco_nxos", "interface_detail"): ("interface", "admin_state", "link_status", None, ("ip_address",)),
+    ("cisco_nxos", "ip_interfaces"): ("interface", "status", "link", "proto", ("ip_address",)),
+    **{(name, "ports"): ("port", None, "status", None, ())
+       for name in ("cisco_ios", "cisco_nxos", "arista_eos")},
+}
+
+# Peer address, remote AS and the state or prefix-count field. The latter
+# has different semantics across vendors. Never turn a count into a session state.
+BGP_FIELDS = {
+    "cisco_ios": ("bgp_neighbor", "neighbor_as", "state_or_prefixes_received"),
+    "cisco_nxos": ("bgp_neigh", "neigh_as", "state_pfxrcd"),
+    "arista_eos": ("bgp_neigh", "neigh_as", "state"),
+    "juniper_junos": ("peer_ip", "peer_as", "state"),
+    "cisco_xr": ("neighbor", "remote_as", "state"),
+    "cisco_asa": ("bgp_neigh", "neigh_as", "state_pfxrcd"),
+    "fortinet": ("bgp_neigh", "neigh_as", "state_pfxrcd"),
+    "paloalto_panos": ("bgp_neighbor", "neighbor_as", None),
+}
+
+
+def observed(device, *datasets):
+    """Yield native rows with stable, one-based evidence coordinates."""
+    for result in device["results"]:
+        key = result["dataset"]
+        if result["status"] != "ok" or (datasets and key not in datasets):
+            continue
+        for position, row in enumerate(result["rows"], 1):
+            yield row, {"device": device["name"], "dataset": key, "row": position,
+                        "sha256": result["sha256"]}
+
+
+def _strings(value):
+    values = value if isinstance(value, list) else [value]
+    return [x.strip() for x in values if isinstance(x, str) and x.strip()]
+
+
+def _distinct(items):
+    return list(dict.fromkeys(items))
+
+
+def _label(value):
+    values = _strings(value)
+    return values[0] if len(values) == 1 else None
+
+
+def _serials(value):
+    # Do not match two empty fields or placeholder values as one device.
+    return [x for x in _strings(value) if x.casefold() not in
+            {"n/a", "na", "none", "null", "unknown", "unspecified", "builtin", "-", "--"}
+            and x.strip("0-.")]
+
+
+def identity(device):
+    names, versions, models, serials, evidence = [], [], [], [], []
+    profile = device["platform"]
+    for row, ref in observed(device, "version", "hostname", "inventory"):
+        if ref["dataset"] == "version" and profile in VERSION_FIELDS:
+            name, version, model, serial = VERSION_FIELDS[profile]
+            names.extend(_strings(row.get(name)))
+            versions.extend(_strings(row.get(version)))
+            models.extend(_strings(row.get(model)))
+            serials.extend(_serials(row.get(serial)))
+        elif ref["dataset"] == "hostname":
+            names.extend(_strings(row.get("hostname")))
+            names.extend(_strings(row.get("fqdn")))
+        elif profile == "juniper_junos" and ref["dataset"] == "inventory":
+            serials.extend(_serials(row.get("chassis_serial_number")))
+        else:
+            continue
+        evidence.append(ref)
+    return {"device": device["name"], "login_ip": device["host"], "platform": profile,
+            "reported_names": _distinct(names), "software": _distinct(versions),
+            "models": _distinct(models), "serials": _distinct(serials), "evidence": evidence}
+
+
+def components(device):
+    """Do not promote a module or transceiver serial to a unique chassis identifier."""
+    for row, ref in observed(device, "inventory", "modules", "stack"):
+        if ref["dataset"] == "inventory" and device["platform"] == "juniper_junos":
+            # Do not zip sparse part and serial lists. Their alignment is unknown.
+            for key, value in row.items():
+                if key.endswith("_serial_number") and _serials(value):
+                    yield {**ref, "label": key.removesuffix("_serial_number"),
+                           "part": None, "serials": _serials(value)}
+            continue
+        label = next((_label(row[k]) for k in ("name", "slot", "module", "port", "switch", "member_id")
+                      if k in row and _label(row[k])), None)
+        yield {**ref, "label": label, "part": _label(row.get("pid") or row.get("model")),
+               "serials": _serials(row.get("sn") or row.get("serial") or row.get("serial_number"))}
+
+
+def _address(text, row):
+    if "%" in text:
+        return None
+    try:
+        if "/" in text:
+            cidr = ipaddress.ip_interface(text)
+            ip, length = cidr.ip, cidr.network.prefixlen
+        else:
+            ip, length = ipaddress.ip_address(text), None
+            mask = row.get("prefix_length") or row.get("netmask")
+            if mask and ip.version == 4:
+                length = ipaddress.IPv4Interface(f"{text}/{mask}").network.prefixlen
+    except ValueError:
+        return None
+    if ip.is_unspecified or ip.is_multicast or str(ip) == "255.255.255.255":
+        return None
+    return {"address": str(ip), "prefix_length": length, "family": ip.version}
+
+
+def interfaces(device):
+    for result in device["results"]:
+        binding = INTERFACE_FIELDS.get((device["platform"], result["dataset"]))
+        if not binding or result["status"] != "ok":
+            continue
+        label, admin, link, proto, keys = binding
+        for index, row in enumerate(result["rows"], 1):
+            addresses = []
+            for key in keys:
+                for text in _strings(row.get(key)):
+                    item = _address(text, row) if key == "ip_address" else _address(text, {})
+                    if item:
+                        addresses.append({**item, "field": key})
+            yield {"device": device["name"], "dataset": result["dataset"], "row": index,
+                   "sha256": result["sha256"], "name": _label(row.get(label)),
+                   "admin": _label(row.get(admin)), "link": _label(row.get(link)),
+                   "protocol": _label(row.get(proto)), "vrf": _label(row.get("vrf")),
+                   "mtu": _label(row.get("mtu")), "addresses": addresses}
+
+
+def addresses(ports):
+    for interface in ports:
+        for item in interface["addresses"]:
+            yield {**item, "device": interface["device"], "interface": interface["name"], "vrf": interface["vrf"],
+                   "dataset": interface["dataset"], "row": interface["row"], "sha256": interface["sha256"]}
+
+
+def peers(device):
+    for row, ref in observed(device, "bgp", "bgp_neighbors", "ospf", "eigrp"):
+        kind = ref["dataset"]
+        router_id = remote_as = state = prefixes = None
+        if kind in {"bgp", "bgp_neighbors"}:
+            peer, as_key, state_key = BGP_FIELDS[device["platform"]]
+            protocol = "BGP"
+            ip = _label(row.get(peer))
+            remote_as = _label(row.get(as_key))
+            state = _label(row.get(state_key))
+            if state_key in {"state_pfxrcd", "state_or_prefixes_received"} and state and state.isdecimal():
+                prefixes, state = state, None
+            elif device["platform"] == "arista_eos":
+                count = _label(row.get("state_pfxrcd"))
+                if count and count.isdecimal():
+                    prefixes = count
+                elif not state:
+                    state = count
+        elif kind == "ospf":
+            protocol = "OSPF"
+            ip = _label(row.get("ip_address") or row.get("address"))
+            router_id = _label(row.get("neighbor_id"))
+            state = _label(row.get("state"))
+        else:
+            protocol = "EIGRP"
+            ip = _label(row.get("ip_address"))
+        yield {**ref, "protocol": protocol, "peer": ip, "neighbor_id": router_id, "remote_as": remote_as,
+               "state": state, "prefixes": prefixes, "interface": _label(row.get("interface")),
+               "vrf": _label(row.get("vrf") or row.get("virtual_router"))}
+
+
+def _identity_flags(assets, ips):
+    """Review candidates only. No session suppression or identity merging."""
+    identifiers = defaultdict(set)
+    login = {a["login_ip"]: a["device"] for a in assets}
+    aliases = set()
+    for asset in assets:
+        for serial in asset["serials"]:
+            identifiers["shared_serial", serial, None].add(asset["device"])
+        for name in asset["reported_names"]:
+            identifiers["shared_name", name.casefold(), None].add(asset["device"])
+    for item in ips:
+        address = item["address"]
+        if ipaddress.ip_address(address).is_link_local:
+            continue
+        identifiers["shared_address", address, item["vrf"]].add(item["device"])
+        if address in login and login[address] != item["device"]:
+            aliases.add((address, login[address], item["device"], item["vrf"]))
+    for (kind, value, scope), members in identifiers.items():
+        if len(members) > 1:
+            yield {"kind": kind, "value": value, "scope": scope, "devices": sorted(members)}
+    for address, target, owner, scope in sorted(aliases, key=lambda item: tuple(str(x) for x in item)):
+        yield {"kind": "login_address_elsewhere", "value": address, "scope": scope,
+               "devices": [target, owner]}
+
+
+def inventory_facts(snapshot):
+    devices = snapshot["devices"]
+    assets = [identity(d) for d in devices]
+    ports = [row for d in devices for row in interfaces(d)]
+    ips = list(addresses(ports))
+    return {
+        "snapshot": snapshot["id"], "devices": assets,
+        "components": [record for d in devices for record in components(d)],
+        "interfaces": ports, "addresses": ips, "peers": [record for d in devices for record in peers(d)],
+        "identity_review": list(_identity_flags(assets, ips)),
+    }

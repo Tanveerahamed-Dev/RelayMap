@@ -10,9 +10,13 @@ from pathlib import Path
 from . import __version__
 from .analysis import compare, find, lookup
 from .catalog import COMMANDS
+from .changes import changes
+from .checks import assurance, columns, evaluate
 from .connections import connections
 from .engine import MAX_BODY, SSH, Files, Network, digest, encode, recover, run, verify
+from .facts import inventory_facts
 from .inventory import identify, inventory, read_file, read_json
+from .paths import adjacency, route_candidates
 
 
 def _parser():
@@ -24,6 +28,28 @@ def _parser():
     identify_file.add_argument("file", type=Path)
     connectivity = sub.add_parser("connections", help="show per-device sessions and skipped work")
     connectivity.add_argument("snapshot", type=Path)
+    p = sub.add_parser("fields", help="list exact columns from the installed templates")
+    p.add_argument("platform")
+    p.add_argument("dataset")
+    p = sub.add_parser("check", help="evaluate a local rule file against verified parsed evidence")
+    p.add_argument("snapshot", type=Path)
+    p.add_argument("rules", type=Path)
+    p = sub.add_parser("assurance", help="show review candidates from captured observations")
+    p.add_argument("snapshot", type=Path)
+    facts = sub.add_parser("inventory", help="normalized device, part, address, interface and peer evidence")
+    facts.add_argument("snapshot", type=Path)
+    facts.add_argument("--table", choices=("devices", "components", "addresses", "interfaces", "peers", "identity_review"))
+    p = sub.add_parser("path", help="find a chain of observed neighbor port pairs")
+    p.add_argument("snapshot", type=Path)
+    p.add_argument("source")
+    p.add_argument("target")
+    p.add_argument("--one-sided", action="store_true", help="allow links reported from just one device")
+    p = sub.add_parser("explain", help="follow captured IPv4 route candidates offline")
+    p.add_argument("snapshot", type=Path)
+    p.add_argument("source")
+    p.add_argument("destination")
+    p.add_argument("--vrf")
+    p.add_argument("--max-hops", type=int, default=16)
     for action, message in [
         ("plan", "validate inventory and print the collection plan offline"),
         ("collect", "collect from approved addresses using SSH or a verified HTTPS API"),
@@ -52,9 +78,11 @@ def _parser():
     p = sub.add_parser("recover", help="salvage completed device journals offline")
     p.add_argument("snapshot", type=Path)
     p.add_argument("--out", type=Path, required=True)
-    p = sub.add_parser("compare", help="compare rows and report coverage gaps")
-    p.add_argument("before", type=Path)
-    p.add_argument("after", type=Path)
+    for name, help_text in [("compare", "compare exact rows and report coverage gaps"),
+                            ("changes", "distinguish changed records, timers, bindings and lost evidence")]:
+        p = sub.add_parser(name, help=help_text)
+        p.add_argument("before", type=Path)
+        p.add_argument("after", type=Path)
     p = sub.add_parser("route", help="longest IPv4 prefix match in captured routes")
     p.add_argument("snapshot", type=Path)
     p.add_argument("device")
@@ -85,6 +113,37 @@ def _summary(path, snapshot):
 
 
 def _execute(args):
+    if args.action == "fields":
+        _print(list(columns(args.platform, args.dataset)))
+        return 0
+    if args.action == "changes":
+        result = changes(verify(args.before), verify(args.after))
+        _print(result)
+        return 2 if result["caveats"] else 0
+    if args.action == "check":
+        result = evaluate(verify(args.snapshot), read_json(args.rules))
+        _print(result)
+        if result["summary"].get("fail"):
+            return 3
+        return 2 if result["summary"].get("unknown") or result["source"] == "recovery" else 0
+    if args.action == "assurance":
+        result = assurance(verify(args.snapshot))
+        _print(result)
+        return 2 if result["gaps"] or result["review"] or result["source"] == "recovery" else 0
+    if args.action == "inventory":
+        snap = verify(args.snapshot)
+        facts = inventory_facts(snap)
+        _print(facts if not args.table else {"snapshot": snap["id"], args.table: facts[args.table]})
+        return 2 if connections(snap)["incomplete"] else 0
+    if args.action == "path":
+        result = adjacency(verify(args.snapshot), args.source, args.target, one_sided=args.one_sided)
+        _print(result)
+        return 0 if result["status"] == "reciprocal_chain" else 2
+    if args.action == "explain":
+        result = route_candidates(verify(args.snapshot), args.source, args.destination, args.vrf, max_hops=args.max_hops)
+        _print(result)
+        uncertain = any(b["stop"] not in {"connected_route", "local_route"} for b in result["branches"])
+        return 2 if result["truncated"] or uncertain or not result["branches"] else 0
     if args.action == "identify":
         _print({"matched_profile": identify(read_file(args.file, MAX_BODY))})
         return 0

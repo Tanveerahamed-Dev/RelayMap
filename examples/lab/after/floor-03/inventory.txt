@@ -1,0 +1,2 @@
+NAME: "Chassis", DESCR: "Floor switch 3"
+PID: WS-C3850-48U, VID: V01, SN: SIMFLR00003

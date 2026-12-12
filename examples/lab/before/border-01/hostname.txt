@@ -1,0 +1,2 @@
+Hostname: border-01
+FQDN:     border-01.example

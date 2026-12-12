@@ -1,0 +1,4 @@
+ OSPF Process ID DC_UNDERLAY VRF default
+ Total number of neighbors: 1
+ Neighbor ID     Pri State            Up Time  Address         Interface
+ 192.0.2.21       1 FULL/ -          2y0w     192.0.2.21     Vlan10

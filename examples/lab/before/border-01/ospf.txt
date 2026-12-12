@@ -1,0 +1,2 @@
+Neighbor ID     VRF    Pri   State            Dead Time   Address         Interface
+192.0.2.1       default  1   FULL             00:00:38    192.0.2.1       Ethernet1

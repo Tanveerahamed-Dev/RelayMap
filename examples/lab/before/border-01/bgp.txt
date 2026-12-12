@@ -1,0 +1,5 @@
+BGP summary information for VRF default
+Router identifier 192.0.2.21, local AS number 65021
+Neighbor Status Codes: m - Under maintenance
+  Neighbor         V  AS           MsgRcvd   MsgSent  InQ OutQ  Up/Down State  PfxRcd PfxAcc
+  192.0.2.1        4  65001            191       187    0    0 03:20:10 Estab  7      7

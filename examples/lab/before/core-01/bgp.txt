@@ -1,0 +1,4 @@
+BGP summary information for VRF default, address family IPv4 Unicast
+BGP router identifier 192.0.2.1, local AS number 65001
+Neighbor V AS MsgRcvd MsgSent TblVer InQ OutQ Up/Down State/PfxRcd
+192.0.2.21   4   65021   187 191 5 0 0 03:20:10 7

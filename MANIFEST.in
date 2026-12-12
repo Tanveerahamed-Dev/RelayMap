@@ -3,4 +3,5 @@ recursive-include docs *.md *.png
 recursive-include tests *.py
 recursive-include windows *.py *.md *.spec
 recursive-include examples/demo *.json *.md *.txt
+recursive-include examples/lab *.json *.md *.txt
 recursive-include third_party/ntc-templates LICENSE NOTICE

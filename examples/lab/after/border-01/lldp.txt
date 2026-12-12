@@ -1,0 +1,10 @@
+Interface Ethernet1 detected 1 LLDP neighbors:
+
+  Neighbor 0200.0000.0001/"Eth1/4", age 12 seconds
+  - Chassis ID type: MAC address (4)
+    Chassis ID     : 0200.0000.0001
+  - Port ID type: Interface name (5)
+    Port ID     : "Eth1/4"
+  - System Name: "core-01"
+  - Management Address Subtype: Ethernet
+    Management Address        : 0200.0000.0001

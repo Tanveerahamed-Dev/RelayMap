@@ -1,0 +1,4 @@
+Vlan    Mac Address       Type        Ports
+----    -----------       --------    -----
+  10    0200.0000.0001    DYNAMIC     Gi1/0/24
+  20    0200.0000.0043    DYNAMIC     Gi1/0/2

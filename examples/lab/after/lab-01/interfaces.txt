@@ -1,0 +1,7 @@
+Physical interface: ge-0/0/0, Enabled, Physical link is Up
+  Interface index: 134, SNMP ifIndex: 502
+  Description: Core
+  Link-level type: Ethernet, MTU: 1514, MRU: 0, LAN-PHY mode,
+  Logical interface ge-0/0/0.10 (Index 74) (SNMP ifIndex 535)
+    Flags: Up SNMP-Traps 0x0 VLAN-Tag [ 0x8100.10 ]  Encapsulation: ENET2
+        Destination: 192.0.2.0/24, Local: 192.0.2.31, Broadcast: 192.0.2.255

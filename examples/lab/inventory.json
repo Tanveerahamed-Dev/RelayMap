@@ -1,0 +1,103 @@
+{
+  "devices": [
+    {
+      "name": "core-01",
+      "host": "192.0.2.1",
+      "platform": "cisco_nxos",
+      "seed": true,
+      "datasets": [
+        "version",
+        "arp",
+        "bgp",
+        "interfaces",
+        "inventory",
+        "lldp",
+        "mac",
+        "ospf",
+        "ports",
+        "routes",
+        "vlans"
+      ]
+    },
+    {
+      "name": "border-01",
+      "host": "192.0.2.21",
+      "platform": "arista_eos",
+      "seed": false,
+      "datasets": [
+        "version",
+        "arp",
+        "bgp",
+        "hostname",
+        "interfaces",
+        "lldp",
+        "ospf",
+        "routes"
+      ]
+    },
+    {
+      "name": "lab-01",
+      "host": "192.0.2.31",
+      "platform": "juniper_junos",
+      "seed": false,
+      "datasets": [
+        "version",
+        "arp",
+        "interfaces",
+        "inventory",
+        "lldp"
+      ]
+    },
+    {
+      "name": "floor-01",
+      "host": "192.0.2.11",
+      "platform": "cisco_ios",
+      "seed": false,
+      "datasets": [
+        "version",
+        "arp",
+        "interfaces",
+        "inventory",
+        "lldp",
+        "lldp_summary",
+        "mac",
+        "ports",
+        "vlans"
+      ]
+    },
+    {
+      "name": "floor-02",
+      "host": "192.0.2.12",
+      "platform": "cisco_ios",
+      "seed": false,
+      "datasets": [
+        "version",
+        "arp",
+        "interfaces",
+        "inventory",
+        "lldp",
+        "lldp_summary",
+        "mac",
+        "ports",
+        "vlans"
+      ]
+    },
+    {
+      "name": "floor-03",
+      "host": "192.0.2.13",
+      "platform": "cisco_ios",
+      "seed": false,
+      "datasets": [
+        "version",
+        "arp",
+        "interfaces",
+        "inventory",
+        "lldp",
+        "lldp_summary",
+        "mac",
+        "ports",
+        "vlans"
+      ]
+    }
+  ]
+}
