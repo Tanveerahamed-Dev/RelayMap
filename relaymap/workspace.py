@@ -5,7 +5,7 @@ import hashlib
 import re
 import sys
 import tempfile
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from importlib.metadata import files
 from pathlib import Path
 
@@ -77,10 +77,23 @@ def routing_assets():
         yield Path(tmp)
 
 
-def build_routing_demo(out, *, stop=None, progress=None):
+@contextmanager
+def account_inventory():
+    source=Path(getattr(sys,"_MEIPASS",Path(__file__).resolve().parents[1]))/"examples"/"accounts"/"inventory.json"
+    if source.is_file():
+        yield source
+        return
+    with tempfile.TemporaryDirectory() as tmp:
+        copy_wheel_resources(Path(tmp),"relaymap_accounts",r"inventory\.json")
+        yield Path(tmp)/"inventory.json"
+
+
+def build_routing_demo(out, *, stop=None, progress=None, accounts=False):
     """The two named tables reach the same prefix through different listed devices."""
     with routing_assets() as assets:
-        devices=inventory(read_json(assets/"inventory.json"))
+        selection=account_inventory() if accounts else nullcontext(assets/"inventory.json")
+        with selection as config:
+            devices=inventory(read_json(config))
         run(devices,Files(assets/"responses"),out,stop=stop,progress=progress)
     return verify(out)
 

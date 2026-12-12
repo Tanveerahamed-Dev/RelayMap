@@ -8,17 +8,31 @@ import warnings
 from pathlib import Path
 
 from . import __version__
+from .accounts import KEY, Login, close_logins, groups, uses_accounts
 from .analysis import compare, find, lookup
 from .catalog import COMMANDS
 from .changes import changes
 from .checks import assurance, columns, evaluate
 from .connections import connections
 from .editor import read_inventory
-from .engine import MAX_BODY, SSH, Files, Network, digest, encode, recover, run, verify
+from .engine import (
+    MAX_BODY,
+    SSH,
+    BoundNetwork,
+    Files,
+    Network,
+    continuation,
+    digest,
+    encode,
+    recover,
+    run,
+    verify,
+)
 from .facts import inventory_facts
 from .inventory import identify, read_file, read_json
 from .jobs import inspect_result, job_status, preview
 from .paths import adjacency, route_candidates
+from .preflight import inspect_local
 from .workspace import build_lab, build_routing_demo, build_workspace
 
 
@@ -41,6 +55,12 @@ def _parser():
     review.add_argument("snapshot", type=Path)
     review.add_argument("--table", choices=("requests","ports","issues","stacks"), default="requests")
     sub.add_parser("catalog", help="list supported platform and command pairs")
+    readiness=sub.add_parser("preflight",help="check local account assignments and trust material without connections")
+    readiness.add_argument("inventory",type=Path)
+    readiness.add_argument("--known-hosts",type=Path)
+    readiness.add_argument("--ca-file",type=Path)
+    readiness.add_argument("--continue-from",type=Path)
+    readiness.add_argument("--parent-sha256")
     state = sub.add_parser("status", help="read durable progress without contacting devices")
     state.add_argument("run", type=Path)
     reason = sub.add_parser("discovery", help="inspect the evidence for each listed non-seed")
@@ -49,6 +69,7 @@ def _parser():
     lab.add_argument("--out", type=Path, required=True)
     routing = sub.add_parser("routing-demo", help="exercise two overlapping IPv4 routing scopes offline")
     routing.add_argument("--out", type=Path, required=True)
+    routing.add_argument("--accounts",action="store_true",help="include example labels and login methods, still offline")
     report = sub.add_parser("workspace", help="make an offline analysis workspace from verified inputs")
     report.add_argument("current", type=Path)
     report.add_argument("--before", type=Path, help="optional baseline snapshot folder")
@@ -92,7 +113,7 @@ def _parser():
         if action == "plan":
             continue
         if action == "collect":
-            p.add_argument("--username", required=True)
+            p.add_argument("--username", help="required for single-password collection, omit for named accounts")
             p.add_argument("--known-hosts", type=Path, help="required for inventories containing SSH")
             p.add_argument("--ca-file", type=Path, help="trusted CA bundle for API devices (PEM)")
             p.add_argument("--login-timeout", type=int, help="separate SSH login deadline in seconds")
@@ -196,11 +217,47 @@ def _meraki(args):
     return _summary(args.out,verify(args.out))
 
 
+def _bound_source(devices,args,needs_tls):
+    """Resolve only the accounts needed by this exact, reviewed continuation."""
+    if args.username is not None:
+        raise ValueError("omit --username for named accounts and SSH keys")
+    retained=()
+    if args.continue_from:
+        parent,kept=continuation(args.continue_from,devices,expected=args.parent_sha256,
+                                 source="network" if needs_tls else "ssh",limit=args.max_bytes)
+        args.parent_sha256=parent["parent_sha256"]
+        retained=tuple(kept)
+    logins={}
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error",getpass.GetPassWarning)
+            for group in groups(devices,retained):
+                count=len(group.indices)
+                targets="1 device" if count==1 else f"{count} devices"
+                print(f"Account {group.label}  ·  {group.method}  ·  {targets}",file=sys.stderr)
+                print("Username: ",file=sys.stderr,end="",flush=True)
+                user=input()
+                if group.method==KEY:
+                    print("Local OpenSSH key path: ",file=sys.stderr,end="",flush=True)
+                    key_file=input()
+                    if not key_file:
+                        raise ValueError("choose an OpenSSH key file")
+                    logins[group.label]=Login(user,getpass.getpass("Key passphrase (hidden, blank if none): "),
+                                              key_file=key_file)
+                else:
+                    logins[group.label]=Login(user,getpass.getpass("Password (hidden): "))
+        return BoundNetwork(devices,logins,args.known_hosts,args.timeout,ca_file=args.ca_file,
+                            login_timeout=args.login_timeout,retained=retained)
+    except BaseException:
+        close_logins(logins)
+        raise
+
+
 def _execute(args):
     if args.action == "meraki":
         return _meraki(args)
     if args.action == "routing-demo":
-        return _summary(args.out,build_routing_demo(args.out))
+        return _summary(args.out,build_routing_demo(args.out,accounts=args.accounts))
     if args.action == "discovery":
         snap = verify(args.snapshot)
         if "discovery" not in snap:
@@ -304,6 +361,15 @@ def _execute(args):
     if args.action == "plan":
         _print(preview(devices, args.continue_from, expected=args.parent_sha256))
         return 0
+    if args.action=="preflight":
+        retained=()
+        if args.continue_from:
+            kind="network" if any(d.transport!="ssh" for d in devices) else "ssh"
+            _,kept=continuation(args.continue_from,devices,expected=args.parent_sha256,source=kind)
+            retained=tuple(kept)
+        assessment=inspect_local(devices,known_hosts=args.known_hosts,ca_file=args.ca_file,retained=retained)
+        _print(assessment)
+        return 2 if assessment["attention"] else 0
     if args.action == "collect":
         needs_pins = any(d.transport == "ssh" for d in devices)
         needs_tls = any(d.transport != "ssh" for d in devices)
@@ -311,22 +377,27 @@ def _execute(args):
             raise ValueError("a known-hosts file is required for SSH")
         if not needs_tls and args.ca_file:
             raise ValueError("CA bundle requires an HTTPS device")
-        if (not 1 <= args.timeout <= 600 or not args.username.strip()
+        if (not 1 <= args.timeout <= 600
                 or args.login_timeout is not None and not 1 <= args.login_timeout <= 600):
-            raise ValueError("check username and timeout")
+            raise ValueError("check timeouts")
         if args.out.exists():
             raise FileExistsError
-        with warnings.catch_warnings():
-            warnings.simplefilter("error", getpass.GetPassWarning)
-            password = getpass.getpass("Device password (hidden): ")
-        if not password:
-            raise ValueError("password required")
-        if needs_tls:
-            source = Network(args.username, password, args.known_hosts, args.timeout,
-                             login_timeout=args.login_timeout, ca_file=args.ca_file)
+        if uses_accounts(devices):
+            source=_bound_source(devices,args,needs_tls)
         else:
-            source = SSH(args.username, password, args.known_hosts, args.timeout,
-                         login_timeout=args.login_timeout)
+            if not args.username or not args.username.strip():
+                raise ValueError("--username is required for single-password collection")
+            with warnings.catch_warnings():
+                warnings.simplefilter("error", getpass.GetPassWarning)
+                password = getpass.getpass("Device password (hidden): ")
+            if not password:
+                raise ValueError("password required")
+            if needs_tls:
+                source = Network(args.username, password, args.known_hosts, args.timeout,
+                                 login_timeout=args.login_timeout, ca_file=args.ca_file)
+            else:
+                source = SSH(args.username, password, args.known_hosts, args.timeout,
+                             login_timeout=args.login_timeout)
     else:
         if args.toolkit and any(d.platform not in {"cisco_ios", "cisco_nxos"} for d in devices):
             raise ValueError("toolkit import requires Cisco profiles")

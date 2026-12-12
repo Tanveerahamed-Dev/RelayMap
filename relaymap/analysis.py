@@ -5,6 +5,7 @@ import json
 import re
 from collections import Counter
 
+from .accounts import assignment
 from .endpoint import _mac
 from .routing import prefix, select_route_table
 
@@ -39,6 +40,9 @@ def compare(before, after):
             "host", "port", "platform")
         if any(left.get(k) != right.get(k) for k in bindings) or left.get("transport","ssh")!=right.get("transport","ssh"):
             gaps.append({"device": name, "reason": "binding_changed"})
+            continue
+        if assignment(left)!=assignment(right):
+            gaps.append({"device":name,"reason":"account_assignment_changed"})
             continue
         first, second = [{r["dataset"]: r for r in d["results"]} for d in (left, right)]
         for key in sorted(first.keys() | second.keys()):

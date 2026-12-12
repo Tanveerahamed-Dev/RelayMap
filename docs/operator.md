@@ -6,6 +6,8 @@ For an offline introduction, open **Change lab** in the desktop launcher. It run
 
 ## Create an inventory
 
+Choose a non-secret **Account label** and a **Login method** for each device. The optional local JSON and CSV fields are `account` and `auth_method`. Keep the defaults for one shared password prompt. [Account selection and local trust checks](accounts.md) explain separate groups, SSH keys, retained transactions and hidden prompts.
+
 For [named IPv4 routing tables](routing-scopes.md), select Cisco IOS, NX-OS or Arista EOS and enter exact, comma-separated VRF names in **Route VRFs**. For a non-seed, **Next-hop VRFs** adds discovery sources to the selected evidence rules. Read the conditional requests in the preview.
 
 Choose **Build inventory**. Add a name, individual IP, platform and optional transport for each target. Select whether to start with that device. Datasets are selectable and their [default scope](profiles.md) varies by profile. Applying a change edits the draft. **Save new inventory** writes a separate JSON file and selects it in the launcher. No device is contacted by the editor.
@@ -26,7 +28,7 @@ Only `name`, `host` and `platform` are mandatory. Separate dataset keys with a v
 
 1. Choose **Live collection**, select the inventory and choose a private local output folder. Only collect from devices that you administer or have approval to inspect.
 2. Provide trusted OpenSSH host keys for SSH targets. HTTPS uses verified server certificates. If needed, select a local CA bundle. See [vendor API evidence and limits](vendor-api.md).
-3. Choose **Review plan**. Read the IPs, transports, conditional branches, session effects and exact operational commands. Enter a read-only username and password, then click **Connect and collect**. The same account applies to every device in this run.
+3. Choose **Review plan**. Read the IPs, trust checks, transports, conditional branches, session effects and exact operational commands. Enter each selected read-only login. After reviewing the last group click **Connect and collect**.
 4. Inspect **Connections** first. Separate authentication and transport problems from rejected commands and unrecognized output. A coverage badge is scoped to requested tables. It cannot establish network health.
 
 Clicks on **Campus demo**, **Change lab**, **Response files**, **Cisco toolkit**, **Open snapshot** and **Compare snapshots** only use local data. The two direct-device import formats have different evidence requirements. See [plain file layout](collection.md) and [indexed archive requirements](toolkit.md).

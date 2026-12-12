@@ -5,6 +5,7 @@ import io
 import json
 from pathlib import Path
 
+from .accounts import DEFAULT, METHODS, PASSWORD
 from .catalog import COMMANDS, DEFAULT_DATASETS
 from .inventory import (
     API_PROFILES,
@@ -22,7 +23,8 @@ from .scopes import PROFILES, ROUTE_PREFIX, VIA_PREFIX, name_of
 from .storage import local_folder
 
 REQUIRED = {"name", "host", "platform"}
-OPTIONAL = {"transport", "port", "seed", "disable_paging", "confirm_platform", "datasets", "via"}
+OPTIONAL = {"transport", "port", "seed", "disable_paging", "confirm_platform", "datasets", "via",
+            "account","auth_method"}
 
 
 def read_inventory(path):
@@ -84,6 +86,10 @@ class InventoryBook:
             if position != index and (other["name"].casefold() == draft["name"].casefold()
                                       or other["host"] == draft["host"]):
                 raise ValueError("duplicate device name or IP address")
+            if (position!=index and other.get("account",DEFAULT).casefold()==draft.get("account",DEFAULT).casefold()
+                    and (other.get("account",DEFAULT)!=draft.get("account",DEFAULT)
+                         or other.get("auth_method",PASSWORD)!=draft.get("auth_method",PASSWORD))):
+                raise ValueError("use one exact spelling and one login method per account")
         if index is not None:
             self.rows[index] = draft
         else:
@@ -119,10 +125,10 @@ def edit_inventory(parent, current=None):
     list_frame.grid(row=1, column=0, sticky="nsew", padx=(0, 22))
     list_frame.columnconfigure(0, weight=1)
     list_frame.rowconfigure(0, weight=1)
-    table = ttk.Treeview(list_frame, columns=("name", "host", "platform", "seed"), show="headings",
-                         selectmode="browse", height=17)
+    table = ttk.Treeview(list_frame, columns=("name", "host", "platform", "seed","account"), show="headings",
+                         selectmode="browse", height=14)
     for key, label, size in (("name", "Device", 120), ("host", "IP address", 120),
-                             ("platform", "Profile", 125), ("seed", "Seed", 50)):
+                             ("platform", "Profile", 112), ("seed", "Seed", 48),("account","Account",96)):
         table.heading(key, text=label, anchor="w")
         table.column(key, width=size, minwidth=40, anchor="w")
     scroll = ttk.Scrollbar(list_frame, command=table.yview)
@@ -132,7 +138,7 @@ def edit_inventory(parent, current=None):
     buttons = tk.Frame(list_frame, bg="white")
     buttons.grid(row=1, column=0, sticky="ew", pady=(9, 0))
     form = tk.Frame(wrapper, bg="white")
-    form.grid(row=1, column=1, sticky="nsew")
+    form.grid(row=1, column=1, rowspan=2, sticky="nsew")
     form.columnconfigure(1, weight=1)
     labels = {"name": "Device name", "host": "IP address", "platform": "Platform",
               "transport": "Transport", "port": "TCP port"}
@@ -177,7 +183,7 @@ def edit_inventory(parent, current=None):
     box.columnconfigure(0, weight=1)
     form.rowconfigure(9, weight=1)
     box.rowconfigure(0, weight=1)
-    choices = tk.Listbox(box, height=8, selectmode="multiple", exportselection=False, activestyle="none",
+    choices = tk.Listbox(box, height=6, selectmode="multiple", exportselection=False, activestyle="none",
                          borderwidth=1, relief="solid", bg="white", fg=navy, selectbackground="#b8e5da",
                          selectforeground=navy, font=("Consolas", 10))
     choice_scroll = ttk.Scrollbar(box, command=choices.yview)
@@ -196,18 +202,31 @@ def edit_inventory(parent, current=None):
             next_scope_input=field
     tk.Label(form,text="Comma-separated names. Route VRFs add the VRF list.",fg=muted,
              font=("Segoe UI",9),bg="white").grid(row=12,columnspan=2,sticky="w",pady=3)
+    account=tk.StringVar(win,DEFAULT)
+    method=tk.StringVar(win,PASSWORD)
+    login=tk.Frame(wrapper,bg="white")
+    login.grid(row=2,column=0,sticky="ew",padx=(0,22),pady=(10,0))
+    login.columnconfigure(0,weight=1)
+    for i,caption in enumerate(("Account label", "Login method")):
+        tk.Label(login,text=caption,bg="white",fg=navy).grid(row=0,column=i,sticky="w")
+    ttk.Entry(login,textvariable=account,width=21).grid(row=1,column=0,sticky="ew",padx=(0,12),pady=3)
+    auth_choice=ttk.Combobox(login,textvariable=method,width=14,state="readonly",values=METHODS)
+    auth_choice.grid(row=1,column=1,sticky="ew")
+    tk.Label(login,text="Labels are saved. Enter credentials only during live review.",
+             bg="white",fg=muted,font=("Segoe UI",9)).grid(row=2,columnspan=2,sticky="w")
     names = []
     status = tk.Label(wrapper, fg=muted, bg="white", justify="left", wraplength=630,
                       text="Select a row to edit it. Save creates a new JSON file with no credentials.")
-    status.grid(row=2, columnspan=2, sticky="w", pady=(14, 0))
+    status.grid(row=3, columnspan=2, sticky="w", pady=(14, 0))
     bottom = tk.Frame(wrapper, bg="white")
-    bottom.grid(row=3, columnspan=2, sticky="ew", pady=(10, 0))
+    bottom.grid(row=4, columnspan=2, sticky="ew", pady=(10, 0))
 
     def notify(message, failed=False):
         status.configure(text=message, fg="#9f3139" if failed else muted)
 
     def transport(*_):
         ssh = values["transport"].get() == "ssh"
+        auth_choice.configure(values=METHODS if ssh else (PASSWORD,))
         values["port"].set("22" if ssh else "443")
         p = values["platform"].get()
         allowed = ssh and p in PAGING
@@ -249,6 +268,8 @@ def edit_inventory(parent, current=None):
         values["name"].set("")
         values["host"].set("")
         values["platform"].set("cisco_ios")
+        account.set(DEFAULT)
+        method.set(PASSWORD)
         next_scopes.set("")
         toggles["seed"][0].set(True)
         for key, flag in evidence.items():
@@ -263,6 +284,8 @@ def edit_inventory(parent, current=None):
             return
         selected = int(table.selection()[0])
         entry = book.rows[selected]
+        account.set(entry.get("account",DEFAULT))
+        method.set(entry.get("auth_method",PASSWORD))
         values["platform"].set(entry["platform"])
         profile()
         values["transport"].set(entry["transport"])
@@ -282,7 +305,7 @@ def edit_inventory(parent, current=None):
         table.delete(*table.get_children())
         for i, row in enumerate(book.rows):
             table.insert("", "end", iid=str(i), values=(row["name"], row["host"], row["platform"],
-                                                        "Yes" if row["seed"] else "No"))
+                                                        "Yes" if row["seed"] else "No",row.get("account",DEFAULT)))
         counts.configure(text=f"{len(book.rows)} devices  ·  {sum(d['seed'] for d in book.rows)} seeds")
         new()
 
@@ -293,6 +316,8 @@ def edit_inventory(parent, current=None):
             notify("Enter a TCP port from 1 through 65535.", True)
             return False
         row["port"] = int(row["port"])
+        row["account"]=account.get().strip()
+        row["auth_method"]=method.get()
         row["datasets"] = [names[i] for i in choices.curselection()]
         if route_scopes.get().strip():
             if "vrfs" not in row["datasets"]:

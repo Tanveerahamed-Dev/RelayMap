@@ -297,9 +297,10 @@ wheels = [
 
 [[package]]
 name = "relaymap"
-version = "0.5.0"
+version = "0.6.0"
 source = { editable = "." }
 dependencies = [
+    { name = "cryptography" },
     { name = "ntc-templates" },
     { name = "paramiko" },
     { name = "textfsm" },
@@ -307,6 +308,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
+    { name = "cryptography", specifier = "==51.0.1" },
     { name = "ntc-templates", specifier = "==9.1.0" },
     { name = "paramiko", specifier = "==4.0.0" },
     { name = "textfsm", specifier = "==2.1.0" },

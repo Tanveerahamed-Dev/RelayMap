@@ -134,6 +134,8 @@ def workspace(snapshot, baseline=None, *, checks=None):
             script += "\n"+_asset("receipts.js").replace("if (d.name!==name ||","if (snapshot.controller || d.name!==name ||")
         script += "\n" + _asset("scopes.js")
         style += "\n" + _asset("scopes.css")
+    if any(s["connections"].get("accounts") for s in payload["runs"]):
+        script += "\n" + _asset("accounts.js")
     if packed_size:
         initializer = "const payload = JSON.parse($('snapshot').textContent);"
         if script.count(initializer) != 1:

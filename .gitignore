@@ -19,6 +19,14 @@ inventory*.json
 !examples/demo/inventory.json
 !examples/lab/inventory.json
 !examples/routing/inventory.json
+!examples/accounts/inventory.json
+*.ppk
+*.p12
+*.pfx
+*.openssh
+**/id_rsa
+**/id_ecdsa
+**/id_ed25519
 **/raw/
 **/snapshot.json
 **/snapshot.sha256

@@ -11,13 +11,25 @@ from datetime import datetime
 from importlib.metadata import files
 from pathlib import Path
 
+from .accounts import close_logins, groups, uses_accounts
 from .editor import edit_inventory, read_inventory
-from .engine import SSH, Files, Network, continuation, digest, recover, run, verify
+from .engine import (
+    SSH,
+    BoundNetwork,
+    Files,
+    Network,
+    continuation,
+    digest,
+    recover,
+    run,
+    verify,
+)
 from .inventory import Device, read_file, read_json
 from .meraki_capture import check_live, collect, proposal
 from .meraki_contract import Scope, parse_scope
 from .meraki_editor import edit_scope
 from .meraki_input import Dashboard, Responses
+from .preflight import inspect_local
 from .storage import local_folder
 from .transport import PINS_LIMIT
 from .workspace import (
@@ -71,6 +83,7 @@ class Plan:
     resume: Path | None = None
     anchor: str | None = None
     retained: tuple[int, ...] = ()
+    local_trust: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -125,16 +138,22 @@ def prepare(mode, config, source, destination, ca_file=None, resume=None, *, dem
         raise ValueError
     path = Path(source) if source else None
     pins, ca_digest, ca = "", "", None
+    pin_bytes=ca_bytes=None
+    checks=()
     if mode == LIVE:
         if any(d.transport == "ssh" for d in devices):
             if not path:
                 raise ValueError("missing trusted host keys")
-            pins = digest(read_file(path, PINS_LIMIT))
+            pin_bytes=read_file(path, PINS_LIMIT)
+            pins = digest(pin_bytes)
         else:
             path = None
         if ca_file and any(d.transport != "ssh" for d in devices):
             ca = Path(ca_file)
-            ca_digest = digest(read_file(ca, 4 << 20))
+            ca_bytes=read_file(ca, 4 << 20)
+            ca_digest = digest(ca_bytes)
+        inspected=inspect_local(devices,known_hosts=pin_bytes,ca_file=ca_bytes)
+        checks=tuple(row["local_trust"] for row in inspected["devices"])
     else:
         path = local_folder(path, strict=True)
     if resume and mode in (RAW, TOOLKIT, LIVE):
@@ -144,8 +163,8 @@ def prepare(mode, config, source, destination, ca_file=None, resume=None, *, dem
             kind = "network"
         parent, retained = continuation(folder, devices, source=kind, limit=4 << 20)
         return Plan(mode, devices, path, _output(destination), pins, ca, ca_digest,
-                    folder, parent["parent_sha256"], tuple(retained))
-    return Plan(mode, devices, path, _output(destination), pins, ca, ca_digest)
+                    folder, parent["parent_sha256"], tuple(retained),checks)
+    return Plan(mode, devices, path, _output(destination), pins, ca, ca_digest,local_trust=checks)
 
 
 def preview(plan):
@@ -164,6 +183,14 @@ def preview(plan):
             *review["conditional_requests"],
         ])
     lines = []
+    assigned=uses_accounts(plan.devices)
+    if assigned:
+        lines.append(f"{len(groups(plan.devices,plan.retained))} active account groups. One method per device.")
+    if plan.local_trust:
+        from .preflight import VALID
+        attention=sum(v not in VALID for i,v in enumerate(plan.local_trust) if i not in plan.retained)
+        lines.extend([f"Local trust check   ·   {attention} need attention",
+                      "No connections made. Peer identity and account access are untested.", ""])
     if plan.resume:
         lines.extend([f"Continuation from {plan.resume.name} • {len(plan.retained)} devices retained",
                       "Interrupted devices restart from their first command. In-flight delivery is uncertain.",
@@ -179,6 +206,10 @@ def preview(plan):
         plan_entry = device.preview()
         label = "seed" if device.seed else "only via " + ", ".join(plan_entry["via"])
         lines.append(f"{device.name}   {device.host}   port {device.port}   {device.platform}   {label}   {device.transport}")
+        if assigned:
+            lines.append(f"    Account {device.account}   ·   {device.auth_method}")
+        if plan.local_trust:
+            lines.append("    Local trust   ·   "+plan.local_trust[index].replace("_"," "))
         if "https_post" in plan_entry:
             lines.append("    HTTPS POST " + plan_entry["https_post"] + " once per command")
         if device.disable_paging:
@@ -210,7 +241,7 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
             error = "Check the installed routing demo and local destination."
             folder = _output(request[3])
             events.put(("starting",folder))
-            data = build_routing_demo(folder,stop=stop)
+            data = build_routing_demo(folder,stop=stop,accounts=request[1] is True)
             rows = [r for d in data["devices"] for r in d["results"]]
             events.put(("verified",(folder,sum(r["status"]=="ok" for r in rows),len(rows))))
             return
@@ -294,7 +325,12 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
                         or plan.source and digest(read_file(plan.source, PINS_LIMIT)) != plan.pins_digest
                         or plan.ca_file and digest(read_file(plan.ca_file, 4 << 20)) != plan.ca_digest):
                     raise ValueError
-                if any(d.transport != "ssh" for d in plan.devices):
+                if uses_accounts(plan.devices):
+                    if not isinstance(credentials,dict):
+                        raise ValueError
+                    source=BoundNetwork(plan.devices,credentials,plan.source,20,ca_file=plan.ca_file,
+                                        retained=plan.retained)
+                elif any(d.transport != "ssh" for d in plan.devices):
                     source = Network(*credentials, plan.source, 20, ca_file=plan.ca_file)
                 else:
                     source = SSH(*credentials, plan.source, 20)
@@ -336,12 +372,17 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
     except (OSError, ValueError, TypeError, LookupError, ImportError, RuntimeError, ArithmeticError, MemoryError):
         events.put(("error", error))
     finally:
+        if isinstance(credentials,dict):
+            close_logins(credentials)
         if temp:
             temp.cleanup()
 
 
 def approve(root, plan):
     controller = isinstance(plan, ControllerPlan)
+    if not controller and uses_accounts(plan.devices):
+        from .account_dialog import approve_accounts
+        return approve_accounts(root,plan,preview(plan))
 
     class Review(simpledialog.Dialog):
         def body(self, frame):
@@ -402,7 +443,7 @@ class Desktop:
         root.option_add("*Font", FONT)
         root.columnconfigure(1, weight=1)
         root.rowconfigure(0, weight=1)
-        rail = tk.Frame(root, bg=NAVY, padx=12, pady=16)
+        rail = tk.Frame(root, bg=NAVY, padx=12, pady=12)
         rail.grid(row=0, column=0, sticky="nsew")
         tk.Label(rail, text="RelayMap", font=("Segoe UI", 20, "bold"), fg="white",
                  bg=NAVY, padx=9).pack(anchor="w", pady=(0, 6))
@@ -413,13 +454,13 @@ class Desktop:
             tk.Label(rail, text=label, bg=NAVY, fg="#aec7d1", padx=10,
                      font=("Segoe UI", 8, "bold")).pack(anchor="w", pady=(9, 3))
             for name in actions:
-                button = tk.Button(rail, text=name, width=20, anchor="w", relief="flat", bd=0, padx=10, pady=5,
+                button = tk.Button(rail, text=name, width=20, anchor="w", relief="flat", bd=0, padx=10, pady=4,
                                    activebackground="#23605f", activeforeground="white",
                                    command=lambda m=name: self.select(m))
                 button.pack(fill="x", pady=1)
                 self.tabs[name] = button
         tk.Label(rail, text="Local workspace", bg=NAVY, fg="#a4d4cf", padx=10,
-                 font=("Segoe UI", 9)).pack(anchor="w", side="bottom", pady=(22, 0))
+                 font=("Segoe UI", 9)).pack(anchor="w", side="bottom", pady=(14, 0))
         frame = tk.Frame(root, bg="white", padx=26, pady=23)
         frame.grid(row=0, column=1, sticky="nsew")
         frame.columnconfigure(1, weight=1)
@@ -438,6 +479,10 @@ class Desktop:
                                                          "current", "before", "rules", "resume", "interrupted",
                                                          "scope", MERAKI_FILES)}
         self.values["out"].set(str(Path.home()))
+        self.account_example=tk.BooleanVar(root,False)
+        self.account_toggle=tk.Checkbutton(frame,text="Include example account groups (offline)",
+                                           variable=self.account_example,anchor="w",bg="white",fg=NAVY)
+        self.account_toggle.grid(row=4,columnspan=3,sticky="w")
         self.fields = []
         for i in range(5):
             widgets = (tk.Label(frame, bg="white", fg=NAVY, anchor="w"),
@@ -459,6 +504,10 @@ class Desktop:
 
     def select(self, mode):
         self.mode = mode
+        if mode==ROUTING_DEMO:
+            self.account_toggle.grid()
+        else:
+            self.account_toggle.grid_remove()
         self.edit.configure(text="Build scope…" if mode in CONTROLLER_MODES else "Build inventory…")
         for key, button in self.tabs.items():
             button.configure(bg="#1f5b5b" if key == mode else NAVY, fg="white" if key == mode else "#d7e8ef")
@@ -542,6 +591,8 @@ class Desktop:
             request = (ANALYZE, *(self.values[k].get() for k in ("current", "before", "out", "rules")))
         elif self.mode == RECOVER:
             request = (RECOVER, self.values["interrupted"].get(), "", self.values["out"].get())
+        elif self.mode == ROUTING_DEMO:
+            request=(ROUTING_DEMO,self.account_example.get(),"",self.values["out"].get())
         elif self.mode in CONTROLLER_MODES:
             request = (self.mode, self.values["scope"].get(), self.values[MERAKI_FILES].get(), self.values["out"].get())
         self.launch(request=request, existing=existing)

@@ -4,7 +4,7 @@ Collect a network snapshot from a defined inventory, inspect the evidence behind
 
 **Status** — Independent implementation. Tested with local SSH and TLS simulators and pinned public parser fixtures. Physical-device compatibility, production scale and full IP Fabric parity remain unverified. The offline demo needs no appliance, credentials or production data.
 
-**New in 0.5** — Collect separate routing tables for explicitly selected VRFs. Each request requires a matching VRF inventory observation. Follow the [device discovery trail](docs/discovery.md), [recover completed commands](docs/recovery.md) and [inspect large tables](docs/large-tables.md).
+**New in 0.6** — Assign a read-only account to each device, use an OpenSSH key or password and [check local trust files](docs/accounts.md) before connecting. Each selected SSH device uses one login method. Follow the [discovery trail](docs/discovery.md), [recover completed commands](docs/recovery.md) and [inspect large tables](docs/large-tables.md).
 
 ## Try the routing demo
 
@@ -17,6 +17,8 @@ Invoke-Item -LiteralPath .\runs\routing\report.html
 ```
 
 The [offline demo](examples/routing/README.md) returns **exit code 2** for the missing AMBER observation. Review [selection, command sources and limitations](docs/routing-scopes.md) before using scoped collection.
+
+To see planned accounts without providing any credentials, select **Include example account groups** in the launcher, or run `uv run --locked relaymap routing-demo --accounts --out runs/groups`. The [account exercise](examples/accounts/README.md) retains separate counts for assigned devices, connection attempts and accepted logins.
 
 ![Routing evidence for the selected BLUE VRF](docs/routing.png)
 
@@ -108,10 +110,11 @@ Review the plan offline first. Provide an OpenSSH known-hosts file with keys ver
 
 ```powershell
 uv run --locked relaymap plan ..\inventory.json
+uv run --locked relaymap preflight ..\inventory.json --known-hosts ..\known_hosts
 uv run --locked relaymap collect ..\inventory.json --username operator --known-hosts ..\known_hosts --out ..\runs\before
 ```
 
-The `collect` command starts live collection. The CLI prompts for one password without echo. It uses a single login attempt per selected SSH device. The default is four parallel workers with one shell per device, a 20-second deadline per exchange, and a 4 MiB response limit including framing. Set `--workers`, `--timeout` and `--max-bytes` to change those limits.
+The `collect` command starts live collection. The default inventory uses one hidden password prompt. With [named accounts or SSH keys](docs/accounts.md), omit `--username` and provide each active group's login during review. The default is four parallel workers with one shell per device, a 20-second deadline per exchange, and a 4 MiB response limit including framing. Set `--workers`, `--timeout` and `--max-bytes` to change those limits.
 
 By default every listed device is a seed. With `"seed": false`, the default trigger is an observed LLDP or CDP management address equal to the listed IP. A target may explicitly opt into [routing or address-table evidence](docs/discovery.md). A name match alone cannot initiate a connection. Discovery never expands beyond the supplied IP list. A device that was never observed remains a visible gap.
 
@@ -122,6 +125,7 @@ The SSH session expects a stable ASCII prompt ending in `#` or `>`. Prompt detec
 | Task | CLI after `uv run --locked relaymap` |
 | --- | --- |
 | List supported platform and dataset names | `catalog` |
+| Inspect [local trust and account assignments](docs/accounts.md) without a connection | `preflight INVENTORY --known-hosts FILE` |
 | Preview scoped Dashboard GET operations | `meraki plan SCOPE_JSON` |
 | Import Dashboard pages | `meraki import SCOPE_JSON RESPONSES --out NEW` |
 | Inspect Dashboard receipt history | `meraki evidence RUN --table requests` |
@@ -156,7 +160,7 @@ Use a new output directory for each run. A plain import reads `FOLDER/<device na
 
 The raw response files, parsed values and generated HTML can contain sensitive network details. Restrict access to the output folder. RelayMap does not encrypt files at rest. The report embeds parsed data and hashes. Raw device text stays out of the HTML. Choose a matching local file to verify its SHA-256 before viewing a bounded preview.
 
-Device reports use a local plan, per-device journals, raw response bodies and SHA-256 digests. Dashboard runs retain selected native fields, request records and separate input and projection hashes. Replay checks the applicable version and parsing contract. Version 0.5 can verify earlier materials when their interpretation still matches exactly. Retain the reported snapshot digest separately when custody matters. Adjacent checksums alone cannot establish authenticity. Recovered journals lack a verified original seal.
+Device reports use a local plan, per-device journals, raw response bodies and SHA-256 digests. Dashboard runs retain selected native fields, request records and separate input and projection hashes. Replay checks the applicable version and parsing contract. Version 0.6 can verify earlier materials when their interpretation still matches exactly. Retain the reported snapshot digest separately when custody matters. Adjacent checksums alone cannot establish authenticity. Recovered journals lack a verified original seal.
 
 Comparison preserves duplicate rows and flags changed identity bindings and missing evidence separately. Volatile values such as ages and uptimes can appear as changes. A longest-prefix result describes captured routing information. It cannot prove packet delivery. A neighbor report describes one direction of observation.
 

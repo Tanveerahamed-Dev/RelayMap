@@ -35,7 +35,8 @@ A complete device has accepted rows in every requested dataset. It does not esta
 
 | Example | Meaning |
 | --- | --- |
-| `unknown_host_key`, `host_key_mismatch` | Resolve identity out of band. The collector did not submit a password. |
+| `unknown_host_key`, `host_key_mismatch` | Resolve identity out of band. The collector did not submit account credentials. |
+| `credential_reflected`, `api_credential_reflected` | The response matched a credential marker and was discarded. See [account handling](accounts.md). |
 | `timeout`, `disconnected`, `pager`, `output_limit` | The session did not provide a trusted response boundary within the chosen limits. |
 | `session_aborted` | An earlier exchange ended that session. |
 | `not_observed` | No eligible neighbor management address triggered this non-seed. |

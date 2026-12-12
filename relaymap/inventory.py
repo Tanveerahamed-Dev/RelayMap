@@ -6,6 +6,7 @@ import re
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from .accounts import DEFAULT, PASSWORD, groups
 from .catalog import COMMANDS, DEFAULT_DATASETS, command_for
 from .scopes import VIA_PREFIX, name_of, validate_scopes
 from .storage import local_folder, local_read
@@ -77,6 +78,8 @@ class Device:
     disable_paging: bool = False
     confirm_platform: bool = False
     via: tuple[str, ...] = ()
+    account: str = DEFAULT
+    auth_method: str = PASSWORD
 
     @property
     def commands(self):
@@ -86,6 +89,8 @@ class Device:
 
     def record(self):
         record = {**asdict(self), "datasets": list(self.datasets)}
+        if self.account==DEFAULT and self.auth_method==PASSWORD:
+            del record["account"], record["auth_method"]
         if self.via:
             record["via"] = list(self.via)
         else:
@@ -152,7 +157,7 @@ def _rows(data) -> list[Device]:
         required = {"name", "host", "platform"}
         if (not isinstance(row, dict) or not required <= row.keys()
                 or row.keys() - required - {"port", "datasets", "seed", "transport",
-                                             "disable_paging", "confirm_platform", "via"}):
+                                             "disable_paging", "confirm_platform", "via", "account", "auth_method"}):
             raise ValueError("invalid device fields")
         name, platform = row["name"], row["platform"]
         if (not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,95}", name)
@@ -193,7 +198,9 @@ def _rows(data) -> list[Device]:
                              or len(set(via)) != len(via)):
             raise ValueError("choose distinct evidence sources only for a non-seed")
         validate_scopes(via,prefix=VIA_PREFIX)
-        devices.append(Device(name, host, platform, tuple(datasets), port, seed, transport, paging, confirm, tuple(via)))
+        devices.append(Device(name,host,platform,tuple(datasets),port,seed,transport,paging,confirm,tuple(via),
+                              row.get("account",DEFAULT),row.get("auth_method",PASSWORD)))
+    groups(devices)
     return devices
 
 

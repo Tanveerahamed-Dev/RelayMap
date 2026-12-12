@@ -11,6 +11,7 @@ from importlib.metadata import version
 from pathlib import Path
 
 from . import __version__
+from .accounts import Bindings, close_logins, uses_accounts
 from .acquire import acquire, digest, status, timestamp, uncollected
 from .catalog import parse
 from .discovery import Eligibility, trail
@@ -21,7 +22,7 @@ from .report import render
 from .scopes import VIA_PREFIX, name_of
 from .storage import local_folder
 from .topology import links
-from .transport import PINS_LIMIT, SSHSession
+from .transport import PINS_LIMIT, HostPins, SSHSession
 from .vendor_api import APISession, tls_context
 
 MAX_BODY = 16 << 20
@@ -99,15 +100,20 @@ class SSH:
             except (OSError, ValueError):
                 self.pin_bytes = None
         self.pins_digest = digest(self.pin_bytes) if self.pin_bytes is not None else ""
+        self._trusted = HostPins(self.pin_bytes)
         self.ca_digest = ""
         self.timeout = timeout
         self.login_timeout = timeout if login_timeout is None else login_timeout
 
     def session(self, device, limit):
+        return self._ssh_session(device,limit,self.username,self._password)
+
+    def _ssh_session(self,device,limit,username,password,identity=None):
         if device.transport != "ssh":
             raise ValueError("HTTPS device requires a verified HTTPS source")
-        return SSHSession(device.host, device.port, self.username, self._password,
-                          self.pin_bytes, self.timeout, limit, login_timeout=self.login_timeout,
+        return SSHSession(device.host, device.port, username, password,
+                          self._trusted, self.timeout, limit, login_timeout=self.login_timeout,
+                          identity=identity,
                           routing_profile=device.platform,
                           route_keys=tuple(k for k in device.datasets if name_of(k)))
 
@@ -117,6 +123,9 @@ class Network(SSH):
 
     def __init__(self, username, password, pins, timeout, *, ca_file=None, login_timeout=None):
         super().__init__(username, password, pins, timeout, login_timeout=login_timeout)
+        self._load_ca(ca_file)
+
+    def _load_ca(self,ca_file):
         self.mode = "network"
         authorities = read_file(Path(ca_file), 4 << 20) if ca_file else None
         self.ca_digest = digest(authorities) if authorities is not None else ""
@@ -126,6 +135,32 @@ class Network(SSH):
         if device.transport == "ssh":
             return super().session(device, limit)
         return APISession(device, self.username, self._password, self.context, self.timeout, limit)
+
+
+class BoundNetwork(Network):
+    """One reviewed login per group with a single frozen trust configuration."""
+
+    def __init__(self,devices,logins,pins,timeout,*,ca_file=None,login_timeout=None,retained=()):
+        try:
+            self.bindings=Bindings(devices,logins,retained)
+            SSH.__init__(self,None,None,pins,timeout,login_timeout=login_timeout)
+            if any(d.transport!="ssh" for d in self.bindings.devices):
+                self._load_ca(ca_file)
+            elif ca_file is not None:
+                raise ValueError("CA bundle requires an HTTPS device")
+        except BaseException:
+            if isinstance(logins,dict):
+                close_logins(logins)
+            raise
+
+    def session(self,device,limit):
+        username,password,identity=self.bindings.resolve(device)
+        if device.transport=="ssh":
+            return self._ssh_session(device,limit,username,password,identity)
+        return APISession(device,username,password,self.context,self.timeout,limit)
+
+    def close(self):
+        self.bindings.close()
 
 
 def _acquire(out, index, device, source, limit, depth, stop, plan_hash):
@@ -256,6 +291,14 @@ def _bounded_batch(pool, indices, workers, submit, stop):
 def run(devices: list[Device], source, out: Path, *, workers=4, limit=4 << 20, progress=None, stop=None,
         resume=None, expected=None):
     """Process seeds first. Evidence sources can select only listed non-seeds."""
+    try:
+        return _run(devices,source,out,workers,limit,progress,stop,resume,expected)
+    finally:
+        if isinstance(source,BoundNetwork):
+            source.close()
+
+
+def _run(devices,source,out,workers,limit,progress,stop,resume,expected):
     devices = inventory({"devices": [d.record() for d in devices]})
     if (type(workers) is not int or not 1 <= workers <= 32
             or type(limit) is not int or not 1 <= limit <= MAX_BODY):
@@ -278,6 +321,10 @@ def run(devices: list[Device], source, out: Path, *, workers=4, limit=4 << 20, p
             resume, devices, expected=expected, source=source.mode, limit=limit)
     elif expected is not None:
         raise ValueError("an expected parent digest requires a continuation")
+    if isinstance(source,BoundNetwork):
+        source.bindings.check(devices,kept)
+    elif source.mode not in OFFLINE and uses_accounts(devices):
+        raise ValueError("this inventory requires explicit account bindings")
     _validate_plan(plan)
     out.mkdir(parents=True, exist_ok=False, mode=0o700)
     (out / "raw").mkdir()
@@ -390,7 +437,7 @@ def _validate_plan(plan):
         _check_settings(plan)
         if schema == 2:
             versions["relaymap"] = "0.2.0"
-        elif plan["versions"].get("relaymap") in ("0.3.0","0.4.0"):
+        elif plan["versions"].get("relaymap") in ("0.3.0","0.4.0","0.5.0"):
             versions["relaymap"] = plan["versions"]["relaymap"]
     elif schema == 1:
         versions["relaymap"] = "0.1.0"
@@ -398,6 +445,8 @@ def _validate_plan(plan):
             or not re.fullmatch("[0-9a-f]{32}", plan["id"])):
         raise ValueError("invalid snapshot plan")
     devices = inventory({"devices": plan["inventory"]})
+    if uses_accounts(devices) and (schema!=3 or versions["relaymap"]!=__version__):
+        raise ValueError("account selection requires the current collector")
     scoped = any(any(name_of(k) for k in d.datasets) or
                  any(name_of(v, VIA_PREFIX) for v in d.via) or
                  d.platform=="cisco_nxos" and "vrfs" in d.datasets for d in devices)

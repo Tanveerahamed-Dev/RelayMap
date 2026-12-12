@@ -23,7 +23,7 @@ relaymap collect ..\inventory.json --username operator --ca-file ..\lab-ca.pem -
 relaymap connections ..\runs\api
 ```
 
-The client validates a TLS chain and the exact inventory IP. It uses system trust by default, or the explicitly selected PEM CA bundle. A device with only a DNS name on its certificate will fail IP verification. Basic authentication is sent on each command request only after TLS verification. Credentials are not stored in the plan or response metadata. Use an account authorized for read-only operations. Redirects, cleartext HTTP, proxies, disabled verification and automatic retries are unsupported. In mixed inventories add `--known-hosts` for the SSH devices. Every device in a run uses the same supplied account.
+The client validates a TLS chain and the exact inventory IP. It uses system trust by default, or the explicitly selected PEM CA bundle. A device with only a DNS name on its certificate will fail IP verification. Basic authentication is sent on each command request only after TLS verification. Credentials are not stored in the plan or response metadata. Use an account authorized for read-only operations. Redirects, cleartext HTTP, proxies, disabled verification and automatic retries are unsupported. In mixed inventories add `--known-hosts` for the SSH devices. Each HTTPS device uses its [selected password account](accounts.md).
 
 ## Request and response evidence
 

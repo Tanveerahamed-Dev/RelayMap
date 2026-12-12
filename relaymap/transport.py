@@ -36,35 +36,68 @@ _LOG.addHandler(logging.NullHandler())
 _LOG.propagate = False
 
 
-def _pins(ssh, filename, target):
-    """Only exact IP or hashed IP pins. Reject markers and conflicting keys."""
-    pins = {}
-    try:
-        snapshot = filename if isinstance(filename, bytes) else read_file(Path(filename), PINS_LIMIT)
-        with io.TextIOWrapper(io.BytesIO(snapshot), encoding="utf-8-sig") as stream:
+class HostPins:
+    """A run-local index of explicit trusted entries. Never enroll a discovered key."""
+
+    def __init__(self, material):
+        self._literal={}
+        self._hashed=[]
+        self._invalid=False
+        if not isinstance(material,bytes) or len(material)>PINS_LIMIT:
+            self._invalid=True
+            return
+        try:
+            self._load(material)
+        except (ValueError, UnicodeError):
+            self._invalid=True
+            self._literal.clear()
+            self._hashed.clear()
+
+    def _load(self, material):
+        with io.TextIOWrapper(io.BytesIO(material), encoding="utf-8-sig") as stream:
             for line in stream:
-                fields = line.split()
+                fields = line.split(None,3)
                 if not fields or fields[0].startswith("#"):
                     continue
                 if fields[0].startswith("@") or len(fields) < 3:
                     raise ValueError
-                # Do not load or compare every device's key for each connection.
-                names = fields[0].split(",")
-                if not any(
-                    name == target or (
-                        name.startswith("|1|") and
-                        hmac.compare_digest(ssh.HostKeys.hash_host(target, name), name)
-                    ) for name in names
-                ):
-                    continue
-                kind = fields[1]
-                raw = base64.b64decode(fields[2], validate=True)
-                key = ssh.PKey.from_type_string(kind, raw)
-                if key.get_name() != kind or key.asbytes() != raw:
-                    raise ValueError
-                if kind in pins and pins[kind] != key:
-                    raise ValueError
-                pins[kind] = key
+                item=(fields[1],fields[2])
+                for name in fields[0].split(","):
+                    if name.startswith("|1|"):
+                        self._hashed.append((name,item))
+                    else:
+                        self._literal.setdefault(name,[]).append(item)
+
+    def entries(self,ssh,target):
+        if self._invalid:
+            raise ValueError
+        yield from self._literal.get(target,())
+        for name,item in self._hashed:
+            if hmac.compare_digest(ssh.HostKeys.hash_host(target,name),name):
+                yield item
+
+
+def pin_target(host,port):
+    return host if port==22 else f"[{host}]:{port}"
+
+
+def _pins(ssh, filename, target):
+    """Only exact IP or hashed IP pins. Reject markers and conflicting keys."""
+    pins = {}
+    try:
+        if isinstance(filename,HostPins):
+            index=filename
+        else:
+            snapshot=filename if isinstance(filename,bytes) else read_file(Path(filename),PINS_LIMIT)
+            index=HostPins(snapshot)
+        for kind,encoded in index.entries(ssh,target):
+            raw = base64.b64decode(encoded, validate=True)
+            key = ssh.PKey.from_type_string(kind, raw)
+            if key.get_name() != kind or key.asbytes() != raw:
+                raise ValueError
+            if kind in pins and pins[kind] != key:
+                raise ValueError
+            pins[kind] = key
     except Exception:  # noqa: BLE001 - malformed key details must stay out of logs
         raise TransportError("invalid_known_hosts") from None
     if not pins:
@@ -112,7 +145,7 @@ class SSHSession:
     """Single-use, single-threaded. Timeout and wire byte limit apply per exchange."""
 
     def __init__(self, host, port, username, password, known_hosts, timeout, max_bytes,
-                 *, login_timeout=None, routing_profile=None, route_keys=()):
+                 *, login_timeout=None, routing_profile=None, route_keys=(), identity=None):
         try:
             addr = ipaddress.ip_address(host)
         except ValueError:
@@ -124,10 +157,17 @@ class SSHSession:
                 or type(max_bytes) is not int or max_bytes < 1
                 or type(timeout) not in (int, float) or not 0 < timeout <= 86400
                 or not isinstance(username, str) or not username.strip()
-                or not isinstance(password, str) or not password):
+                or identity is None and (not isinstance(password, str) or not password)
+                or identity is not None and password is not None):
             raise TransportError("invalid_settings")
+        if identity is not None:
+            import paramiko
+            if not isinstance(identity,paramiko.PKey) or not identity.can_sign():
+                raise TransportError("invalid_settings")
         self.host, self.port, self.username = str(addr), port, username
         self._password, self._known_hosts = password, known_hosts
+        self._identity=identity
+        self._marker=password.encode("utf-8") if password else None
         self._timeout, self._limit = timeout, max_bytes
         self._approved = _APPROVED.union(route_command(routing_profile,key) for key in route_keys)
         self._login_timeout = self._timeout if login_timeout is None else login_timeout
@@ -186,10 +226,11 @@ class SSHSession:
         except ImportError:
             raise TransportError("missing_paramiko") from None
         self._ssh = ssh
-        if self._password is None:
+        if self._password is None and self._identity is None:
             raise TransportError("session_closed")
         password, self._password = self._password, None
-        target = self.host if self.port == 22 else f"[{self.host}]:{self.port}"
+        identity,self._identity=self._identity,None
+        target = pin_target(self.host,self.port)
         self.stage = "known_hosts"
         pins = _pins(ssh, self._known_hosts, target)
         self.stage = "socket"
@@ -219,7 +260,10 @@ class SSHSession:
             if pins.get(key.get_name()) != key:
                 raise TransportError("host_key_mismatch")
             self.stage = "authentication"
-            t.auth_password(self.username, password, fallback=False)
+            if identity is not None:
+                t.auth_publickey(self.username, identity)
+            else:
+                t.auth_password(self.username, password, fallback=False)
             if not t.is_authenticated():
                 raise TransportError("authentication_failed")
             self.authenticated = True
@@ -257,10 +301,12 @@ class SSHSession:
             echo = re.match(rb"(?:\r\r?\n|\r|\n)", body[len(wire):len(wire) + 3])
             if body.startswith(wire) and echo:
                 body = body[len(wire) + echo.end():]
+            if self._marker and self._marker in body:
+                raise TransportError("credential_reflected")
             return body
 
     def close(self):
-        self._password = self._channel = None
+        self._password = self._identity = self._marker = self._channel = None
         if self._transport is not None:
             with suppress(Exception):
                 self._transport.close()

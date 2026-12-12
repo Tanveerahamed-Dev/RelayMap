@@ -201,6 +201,7 @@ class APISession:
         self.device = device
         self._context = context
         self._credentials = base64.b64encode(f"{username}:{password}".encode()).decode("ascii")
+        self._marker=password.encode("utf-8")
         self._timeout, self._limit = timeout, limit
         self.stage, self.sent = "initialize", "not_sent"
         self.attempted = self.authenticated = False
@@ -210,7 +211,7 @@ class APISession:
         return self
 
     def __exit__(self, *_):
-        self._credentials = None
+        self._credentials = self._marker = None
 
     def run(self, key):
         self.stage, self.sent, self.http_status = "dispatch", "not_sent", None
@@ -267,7 +268,8 @@ class APISession:
                 self.stage = "envelope"
                 text = decode(protocol, key, request_id, payload)
                 # A reflected secret must never enter the response store.
-                if self._credentials.encode("ascii") in payload:
+                if (self._credentials.encode("ascii") in payload or self._credentials.encode("ascii") in text
+                        or self._marker in payload or self._marker in text):
                     raise TransportError("api_credential_reflected")
                 if len(text) > self._limit:
                     raise TransportError("output_limit")

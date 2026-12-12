@@ -3,6 +3,7 @@
 import json
 from collections import Counter
 
+from .accounts import assignment
 from .analysis import _state
 from .facts import identity
 
@@ -44,7 +45,7 @@ def _version_evidence(record):
 
 
 def _summary(device):
-    location = {key: device[key] for key in ("organizationId", "networkId") if key in device}
+    location = {key: device[key] for key in ("organizationId", "networkId","account","auth_method") if key in device}
     return {**location, "name": device["name"], "host": device["host"], "port": device["port"],
             "platform": device["platform"], "transport": device.get("transport", "ssh"),
             "status": device["status"]}
@@ -73,6 +74,11 @@ def changes(before, after):
         pair = {"before": _summary(first), "after": _summary(second)}
         if _binding(first) != _binding(second):
             inventory.append({"kind": "binding_changed", **pair})
+            continue
+        if assignment(first)!=assignment(second):
+            for item,dev in ((pair["before"],first),(pair["after"],second)):
+                item["account"],item["auth_method"]=assignment(dev)
+            inventory.append({"kind":"account_assignment_changed",**pair})
             continue
         a, b = identity(first), identity(second)
         if a["serials"] and b["serials"] and set(a["serials"]) != set(b["serials"]):
@@ -113,6 +119,8 @@ def changes(before, after):
             comparisons.append(result)
             summary[result["kind"]] += 1
     caveats = []
+    if any(item["kind"]=="account_assignment_changed" for item in inventory):
+        caveats.append("account_assignment_changed")
     if limited:
         caveats.append("incomplete_controller_scope")
     if "recovery" in (before["source"], after["source"]):

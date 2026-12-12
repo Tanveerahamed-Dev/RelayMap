@@ -15,6 +15,7 @@ def check_desktop():
     import paramiko
 
     from relaymap.catalog import all_templates
+    from relaymap.connections import connections
     from relaymap.engine import Files, run, verify
     from relaymap.inventory import read_json
     from relaymap.meraki_capture import collect
@@ -61,6 +62,9 @@ def check_desktop():
             if (len(model["devices"]), len(evidence["requests"]), len(evidence["issues"])) != (4, 18, 3):
                 raise RuntimeError("Unexpected bundled controller results")
             scoped=build_routing_demo(Path(destination)/"routing")
+            groups=connections(build_routing_demo(Path(destination)/"accounts",accounts=True))
+            if len(groups.get("accounts",[]))!=3 or groups["attempted"]!=0 or groups["authenticated"]!=0:
+                raise RuntimeError("Unexpected offline account assignments")
             for vrf,owner in (("BLUE","blue-gw"),("RED","red-gw")):
                 branch,=route_candidates(scoped,"edge","198.51.100.55",vrf)["branches"]
                 if (branch["device"],branch["stop"])!=(owner,"connected_route"):

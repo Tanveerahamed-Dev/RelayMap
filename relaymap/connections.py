@@ -2,6 +2,8 @@
 
 from collections import Counter
 
+from .accounts import DEFAULT, PASSWORD
+
 
 def _outcome(device, session):
     if not session:
@@ -32,6 +34,8 @@ def _outcome(device, session):
 def connections(snapshot):
     summary = Counter()
     rows = []
+    grouped=any("account" in d for d in snapshot["devices"])
+    accounts={}
     retained = snapshot.get("continuation", {}).get("retained", {})
     for index, device in enumerate(snapshot["devices"]):
         session = device.get("session", {})
@@ -57,11 +61,27 @@ def connections(snapshot):
             if not summary[outcome]:
                 del summary[outcome]
             summary["retained"] += 1
+        if grouped:
+            account = device.get("account",DEFAULT)
+            method = device.get("auth_method",PASSWORD)
+            row.update(account=account,auth_method=method)
+            totals=accounts.setdefault(account,{"account":account,"auth_method":method,
+                "listed":0,"retained":0,"attempted":0,"authenticated":0,
+                "unknown":0,"device_gaps":0})
+            totals["listed"]+=1
+            totals["device_gaps"]+=bool(row["gaps"])
+            if row.get("retained"):
+                totals["retained"]+=1
+            else:
+                totals["attempted"]+=row["attempted"] is True
+                totals["authenticated"]+=row["authenticated"] is True
+                totals["unknown"]+=row["attempted"] is None or row["authenticated"] is None
         rows.append(row)
     legacy = "legacy_unknown" in summary
     current = [r for r in rows if not r.get("retained")]
     uncertain = any(r["attempted"] is None for r in current)
     return {"snapshot": snapshot["id"], "source": snapshot["source"], "listed": len(rows),
+            **({"accounts":list(accounts.values())} if grouped else {}),
             "attempted": None if legacy or uncertain else sum(bool(r["attempted"]) for r in current),
             "authenticated": None if legacy or uncertain else sum(bool(r["authenticated"]) for r in current),
             "incomplete": legacy or snapshot["source"] == "recovery" or
