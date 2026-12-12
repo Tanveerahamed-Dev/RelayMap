@@ -61,6 +61,15 @@ def exercise(browser, folder, width, height):
     assert page.locator("#detail table").count() == 2
     page.get_by_text("View before", exact=True).click()
     assert "Before" in page.locator("#identity").inner_text()
+    page.locator("#rawProof > summary").click()
+    raw = page.locator("#rawProof input")
+    raw.set_input_files(folder / "after/raw/0-bgp.bin")
+    page.locator("#rawProof").get_by_text("SHA-256 mismatch", exact=False).wait_for()
+    assert not page.locator(".rawDisplay").is_visible()
+    raw.set_input_files(folder / "before/raw/0-bgp.bin")
+    page.locator(".rawDisplay").wait_for()
+    assert "BGP router identifier" in page.locator(".rawDisplay").inner_text()
+    assert "SHA-256 verified" in page.locator("#rawProof").inner_text()
     page.keyboard.press("Escape")
     page.locator("#filter").select_option("coverage_lost")
     assert page.locator("#table tbody tr").count() == 2

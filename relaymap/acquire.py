@@ -141,7 +141,7 @@ def _commands(device, source, session, limit, stop, audit, save, progress):
         audit.update(attempted=session.attempted, authenticated=session.authenticated)
 
 
-def acquire(device, source, depth, limit, stop, save, checkpoint=None):
+def acquire(device, source, depth, limit, stop, save, checkpoint=None, store_rows=None):
     """A setup failure never becomes evidence that a dataset command was sent."""
     if stop.is_set():
         raise InterruptedError
@@ -223,6 +223,9 @@ def acquire(device, source, depth, limit, stop, save, checkpoint=None):
                 results.append({"dataset": key, "command": command, "status": state, "error": error,
                                 "sha256": sha, "captured": captured, "elapsed_ms": ms, "delivery": delivery,
                                 "phase": phase, "api": meta, "http_status": http_status, "rows": rows})
+                if store_rows is not None:
+                    store_rows(platform, results[-1])
+                    del rows
                 if key == "version" and (device.platform == "auto" or device.confirm_platform) and error:
                     skip = "identification_failed"
                     if audit["error"] is None:

@@ -2,8 +2,16 @@
 
 from collections import Counter
 
-from .engine import _progress, _validate_plan, continuation, digest, encode, verify
-from .inventory import checked_subdir, read_json
+from .engine import (
+    _progress,
+    _validate_plan,
+    continuation,
+    digest,
+    encode,
+    verify,
+    write,
+)
+from .inventory import checked_subdir, read_file, read_json
 from .storage import local_folder
 
 
@@ -77,3 +85,31 @@ def job_status(root):
             "scope": ("Snapshot and report replayed." if sealed else
                       "Point-in-time receipt counts only. Process status and raw evidence are unverified."),
             "devices": items}
+
+
+def inspect_result(root, name, key, *, offset=0, limit=100, raw_out=None):
+    """Page verified rows and optionally save one original response to a new file."""
+    if offset < 0 or not 1 <= limit <= 10000:
+        raise ValueError("use a nonnegative offset and 1 to 10000 rows")
+    snap = verify(root)
+    for index, device in enumerate(snap["devices"]):
+        if device["name"] != name:
+            continue
+        result = next((r for r in device["results"] if r["dataset"] == key), None)
+        if result is None:
+            raise ValueError("dataset was not requested on this device")
+        if raw_out is not None:
+            if not result["sha256"]:
+                raise ValueError("no complete response body was stored")
+            local_folder(raw_out.parent)
+            data = read_file(root/"raw"/f"{index}-{result['dataset']}.bin", snap["max_bytes"])
+            if digest(data) != result["sha256"]:
+                raise ValueError("response changed after verification")
+            write(raw_out, data)
+        total = len(result["rows"])
+        end = min(offset+limit, total)
+        return {"snapshot": snap["id"], "device": name,
+                **{k: v for k, v in result.items() if k != "rows"},
+                "total": total, "offset": offset, "next_offset": end if end < total else None,
+                "rows": result["rows"][offset:end]}
+    raise ValueError("unknown inventory device")

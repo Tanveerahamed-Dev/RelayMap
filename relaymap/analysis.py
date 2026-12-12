@@ -2,8 +2,10 @@
 
 import ipaddress
 import json
+import re
 from collections import Counter
 
+from .endpoint import _mac
 from .routing import prefix, route_table
 
 
@@ -83,20 +85,53 @@ def lookup(snapshot, device_name, address, vrf=None):
             "prefix_length": best if matches else None, "rows": matches}
 
 
-def find(snapshot, term):
-    """Search parsed values across the fleet, with provenance for every row."""
+def _matches(term):
+    hardware = _mac(term)
+    if hardware:
+        return lambda v: any(_mac(part) == hardware for part in re.split(r"[^a-fA-F0-9:.-]+", v))
+    try:
+        ip = ipaddress.ip_address(term)
+    except ValueError:
+        text = term.casefold()
+        return lambda v: text in v.casefold()
+    if ip.version == 4:
+        return lambda v: term in re.split(r"[^0-9.]+", v)
+
+    def ipv6(value):
+        for part in re.split(r"[^a-fA-F0-9:.]+", value):
+            if ":" not in part:
+                continue
+            try:
+                if ipaddress.IPv6Address(part) == ip:
+                    return True
+            except ValueError:
+                continue
+        return False
+
+    return ipv6
+
+
+def find(snapshot, term, *, offset=0, limit=None):
+    """Report exact address matches and count all hits even when paging the result."""
     if not term.strip():
         raise ValueError("enter a search term")
+    if offset < 0 or limit is not None and not 1 <= limit <= 10000:
+        raise ValueError("use a nonnegative offset and 1 to 10000 rows")
+    matches = _matches(term.strip())
     hits, gaps = [], []
+    total = 0
     for device in snapshot["devices"]:
         for result in device["results"]:
             key = {"device": device["name"], "dataset": result["dataset"]}
             if result["status"] != "ok":
                 gaps.append({**key, "reason": _state(result)})
                 continue
-            for row in result["rows"]:
-                values = [item for value in row.values()
-                          for item in (value if isinstance(value, list) else [value])]
-                if any(term.casefold() in str(v).casefold() for v in values):
-                    hits.append({**key, "sha256": result["sha256"], "row": row})
-    return {"snapshot": snapshot["id"], "hits": hits, "coverage_gaps": gaps}
+            for n, row in enumerate(result["rows"], 1):
+                values = (item for value in row.values()
+                          for item in (value if isinstance(value, list) else [value]))
+                if any(matches(str(v)) for v in values):
+                    if total >= offset and (limit is None or len(hits) < limit):
+                        hits.append({**key, "sha256": result["sha256"], "row_number": n, "row": row})
+                    total += 1
+    return {"snapshot": snapshot["id"], "hits": hits, "coverage_gaps": gaps, "total": total,
+            "offset": offset, "next_offset": offset+len(hits) if offset+len(hits) < total else None}

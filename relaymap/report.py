@@ -9,7 +9,7 @@ from .changes import changes
 from .checks import assurance, columns, evaluate, validate_rules
 from .connections import connections
 from .facts import inventory_facts
-from .routing import prefix, selectors, terminal_route
+from .pages import PagedRows, route_index
 from .topology import circuits
 
 # Keep the source of the immutable 0.1 report available for verification.
@@ -31,12 +31,9 @@ def _routes(device, result):
         return []
     entries = []
     for i, row in enumerate(result["rows"], 1):
-        net = prefix(device["platform"], row)
-        if net.version != 4:
-            continue
-        hops, ports = selectors(device["platform"], row)
-        entries.append([i, int(net.network_address), net.prefixlen, row.get("vrf"),
-                        hops, ports, row.get("nexthop_vrf"), terminal_route(device["platform"], row)])
+        entry = route_index(device["platform"], row, i)
+        if entry:
+            entries.append(entry)
     return entries
 
 
@@ -56,6 +53,10 @@ def _project(snapshot, checks):
                 result["api"] = _select(raw["api"], "request_sha256 response_sha256")
             if raw["rows"]:
                 result["columns"] = columns(original["platform"], raw["dataset"])
+            if isinstance(raw["rows"], PagedRows):
+                result["pages"] = raw["rows"].embedded()
+                result["rows"] = []
+                continue
             routes = _routes(original, raw)
             if routes:
                 result["route_index"] = routes
@@ -79,6 +80,10 @@ def workspace(snapshot, baseline=None, *, checks=None):
     if checks is not None:
         validate_rules(checks)
     snapshots = [snapshot] if baseline is None else [baseline, snapshot]
+    packed_size = sum(r["rows"].byte_count for item in snapshots for d in item["devices"]
+                      for r in d["results"] if isinstance(r["rows"], PagedRows))
+    if packed_size > 256 << 20:
+        raise ValueError("split the report, more than 256 MiB of packed table content")
     payload = {"runs": [_project(item, checks) for item in snapshots],
                "changes": changes(baseline, snapshot) if baseline is not None else None}
     # Both fresh and replayed records render identically. Keep the native
@@ -88,8 +93,18 @@ def workspace(snapshot, baseline=None, *, checks=None):
     style = _asset("workspace.css")
     modules = ("base.js", "tables.js", "topology.js", "analysis.js", "workspace.js")
     script = "'use strict';\n" + _SEARCH + "\n".join(_asset(name) for name in modules)
+    markup = _asset("workspace.html")
     if any(record["schema"] >= 3 for record in snapshots):
         script += "\n" + _asset("receipts.js")
+        style += "\n" + _asset("receipts.css")
+    if packed_size:
+        initializer = "const payload = JSON.parse($('snapshot').textContent);"
+        if script.count(initializer) != 1:
+            raise RuntimeError("workspace initializer changed")
+        script = ("'use strict';\nfunction showWorkspace(payload) {\n" + script.replace(initializer, "") +
+                  "\n}\n" + _asset("pages.js"))
+        markup = ('<div class="notice" id="loading" role="status">Opening local tables…</div>'
+                  '<div id="workspaceApp" hidden>' + markup + '</div>')
     policy = ("default-src 'none'; base-uri 'none'; form-action 'none'; "
               f"script-src 'sha256-{legacy_report._hash(script)}'; "
               f"style-src 'sha256-{legacy_report._hash(style)}'")
@@ -98,7 +113,7 @@ def workspace(snapshot, baseline=None, *, checks=None):
         f'<meta http-equiv="Content-Security-Policy" content="{policy}">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
         '<title>RelayMap · Network inventory</title>'
-        f'<style>{style}</style></head><body>{_asset("workspace.html")}'
+        f'<style>{style}</style></head><body>{markup}'
         f'<script id="snapshot" type="application/json">{data}</script>'
         f'<script>{script}</script></body></html>\n'
     )

@@ -15,6 +15,7 @@ from .acquire import acquire, digest, status, timestamp, uncollected
 from .catalog import parse
 from .inventory import Device, checked_subdir, inventory, read_file, read_json
 from .journal import OFFLINE, reconstruct
+from .pages import compact, manifest_value
 from .report import render
 from .storage import local_folder
 from .topology import links, neighbors
@@ -27,7 +28,7 @@ MAX_MANIFEST = 128 << 20
 
 def encode(obj):
     return (json.dumps(obj, sort_keys=True, ensure_ascii=True, allow_nan=False,
-                       separators=(",", ":")) + "\n").encode()
+                       separators=(",", ":"), default=manifest_value) + "\n").encode()
 
 
 def write(path, payload):
@@ -133,7 +134,10 @@ def _acquire(out, index, device, source, limit, depth, stop, plan_hash):
         write(temp, encode({**envelope, "sha256": digest(encode(envelope))}))
         temp.replace(temp.with_suffix(".progress"))
 
-    record = acquire(device, source, depth, limit, stop, save, checkpoint)
+    def store_rows(platform, result):
+        compact(out / "tables", index, {"platform": platform, "results": [result]}, create=True)
+
+    record = acquire(device, source, depth, limit, stop, save, checkpoint, store_rows)
     _journal(out, index, record)
     # Only this task writes these names under a freshly created run directory.
     (out / "journal" / f"{index}.progress").unlink(missing_ok=True)
@@ -173,7 +177,7 @@ def _seal(out, snapshot):
     return snapshot
 
 
-def _copy_record(root, out, index, record, limit):
+def _copy_record(root, out, index, record, limit, *, paged=True):
     copies = {}
     setup = record.get("session", {}).get("setup")
     if setup and setup["sha256"]:
@@ -188,6 +192,8 @@ def _copy_record(root, out, index, record, limit):
         if digest(body) != expected:
             raise ValueError("response digest mismatch")
         write(out / "raw" / name, body)
+    if paged:
+        compact(out / "tables", index, record, create=True)
     _journal(out, index, record)
 
 
@@ -267,6 +273,7 @@ def run(devices: list[Device], source, out: Path, *, workers=4, limit=4 << 20, p
     out.mkdir(parents=True, exist_ok=False, mode=0o700)
     (out / "raw").mkdir()
     (out / "journal").mkdir()
+    (out / "tables").mkdir()
     metadata = encode(plan)
     write(out / "plan.json", metadata)
     estimated = len(metadata)
@@ -406,6 +413,8 @@ def _reconstruct(root, plan, require_all):
         d = read_json(path)
         if schema in (2, 3):
             record = reconstruct(raw, i, device, plan, d)
+            if schema == 3:
+                compact(root / "tables", i, record, create=False)
             retained_hash = plan.get("continuation", {}).get("retained", {}).get(str(i))
             if retained_hash is not None and digest(encode(record)) != retained_hash:
                 raise ValueError("inherited device differs from its original receipt")
@@ -467,6 +476,8 @@ def recover(root: Path, out: Path):
     out.mkdir(parents=True, exist_ok=False, mode=0o700)
     (out / "raw").mkdir()
     (out / "journal").mkdir()
+    if plan["schema"] == 3:
+        (out / "tables").mkdir()
     write(out / "plan.json", encode(plan))
     for i, (record, device) in enumerate(zip(records, devices, strict=True)):
         if record is None and plan["schema"] in (2, 3):
@@ -478,7 +489,7 @@ def recover(root: Path, out: Path):
                 "results": [{"dataset": k, "command": v, "captured": None, "status": "skipped",
                              "sha256": None, "rows": [], "error": "interrupted"}
                             for k, v in device.commands.items()]}
-        _copy_record(root, out, i, record, original["max_bytes"])
+        _copy_record(root, out, i, record, original["max_bytes"], paged=plan["schema"] == 3)
     return _seal(out, _build(plan, records, timestamp()))
 
 

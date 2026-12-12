@@ -1,0 +1,6 @@
+#rawProof {margin:13px 0 17px;padding:10px 14px;background:#f1f7f8;border:1px solid #dce8eb;border-radius:9px}
+#rawProof summary {cursor:pointer;display:list-item;font-weight:600;max-width:100%;width:fit-content}
+#rawProof p {margin:10px 0 5px}
+#rawProof input {background:white;max-width:100%;font-size:12px}
+.rawDisplay {font:12px/1.6 var(--mono);padding:15px;background:#123445;color:#eaf4fb;max-height:32vh;
+             white-space:pre;overflow:auto;border-radius:7px;unicode-bidi:plaintext}

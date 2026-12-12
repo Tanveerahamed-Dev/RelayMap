@@ -17,7 +17,7 @@ from .editor import read_inventory
 from .engine import MAX_BODY, SSH, Files, Network, digest, encode, recover, run, verify
 from .facts import inventory_facts
 from .inventory import identify, read_file, read_json
-from .jobs import job_status, preview
+from .jobs import inspect_result, job_status, preview
 from .paths import adjacency, route_candidates
 from .workspace import build_lab, build_workspace
 
@@ -105,6 +105,15 @@ def _parser():
     p = sub.add_parser("find", help="find a value across all captured tables")
     p.add_argument("snapshot", type=Path)
     p.add_argument("term")
+    p.add_argument("--offset", type=int, default=0)
+    p.add_argument("--limit", type=int, default=200)
+    p = sub.add_parser("inspect", help="page a device table and optionally save its verified response bytes")
+    p.add_argument("snapshot", type=Path)
+    p.add_argument("device")
+    p.add_argument("dataset")
+    p.add_argument("--offset", type=int, default=0)
+    p.add_argument("--limit", type=int, default=100)
+    p.add_argument("--raw-out", type=Path, help="new private output file for the captured CLI response")
     p = sub.add_parser("locate", help="correlate ARP and MAC observations without assuming attachment")
     p.add_argument("snapshot", type=Path)
     p.add_argument("query")
@@ -189,8 +198,13 @@ def _execute(args):
         result = compare(verify(args.before), verify(args.after))
         _print(result)
         return 2 if result["not_comparable"] else 0
+    if args.action == "inspect":
+        result = inspect_result(args.snapshot, args.device, args.dataset, offset=args.offset,
+                                limit=args.limit, raw_out=args.raw_out)
+        _print(result)
+        return 0 if result["status"] == "ok" else 2
     if args.action == "find":
-        result = find(verify(args.snapshot), args.term)
+        result = find(verify(args.snapshot), args.term, offset=args.offset, limit=args.limit)
         _print(result)
         return 2 if result["coverage_gaps"] else 0
     if args.action == "locate":
