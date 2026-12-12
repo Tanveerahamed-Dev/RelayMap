@@ -1,330 +1,12 @@
 # RelayMap
 
-Collect a network snapshot from a defined inventory, inspect the evidence behind each table, and compare two runs offline. The collector supports 219 fixed platform and dataset combinations across 22 device profiles, [named VRF routes](docs/routing-scopes.md) on three profiles, 16 [Meraki Dashboard GET operations](docs/meraki.md) and five [Cisco SD-WAN Manager GET operations](docs/manager.md). Device sessions use SSH or [Nexus NX-API and Arista eAPI over HTTPS](docs/vendor-api.md).
+Collect read-only network evidence from a reviewed inventory. Open an offline report, trace a result to the original response and compare snapshots without reconnecting.
+
+[Try the campus example](#try-the-offline-campus) · [Build for Windows](windows/README.md) · [Choose a profile](#choose-a-collection-profile) · [Collect over SSH](#collect-over-ssh) · [Find a workflow](#examples-by-workflow)
 
 **Status** — Independent implementation. Tested with local SSH and TLS simulators and pinned public parser fixtures. Physical-device compatibility, production scale and full IP Fabric parity remain unverified. The offline demo needs no appliance, credentials or production data.
 
-[Start with a simulated collection](#try-the-offline-campus) · [Choose a profile](#choose-a-collection-profile) · [Prepare an inventory](docs/operator.md) · [Build for Windows](windows/README.md) · [Check the command sources](docs/catalog.md)
-
-**New in 0.22** — [Inspect SSH responses](docs/ssh-responses.md). Set a quiet interval after a possible prompt, limit silence between reads, and keep a separate absolute deadline. Review pauses and withheld commands in the offline report. The default SSH quiet interval increased from 100 to 500 ms.
-
-**Upgrading from 0.21** — [Rebuild discovery histories](docs/history.md#site-assignments) that include assigned site runs. Older histories could combine identical devices at distinct sites. Use the original returns, which retain their assignments.
-
-[Prepare and verify site collections](docs/sites.md). Distribute independent plans, check returned snapshots against their assignments, and review reused addresses without combining separate networks.
-
-[Inspect MikroTik RouterOS](docs/routeros.md) across fifteen fixed selections. Review neighbor evidence, compare ARP entries with bridge hosts, and choose a routing context before looking up an IPv4 prefix.
-
-[Review discovery rounds and historical seeds](docs/history-seeds.md). Choose additional first-round entries from a verified earlier collection. Stop follow-ups when the first response does not confirm the same profile and hardware serial.
-
-[Compare IP Fabric exports](docs/reference.md) against a verified RelayMap snapshot. Check IP addresses and hardware serials independently. Follow model, version and ARP differences back to the recorded rows.
-
-[Inspect SD-WAN Manager evidence](docs/manager.md) from a Cisco DevNet export, saved JSON responses or a reviewed HTTPS plan. Compare BFD directions, interface records and transport colors.
-
-[Review Cisco vEdge observations](docs/vedge.md) for interfaces, ARP, control connections and OMP. Trace a VPN-specific discovery decision back to its original response.
-
-[Filter an inventory](docs/collection-scope.md) before choosing credentials. Reduce the device list and selected datasets, inspect removed commands, and save a separate plan. Existing site and account limits still apply.
-
-[Select individual spanning-tree VLANs](docs/vlan-queries.md) for Cisco IOS and NX-OS. Each request requires one active row in the device's VLAN list. Review the reason for every withheld query.
-
-[Compare VLAN paths](docs/switching.md) using switchport membership, reciprocal neighbors and spanning-tree evidence. Open a link to see the inputs, contradictions and missing observations at both ends.
-
-[Review separate follow-ups for eight device profiles](docs/profile-branches.md). Identify a platform once and inspect the parser evidence, version headings and exact requests that followed. Existing automatic inventories keep the original four-profile selection.
-
-**Automatic identification** rejects known mixed or duplicated version sections before follow-up commands. Use the [identification guide](docs/sessions.md#optional-platform-identification) to review the default scope and limitations. Builds before 0.11 can accept some joined version responses.
-
-[Review history](docs/history.md) · [Refresh selected devices](docs/refresh.md) · [Assign account groups](docs/accounts.md) · [Follow discovery](docs/discovery.md) · [Recover interrupted work](docs/recovery.md) · [Inspect large tables](docs/large-tables.md)
-
-## Check a slow SSH response
-
-In **Live collection**, open **SSH timing**. The default quiet interval after a possible command prompt is now 500 ms. This gives more time for delayed output and increases per-command latency. Read the [limits and caveats](docs/ssh-responses.md). For a test using only this machine, run the following from a checkout.
-
-```powershell
-uv run --locked python -m tests.ssh_samples runs/ssh
-uv run --locked relaymap ssh-reads runs/ssh/idle
-Invoke-Item -LiteralPath .\runs\ssh\idle\report.html
-```
-
-Both loopback cases deliberately stop after two complete responses. The review returns 2. Open **SSH responses**, select **Version** and compare the buffered bytes with the captured body.
-
-![Loopback SSH read measurements, resumed output and one withheld selection](docs/ssh-responses.png)
-
-## Review separate sites
-
-Open **Compare snapshots**, select **Site collection example**, and run it offline. The example has two returned sites, one missing site and two different devices at `192.0.2.1`. Choose **Overlaps**, open the address, and compare the independent reports.
-
-```powershell
-uv run --locked relaymap sites demo --out runs/sites
-uv run --locked relaymap sites verify runs/sites
-Invoke-Item -LiteralPath .\runs\sites\report.html
-```
-
-The first command returns 2 for the deliberate gaps. The second returns 0 after reconstructing the example from its original inputs. See the [site workflow](docs/sites.md) for real inventories and existing controller snapshots.
-
-![Returned and missing site results, device totals and repeated login addresses](docs/sites.png)
-
-## Explore RouterOS
-
-In **Routing demo**, check **Explore MikroTik RouterOS neighbors and routing marks**. Run the example and choose **Review RouterOS**. Follow the two candidate bridge ports to their response rows. In **Route lookup**, compare BLUE and RED for `203.0.113.140`.
-
-```powershell
-uv run --locked relaymap routeros demo --out runs/quay
-uv run --locked relaymap routeros route runs/quay quay-01 203.0.113.140 --context-row 4
-Invoke-Item -LiteralPath .\runs\quay\report.html
-```
-
-The [simulation](examples/routeros/README.md) returns 2 because one listed device lacks an approved discovery trigger. The scoped query returns one recorded blackhole route. The [guide](docs/routeros.md) describes the supported output formats and interface correction.
-
-![A RouterOS marked route and longest matching active prefix](docs/routeros.png)
-
-## Check discovery decisions
-
-In **Discovery history**, choose **Run historical seeds example**. The core's neighbor report is missing in the second run. One approved device returns a matching serial, one has a different serial, and three are never scheduled. Open a row in **Discovery rounds** to inspect the decision.
-
-```powershell
-uv run --locked relaymap seeds demo --out runs/starts
-uv run --locked relaymap seeds evidence runs/starts/after --basis runs/starts/before
-Invoke-Item -LiteralPath .\runs\starts\after\report.html
-```
-
-Both commands return 2 in this simulation. The [guide](docs/history-seeds.md) explains which profiles qualify and how to select an earlier run without changing the inventory.
-
-![Discovery rounds with one confirmed history seed, one refused serial change and three devices that were never scheduled](docs/discovery-rounds.png)
-
-## Compare with IP Fabric
-
-Open **Compare snapshots**, choose **IP Fabric comparison example**, and select **Run example**. The simulation includes three paired devices, an address-only observation and a serial conflict. In **ARP entries**, select the row with a different MAC and inspect the local response.
-
-```powershell
-uv run --locked relaymap reference demo --out runs/reference
-uv run --locked relaymap reference verify runs/reference
-Invoke-Item -LiteralPath .\runs\reference\report.html
-```
-
-The demo returns 2 for review. A successful verification returns 0. The [comparison guide](docs/reference.md) explains the supported local files, their sources and the distinction between agreement and completeness.
-
-![Six simulated IP Fabric inventory rows compared with the current collection](docs/reference.png)
-
-## Review a Manager export
-
-In **SD-WAN Manager**, run the simulated export. Choose **Manager tables**, select a count from central to ridge and inspect a source row. The matrix compares opposite BFD observations. It does not establish a physical connection.
-
-```powershell
-uv run --locked relaymap manager demo --out runs/manager
-uv run --locked relaymap manager evidence runs/manager --table review
-Invoke-Item -LiteralPath .\runs\manager\report.html
-```
-
-The [example](examples/manager/README.md) contains two empty groups and returns 2 to preserve that uncertainty. The [guide](docs/manager.md) explains the five GET paths, inventory scope, digest checks and historical data limits.
-
-![Directional BFD evidence, endpoint comparison and receipt links](docs/manager.png)
-
-## Explore SD-WAN evidence
-
-Under **Routing demo**, enable **Explore vEdge control connections and VPNs** and run the example. Open **SD-WAN**. Follow the two transport records for one OMP peer, inspect the site conflict, then compare the two VPNs that report `198.51.100.55`.
-
-```powershell
-uv run --locked relaymap vedge-demo --out runs/vedge
-uv run --locked relaymap vedge runs/vedge --device branch-01 --vpn 10 --table arp
-Invoke-Item -LiteralPath .\runs\vedge\report.html
-```
-
-The [example](examples/vedge/README.md) contains one deliberately unobserved device. The overall demo returns 2. The filtered VPN 10 query returns 0.
-
-![SD-WAN control records, site conflict and per-peer route counts](docs/vedge.png)
-
-## Review collection scope
-
-Choose **Collection scope** in the Windows launcher and run the six-device example offline. Two devices are excluded and three have fewer tasks. Inspect the 20 removed selections and compare them with 31 retained datasets. To filter your own list, clear the example checkbox, choose the original inventory and select **Edit filters**.
-
-```powershell
-uv run --locked relaymap scope demo --out runs/scope
-uv run --locked relaymap scope evidence runs/scope
-Invoke-Item -LiteralPath .\runs\scope\report.html
-```
-
-Scope files and snapshots include the original inventory. Keep them private. The [guide](docs/collection-scope.md) explains how to verify a saved plan and use the [example filters](examples/lab/filters.json).
-
-![Six device decisions with two exclusions and three reduced selections](docs/collection-scope.png)
-
-## Collect only the VLANs you select
-
-In **Campus demo**, choose **Review individual VLAN queries on IOS and NX-OS**, then **Run query demo**. Open **VLAN queries** and click the IOS entry for VLAN 1002. Follow its source row to the original status. The [two-switch example](examples/switching/per-vlan/README.md) deliberately withholds two requests, so the full demo returns 2. The two VLAN 10 queries both succeed.
-
-```powershell
-uv run --locked relaymap switching-demo --per-vlan --out runs/per-vlan
-uv run --locked relaymap vlan-queries runs/per-vlan --vlan 10
-Invoke-Item -LiteralPath .\runs\per-vlan\report.html
-```
-
-![Four permitted queries and two withheld queries on the same device lists](docs/vlan-queries.png)
-
-## Trace two VLANs across the same switches
-
-In **Campus demo**, choose **Compare VLAN paths and spanning-tree evidence**. Run the demo and open **VLAN paths**. Follow VLAN 10 through `relay-01`. Switch to VLAN 20 and inspect the direct link. Select `closet-01` as the destination to see which evidence is missing.
-
-```powershell
-uv run --locked relaymap switching-demo --out runs/switching
-uv run --locked relaymap switching runs/switching --vlan 10 --source core-01 --target access-01
-Invoke-Item -LiteralPath .\runs\switching\report.html
-```
-
-The [five-switch simulation](examples/switching/README.md) has a deliberate native VLAN mismatch. Chain results describe recorded conditions only. No packet is sent.
-
-![VLAN 10 with two supported links and a blocked direct link](docs/vlan-paths.png)
-
-## Inspect automatic profile decisions
-
-In **Campus demo**, enable **Review automatic profile selection**. Run the example and open **Identification**. Compare `core-01` with `mixed-01`. One follows the reviewed NX-OS plan and the other receives no follow-up.
-
-```powershell
-uv run --locked relaymap identification-demo --out runs/profiles
-uv run --locked relaymap identification runs/profiles --device mixed-01
-Invoke-Item -LiteralPath .\runs\profiles\report.html
-```
-
-Both commands return 2 for the deliberate conflict. The [simulation](examples/identification/README.md) uses eight permitted branches and nine inventory entries. To review the exact commands without collecting, run `uv run --locked relaymap plan examples/identification/inventory.json`.
-
-![Eight selected profiles and one deliberately withheld decision](docs/identification.png)
-
-## Explore a Dashboard network
-
-Choose **Meraki demo** and check **Explore routing, wireless and stack evidence**. In the report, open **Network evidence** and follow the switch stack's route to the corresponding interface and stack inventory. The [Harbor simulation](examples/dashboard/README.md) includes 28 responses, one disabled route and three wireless status records.
-
-```powershell
-uv run --locked relaymap meraki demo --network --out runs/harbor
-uv run --locked relaymap meraki evidence runs/harbor --table static_routes
-Invoke-Item -LiteralPath .\runs\harbor\report.html
-```
-
-![Switch, stack and appliance routing observations](docs/dashboard-network.png)
-
-## Control collection load
-
-In **Change lab**, enable **Limit simultaneous work by site and account** and **Refresh only the core and border in the second run**. Start the lab. Open **Session limits** and switch to the first snapshot to see how six devices shared three available account slots. Choose **Connections** and **Command timings** to inspect individual responses.
-
-```powershell
-uv run --locked relaymap lab --site-limits --refresh --out runs/limited
-uv run --locked relaymap schedule runs/limited/before
-uv run --locked relaymap timings runs/limited/after --device core-01
-Invoke-Item -LiteralPath .\runs\limited\report.html
-```
-
-The first command returns code 3 for an intentional rule failure. The [example](examples/lab/session-limits.json) uses only local files. Each bar covers a reservation through the device journal write. Overlap cannot establish simultaneous logins. The [guide](docs/session-limits.md) covers planning, live use, recovery and timing limits.
-
-![Session timeline for a six-device simulation with two site caps](docs/schedule.png)
-
-## Explore wireless and wired evidence
-
-In **Campus demo**, check **Explore wireless controllers and access points**, then click **Run wireless demo**. Open **Explore wireless** in the report and select `theatre-03`. Its Ethernet address appears in two switch tables. Inspect both records before making any claim about the physical connection.
-
-```powershell
-uv run --locked relaymap wireless-demo --out runs/wireless
-uv run --locked relaymap wireless runs/wireless --table review
-Invoke-Item -LiteralPath .\runs\wireless\report.html
-```
-
-The [simulated campus](examples/wireless/README.md) covers 24 responses, 55 parsed records and four wireless review items. A successful collection can still reveal inconsistent evidence.
-
-![Four AP summary rows and their image and switch evidence](docs/wireless.png)
-
-## Explore five collection runs
-
-Open **Discovery history** in the launcher and select the built-in example. In the report, follow one device from the complete baseline through a selective refresh, partial results and a missing seed report. A device that was never contacted remains distinct from a failed connection.
-
-```powershell
-uv run --locked relaymap history demo --out runs/history
-uv run --locked relaymap history trace runs/history floor-01
-Invoke-Item -LiteralPath .\runs\history\report.html
-```
-
-![Five verified local snapshots in the discovery timeline](docs/history.png)
-
-## Try a selective refresh
-
-Choose **Change lab** and enable **Refresh only the core and border**. Open **Evidence age** to see two new transactions and four retained ones. **Changes** separates 19 newly processed datasets from 32 older tables. The original six-device snapshot remains available.
-
-```powershell
-uv run --locked relaymap lab --refresh --out runs/refresh
-uv run --locked relaymap freshness runs/refresh/after --parent runs/refresh/before
-Invoke-Item -LiteralPath .\runs\refresh\report.html
-```
-
-The intentional check failure returns code 3 from the first command. The second verifies the retained records against their parent. See the [selection and recovery rules](docs/refresh.md) before live use.
-
-## Try the routing demo
-
-In **RelayMap.exe**, choose **Routing demo**. Open **Routing tables**, click BLUE on `edge`, enter `198.51.100.55` and choose **Trace routes**. Switch to RED and see the next hop change. AMBER was requested but never observed, so its route request was skipped. These are simulated observations.
-
-```powershell
-uv run --locked relaymap routing-demo --out runs/routing
-uv run --locked relaymap explain runs/routing edge 198.51.100.55 --vrf BLUE
-Invoke-Item -LiteralPath .\runs\routing\report.html
-```
-
-The [offline demo](examples/routing/README.md) returns **exit code 2** for the missing AMBER observation. Review [selection, command sources and limitations](docs/routing-scopes.md) before using scoped collection.
-
-To see planned accounts without providing any credentials, select **Include example account groups** in the launcher, or run `uv run --locked relaymap routing-demo --accounts --out runs/groups`. The [account exercise](examples/accounts/README.md) retains separate counts for assigned devices, connection attempts and accepted logins.
-
-![Routing evidence for the selected BLUE VRF](docs/routing.png)
-
-## Try the Dashboard collector
-
-Open **Meraki demo** in the Windows launcher, or run the same two-network simulation from this checkout. No controller credentials are used.
-
-```powershell
-uv run --locked relaymap meraki demo --out runs/dashboard
-uv run --locked relaymap meraki evidence runs/dashboard --table issues
-Invoke-Item -LiteralPath .\runs\dashboard\report.html
-```
-
-Both collector commands return **exit code 2**. The [simulated responses](examples/controller/README.md) include two missing device datasets and three review items. Use **API requests** to verify an individual response, **Switch ports** to compare configuration and reported state, and **Controller review** to see why some observations cannot be joined. The [Dashboard guide](docs/meraki.md) covers live scope selection, supported operations, file import, limits and offline recovery.
-
-## Start with the change lab
-
-Open `RelayMap.exe` and choose **Change lab**. The launcher verifies two offline snapshots of six simulated devices and opens a local workspace in your browser. Compare the BGP state, locate a changed MAC entry, and trace why a captured route is no longer available. The follow-up deliberately omits two captures. Both are shown as missing evidence.
-
-With Python 3.12 or later and [uv](https://docs.astral.sh/uv/), run the same exercise from this checkout. Initial dependency installation needs internet access.
-
-```powershell
-uv sync --locked
-uv run --locked relaymap lab --out runs/change-lab
-Invoke-Item -LiteralPath .\runs\change-lab\report.html
-```
-
-A deliberate failed rule makes this lab return **exit code 3**. The [expected results](examples/lab/README.md) explain each difference.
-
-![Six devices and their current collection coverage](docs/workspace.png)
-
-[Operator guide](docs/operator.md) · [Analysis and limitations](docs/analysis.md) · [Build for Windows](windows/README.md)
-
-## Choose a collection profile
-
-| Family | Platform value | Available datasets |
-| --- | --- | ---: |
-| Cisco IOS and IOS XE | `cisco_ios` | 27 |
-| Cisco NX-OS | `cisco_nxos` | 26 |
-| Arista EOS | `arista_eos` | 16 |
-| Juniper Junos | `juniper_junos` | 14 |
-| Cisco IOS XR | `cisco_xr` | 9 |
-| Cisco ASA | `cisco_asa` | 7 |
-| Huawei VRP | `huawei_vrp` | 11 |
-| FortiGate | `fortinet` | 6 |
-| Palo Alto Networks PAN-OS | `paloalto_panos` | 6 |
-| Aruba AOS-CX | `aruba_aoscx` | 8 |
-| Cisco AireOS wireless controller | `cisco_wlc_ssh` | 11 |
-| HPE Comware | `hp_comware` | 10 |
-| HP ProCurve and ArubaOS-Switch | `hp_procurve` | 10 |
-| ArubaOS | `aruba_os` | 3 |
-| Check Point Gaia | `checkpoint_gaia` | 8 |
-| ExtremeXOS | `extreme_exos` | 3 |
-| Cisco S300 | `cisco_s300` | 9 |
-| Nokia SR OS | `alcatel_sros` | 3 |
-| Alcatel AOS | `alcatel_aos` | 8 |
-| Brocade FastIron | `brocade_fastiron` | 5 |
-| [Cisco Viptela vEdge](docs/vedge.md) | `cisco_viptela` | 4 |
-| [MikroTik RouterOS](docs/routeros.md) | `mikrotik_routeros` | 15 |
-
-Review the [base command references](docs/catalog.md), [extended commands and defaults](docs/profiles.md) and [session controls](docs/sessions.md). For supported version transcripts the `auto` profile selects among the first four families by default. [Explicit branches](docs/profile-branches.md) can include four more. Review the [Nexus 9000 release caveat](docs/sessions.md#optional-platform-identification) before selecting a version command.
+**New in 0.23** — [Collect from Cisco Catalyst Center](docs/catalyst-center.md). Check inventory and interface counts before and after paging. Compare topology reports with interface owners, see why a link was held out and follow each row to its source file.
 
 ## Try the offline campus
 
@@ -347,6 +29,21 @@ uv run --locked relaymap replay runs/campus
 uv run --locked relaymap locate runs/campus 192.0.2.13
 uv run --locked relaymap find runs/campus floor-03
 ```
+
+In this example, replay and both lookups return 2. The IP lookup finds one ARP observation with no MAC-table or port confirmation. The name search returns two hits and reports the missing ARP input on `floor-03`. Partial evidence cannot identify a physical attachment.
+
+## Choose a source
+
+| Input | Where to start |
+| --- | --- |
+| Direct devices | [Prepare an inventory](docs/operator.md), [choose read-only commands](docs/catalog.md) and review [SSH settings](docs/sessions.md) or [NX-API and eAPI](docs/vendor-api.md). |
+| Controllers | Review one [Cisco Catalyst Center](docs/catalyst-center.md), [SD-WAN Manager](docs/manager.md) or [Meraki Dashboard](docs/meraki.md) selection. Start with the file examples. |
+| Saved responses | [Import indexed Cisco toolkit captures](docs/toolkit.md), read local response files or [compare IP Fabric exports](docs/reference.md). |
+| Independent sites | [Issue a site plan](docs/sites.md) or combine named snapshots. Reused addresses stay separate. |
+
+The collector supports 219 fixed platform and dataset combinations across 22 device profiles, [named VRF routes](docs/routing-scopes.md) on three profiles, 16 [Meraki Dashboard GET operations](docs/meraki.md), five [Cisco SD-WAN Manager GET operations](docs/manager.md) and five [Cisco Catalyst Center GET operations](docs/catalyst-center.md).
+
+[Review history](docs/history.md) · [Refresh selected devices](docs/refresh.md) · [Assign account groups](docs/accounts.md) · [Follow discovery](docs/discovery.md) · [Recover interrupted work](docs/recovery.md) · [Inspect large tables](docs/large-tables.md)
 
 ## Collect over SSH
 
@@ -377,6 +74,37 @@ By default every listed device is a seed. With `"seed": false`, the default trig
 
 The SSH session expects a stable ASCII prompt or a [supported profile-specific prompt](docs/expanded.md#session-framing). Prompt detection uses a brief quiet interval and can be fooled by prompt-like output. Pagination, a prompt change, a timeout or a disconnect can end the session. RelayMap only changes terminal paging if explicitly selected on a supported profile. It never enters enable mode, tries alternate accounts or sends guessed continuation keys. Inspect the [command coverage and parser limits](docs/catalog.md) before interpreting any absence.
 
+## Choose a collection profile
+
+| Family | Platform value | Available datasets |
+| --- | --- | ---: |
+| Cisco IOS and IOS XE | `cisco_ios` | 27 |
+| Cisco NX-OS | `cisco_nxos` | 26 |
+| Arista EOS | `arista_eos` | 16 |
+| Juniper Junos | `juniper_junos` | 14 |
+| Cisco IOS XR | `cisco_xr` | 9 |
+| Cisco ASA | `cisco_asa` | 7 |
+| Huawei VRP | `huawei_vrp` | 11 |
+| FortiGate | `fortinet` | 6 |
+| Palo Alto Networks PAN-OS | `paloalto_panos` | 6 |
+| Aruba AOS-CX | `aruba_aoscx` | 8 |
+| Cisco AireOS wireless controller | `cisco_wlc_ssh` | 11 |
+| HPE Comware | `hp_comware` | 10 |
+| HP ProCurve and ArubaOS-Switch | `hp_procurve` | 10 |
+| ArubaOS | `aruba_os` | 3 |
+| Check Point Gaia | `checkpoint_gaia` | 8 |
+| ExtremeXOS | `extreme_exos` | 3 |
+| Cisco S300 | `cisco_s300` | 9 |
+| Nokia SR OS | `alcatel_sros` | 3 |
+| Alcatel AOS | `alcatel_aos` | 8 |
+| Brocade FastIron | `brocade_fastiron` | 5 |
+| [Cisco Viptela vEdge](docs/vedge.md) | `cisco_viptela` | 4 |
+| [MikroTik RouterOS](docs/routeros.md) | `mikrotik_routeros` | 15 |
+
+Review the [base command references](docs/catalog.md), [extended commands and defaults](docs/profiles.md) and [session controls](docs/sessions.md). For supported version transcripts the `auto` profile selects among the first four families by default. [Explicit branches](docs/profile-branches.md) can include four more. Review the [Nexus 9000 release caveat](docs/sessions.md#optional-platform-identification) before selecting a version command.
+
+**Automatic identification** rejects known mixed or duplicated version sections before follow-up commands. Use the [identification guide](docs/sessions.md#optional-platform-identification) to review the default scope and limitations. Older builds before 0.11 can accept some joined version responses.
+
 ## Work with a snapshot
 
 | Task | CLI after `uv run --locked relaymap` |
@@ -399,6 +127,9 @@ The SSH session expects a stable ASCII prompt or a [supported profile-specific p
 | Inspect [local trust and account assignments](docs/accounts.md) without a connection | `preflight INVENTORY --known-hosts FILE` |
 | Review a [selective refresh](docs/refresh.md) without connecting | `plan INVENTORY --refresh-from BASE --select DEVICE` |
 | Check device origins and the immediate parent | `freshness RUN --parent BASE` |
+| Review a Catalyst Center selection | `catalyst plan SCOPE_JSON` |
+| Inspect one Catalyst Center response | `catalyst evidence RUN --request NUMBER [--expected SHA256]` |
+| Preview SD-WAN Manager GET operations | `manager plan SCOPE_JSON` |
 | Preview scoped Dashboard GET operations | `meraki plan SCOPE_JSON` |
 | Import Dashboard pages | `meraki import SCOPE_JSON RESPONSES --out NEW` |
 | Inspect Dashboard receipt history | `meraki evidence RUN --table requests` |
@@ -436,8 +167,299 @@ Use a new output directory for each run. A plain import reads `FOLDER/<device na
 
 The raw response files, parsed values and generated HTML can contain sensitive network details. Restrict access to the output folder. RelayMap does not encrypt files at rest. The report embeds parsed data and hashes. Raw device text stays out of the HTML. Choose a matching local file to verify its SHA-256 before viewing a bounded preview.
 
-Device reports use a local plan, per-device journals, raw response bodies and SHA-256 digests. Dashboard runs retain selected native fields, request records and separate input and projection hashes. Replay checks the applicable version and parsing contract. Version 0.12 can verify earlier materials when their interpretation still matches exactly. Retain the reported snapshot digest separately when custody matters. Adjacent checksums alone cannot establish authenticity. Recovered journals lack a verified original seal.
+Device reports use a local plan, per-device journals, raw response bodies and SHA-256 digests. Dashboard runs retain selected native fields, request records and separate input and projection hashes. Replay checks the applicable version and parsing contract. Older snapshots verify only when their replay and stored report still match exactly. Controller responses may include additional devices and unprojected fields. Retain the reported snapshot digest separately when custody matters. Adjacent checksums alone cannot establish authenticity. Recovered journals lack a verified original seal.
 
 Comparison preserves duplicate rows and flags changed identity bindings and missing evidence separately. Volatile values such as ages and uptimes can appear as changes. A longest-prefix result describes captured routing information. It cannot prove packet delivery. A neighbor report describes one direction of observation.
 
 [Implementation and validation](docs/collection.md) · [Command sources](docs/catalog.md) · [Third-party notices](third_party/ntc-templates/NOTICE)
+
+**Upgrading from 0.21** — [Rebuild discovery histories](docs/history.md#site-assignments) that include assigned site runs. Older histories could combine identical devices at distinct sites. Use the original returns, which retain their assignments.
+
+## Examples by workflow
+
+The examples below run locally. Each link opens a worked sequence and its expected results.
+
+| Goal | Walkthroughs |
+| --- | --- |
+| Prepare a collection | [Review collection scope](#review-collection-scope) · [Inspect automatic profile decisions](#inspect-automatic-profile-decisions) · [Control collection load](#control-collection-load) |
+| Verify a source | [Inspect a Catalyst Center link](#inspect-a-catalyst-center-link) · [Review a Manager export](#review-a-manager-export) · [Try the Dashboard collector](#try-the-dashboard-collector) |
+| Understand a device session | [Check a slow SSH response](#check-a-slow-ssh-response) · [Check discovery decisions](#check-discovery-decisions) · [Review separate sites](#review-separate-sites) |
+| Review endpoint and path evidence | [Collect only the VLANs you select](#collect-only-the-vlans-you-select) · [Trace two VLANs across the same switches](#trace-two-vlans-across-the-same-switches) · [Try the routing demo](#try-the-routing-demo) |
+| Compare wireless and WAN records | [Explore a Dashboard network](#explore-a-dashboard-network) · [Explore wireless and wired evidence](#explore-wireless-and-wired-evidence) · [Explore SD-WAN evidence](#explore-sd-wan-evidence) |
+| Review previous runs | [Start with the change lab](#start-with-the-change-lab) · [Explore five collection runs](#explore-five-collection-runs) · [Try a selective refresh](#try-a-selective-refresh) |
+| Examine other inputs | [Explore RouterOS](#explore-routeros) · [Compare with IP Fabric](#compare-with-ip-fabric) |
+
+### Inspect a Catalyst Center link
+
+Choose **Catalyst Center → Run example** in the launcher or use these offline commands.
+
+```powershell
+$center = uv run --locked relaymap catalyst demo --out runs/center | ConvertFrom-Json
+uv run --locked relaymap catalyst evidence runs/center --request 8 --expected $center.sha256
+Invoke-Item -LiteralPath .\runs\center\report.html
+```
+
+In **Catalyst Center → Topology**, select `library-02`. Two reported links in this example have corroborating evidence. A third names a port that belongs to a different owner. Exit code 2 calls attention to four deliberate review items. Read the [operator guide](docs/catalyst-center.md) before preparing a live plan.
+
+### Check a slow SSH response
+
+In **Live collection**, open **SSH timing**. The default quiet interval after a possible command prompt is now 500 ms. This gives more time for delayed output and increases per-command latency. Read the [limits and caveats](docs/ssh-responses.md). For a test using only this machine, run the following from a checkout.
+
+```powershell
+uv run --locked python -m tests.ssh_samples runs/ssh
+uv run --locked relaymap ssh-reads runs/ssh/idle
+Invoke-Item -LiteralPath .\runs\ssh\idle\report.html
+```
+
+Both loopback cases deliberately stop after two complete responses. The review returns 2. Open **SSH responses**, select **Version** and compare the buffered bytes with the captured body.
+
+![Loopback SSH read measurements, resumed output and one withheld selection](docs/ssh-responses.png)
+
+### Review separate sites
+
+Open **Compare snapshots**, select **Site collection example**, and run it offline. The example has two returned sites, one missing site and two different devices at `192.0.2.1`. Choose **Overlaps**, open the address, and compare the independent reports.
+
+```powershell
+uv run --locked relaymap sites demo --out runs/sites
+uv run --locked relaymap sites verify runs/sites
+Invoke-Item -LiteralPath .\runs\sites\report.html
+```
+
+The first command returns 2 for the deliberate gaps. The second returns 0 after reconstructing the example from its original inputs. See the [site workflow](docs/sites.md) for real inventories and existing controller snapshots.
+
+![Returned and missing site results, device totals and repeated login addresses](docs/sites.png)
+
+### Explore RouterOS
+
+In **Routing demo**, check **Explore MikroTik RouterOS neighbors and routing marks**. Run the example and choose **Review RouterOS**. Follow the two candidate bridge ports to their response rows. In **Route lookup**, compare BLUE and RED for `203.0.113.140`.
+
+```powershell
+uv run --locked relaymap routeros demo --out runs/quay
+uv run --locked relaymap routeros route runs/quay quay-01 203.0.113.140 --context-row 4
+Invoke-Item -LiteralPath .\runs\quay\report.html
+```
+
+The [simulation](examples/routeros/README.md) returns 2 because one listed device lacks an approved discovery trigger. The scoped query returns one recorded blackhole route. The [guide](docs/routeros.md) describes the supported output formats and interface correction.
+
+![A RouterOS marked route and longest matching active prefix](docs/routeros.png)
+
+### Check discovery decisions
+
+In **Discovery history**, choose **Run historical seeds example**. The core's neighbor report is missing in the second run. One approved device returns a matching serial, one has a different serial, and three are never scheduled. Open a row in **Discovery rounds** to inspect the decision.
+
+```powershell
+uv run --locked relaymap seeds demo --out runs/starts
+uv run --locked relaymap seeds evidence runs/starts/after --basis runs/starts/before
+Invoke-Item -LiteralPath .\runs\starts\after\report.html
+```
+
+Both commands return 2 in this simulation. The [guide](docs/history-seeds.md) explains which profiles qualify and how to select an earlier run without changing the inventory.
+
+![Discovery rounds with one confirmed history seed, one refused serial change and three devices that were never scheduled](docs/discovery-rounds.png)
+
+### Compare with IP Fabric
+
+Open **Compare snapshots**, choose **IP Fabric comparison example**, and select **Run example**. The simulation includes three paired devices, an address-only observation and a serial conflict. In **ARP entries**, select the row with a different MAC and inspect the local response.
+
+```powershell
+uv run --locked relaymap reference demo --out runs/reference
+uv run --locked relaymap reference verify runs/reference
+Invoke-Item -LiteralPath .\runs\reference\report.html
+```
+
+The demo returns 2 for review. A successful verification returns 0. The [comparison guide](docs/reference.md) explains the supported local files, their sources and the distinction between agreement and completeness.
+
+![Six simulated IP Fabric inventory rows compared with the current collection](docs/reference.png)
+
+### Review a Manager export
+
+In **SD-WAN Manager**, run the simulated export. Choose **Manager tables**, select a count from central to ridge and inspect a source row. The matrix compares opposite BFD observations. It does not establish a physical connection.
+
+```powershell
+uv run --locked relaymap manager demo --out runs/manager
+uv run --locked relaymap manager evidence runs/manager --table review
+Invoke-Item -LiteralPath .\runs\manager\report.html
+```
+
+The [example](examples/manager/README.md) contains two empty groups and returns 2 to preserve that uncertainty. The [guide](docs/manager.md) explains the five GET paths, inventory scope, digest checks and historical data limits.
+
+![Directional BFD evidence, endpoint comparison and receipt links](docs/manager.png)
+
+### Explore SD-WAN evidence
+
+Under **Routing demo**, enable **Explore vEdge control connections and VPNs** and run the example. Open **SD-WAN**. Follow the two transport records for one OMP peer, inspect the site conflict, then compare the two VPNs that report `198.51.100.55`.
+
+```powershell
+uv run --locked relaymap vedge-demo --out runs/vedge
+uv run --locked relaymap vedge runs/vedge --device branch-01 --vpn 10 --table arp
+Invoke-Item -LiteralPath .\runs\vedge\report.html
+```
+
+The [example](examples/vedge/README.md) contains one deliberately unobserved device. The overall demo returns 2. The filtered VPN 10 query returns 0.
+
+![SD-WAN control records, site conflict and per-peer route counts](docs/vedge.png)
+
+### Review collection scope
+
+Choose **Collection scope** in the Windows launcher and run the six-device example offline. Two devices are excluded and three have fewer tasks. Inspect the 20 removed selections and compare them with 31 retained datasets. To filter your own list, clear the example checkbox, choose the original inventory and select **Edit filters**.
+
+```powershell
+uv run --locked relaymap scope demo --out runs/scope
+uv run --locked relaymap scope evidence runs/scope
+Invoke-Item -LiteralPath .\runs\scope\report.html
+```
+
+Scope files and snapshots include the original inventory. Keep them private. The [guide](docs/collection-scope.md) explains how to verify a saved plan and use the [example filters](examples/lab/filters.json).
+
+![Six device decisions with two exclusions and three reduced selections](docs/collection-scope.png)
+
+### Collect only the VLANs you select
+
+In **Campus demo**, choose **Review individual VLAN queries on IOS and NX-OS**, then **Run query demo**. Open **VLAN queries** and click the IOS entry for VLAN 1002. Follow its source row to the original status. The [two-switch example](examples/switching/per-vlan/README.md) deliberately withholds two requests, so the full demo returns 2. The two VLAN 10 queries both succeed.
+
+```powershell
+uv run --locked relaymap switching-demo --per-vlan --out runs/per-vlan
+uv run --locked relaymap vlan-queries runs/per-vlan --vlan 10
+Invoke-Item -LiteralPath .\runs\per-vlan\report.html
+```
+
+![Four permitted queries and two withheld queries on the same device lists](docs/vlan-queries.png)
+
+### Trace two VLANs across the same switches
+
+In **Campus demo**, choose **Compare VLAN paths and spanning-tree evidence**. Run the demo and open **VLAN paths**. Follow VLAN 10 through `relay-01`. Switch to VLAN 20 and inspect the direct link. Select `closet-01` as the destination to see which evidence is missing.
+
+```powershell
+uv run --locked relaymap switching-demo --out runs/switching
+uv run --locked relaymap switching runs/switching --vlan 10 --source core-01 --target access-01
+Invoke-Item -LiteralPath .\runs\switching\report.html
+```
+
+The [five-switch simulation](examples/switching/README.md) has a deliberate native VLAN mismatch. Chain results describe recorded conditions only. No packet is sent.
+
+![VLAN 10 with two supported links and a blocked direct link](docs/vlan-paths.png)
+
+### Inspect automatic profile decisions
+
+In **Campus demo**, enable **Review automatic profile selection**. Run the example and open **Identification**. Compare `core-01` with `mixed-01`. One follows the reviewed NX-OS plan and the other receives no follow-up.
+
+```powershell
+uv run --locked relaymap identification-demo --out runs/profiles
+uv run --locked relaymap identification runs/profiles --device mixed-01
+Invoke-Item -LiteralPath .\runs\profiles\report.html
+```
+
+Both commands return 2 for the deliberate conflict. The [simulation](examples/identification/README.md) uses eight permitted branches and nine inventory entries. To review the exact commands without collecting, run `uv run --locked relaymap plan examples/identification/inventory.json`.
+
+![Eight selected profiles and one deliberately withheld decision](docs/identification.png)
+
+### Explore a Dashboard network
+
+Choose **Meraki demo** and check **Explore routing, wireless and stack evidence**. In the report, open **Network evidence** and follow the switch stack's route to the corresponding interface and stack inventory. The [Harbor simulation](examples/dashboard/README.md) includes 28 responses, one disabled route and three wireless status records.
+
+```powershell
+uv run --locked relaymap meraki demo --network --out runs/harbor
+uv run --locked relaymap meraki evidence runs/harbor --table static_routes
+Invoke-Item -LiteralPath .\runs\harbor\report.html
+```
+
+![Switch, stack and appliance routing observations](docs/dashboard-network.png)
+
+### Control collection load
+
+In **Change lab**, enable **Limit simultaneous work by site and account** and **Refresh only the core and border in the second run**. Start the lab. Open **Session limits** and switch to the first snapshot to see how six devices shared three available account slots. Choose **Connections** and **Command timings** to inspect individual responses.
+
+```powershell
+uv run --locked relaymap lab --site-limits --refresh --out runs/limited
+uv run --locked relaymap schedule runs/limited/before
+uv run --locked relaymap timings runs/limited/after --device core-01
+Invoke-Item -LiteralPath .\runs\limited\report.html
+```
+
+The first command returns code 3 for an intentional rule failure. The [example](examples/lab/session-limits.json) uses only local files. Each bar covers a reservation through the device journal write. Overlap cannot establish simultaneous logins. The [guide](docs/session-limits.md) covers planning, live use, recovery and timing limits.
+
+![Session timeline for a six-device simulation with two site caps](docs/schedule.png)
+
+### Explore wireless and wired evidence
+
+In **Campus demo**, check **Explore wireless controllers and access points**, then click **Run wireless demo**. Open **Explore wireless** in the report and select `theatre-03`. Its Ethernet address appears in two switch tables. Inspect both records before making any claim about the physical connection.
+
+```powershell
+uv run --locked relaymap wireless-demo --out runs/wireless
+uv run --locked relaymap wireless runs/wireless --table review
+Invoke-Item -LiteralPath .\runs\wireless\report.html
+```
+
+The [simulated campus](examples/wireless/README.md) covers 24 responses, 55 parsed records and four wireless review items. A successful collection can still reveal inconsistent evidence.
+
+![Four AP summary rows and their image and switch evidence](docs/wireless.png)
+
+### Explore five collection runs
+
+Open **Discovery history** in the launcher and select the built-in example. In the report, follow one device from the complete baseline through a selective refresh, partial results and a missing seed report. A device that was never contacted remains distinct from a failed connection.
+
+```powershell
+uv run --locked relaymap history demo --out runs/history
+uv run --locked relaymap history trace runs/history floor-01
+Invoke-Item -LiteralPath .\runs\history\report.html
+```
+
+![Five verified local snapshots in the discovery timeline](docs/history.png)
+
+### Try a selective refresh
+
+Choose **Change lab** and enable **Refresh only the core and border**. Open **Evidence age** to see two new transactions and four retained ones. **Changes** separates 19 newly processed datasets from 32 older tables. The original six-device snapshot remains available.
+
+```powershell
+uv run --locked relaymap lab --refresh --out runs/refresh
+uv run --locked relaymap freshness runs/refresh/after --parent runs/refresh/before
+Invoke-Item -LiteralPath .\runs\refresh\report.html
+```
+
+The intentional check failure returns code 3 from the first command. The second verifies the retained records against their parent. See the [selection and recovery rules](docs/refresh.md) before live use.
+
+### Try the routing demo
+
+In **RelayMap.exe**, choose **Routing demo**. Open **Routing tables**, click BLUE on `edge`, enter `198.51.100.55` and choose **Trace routes**. Switch to RED and see the next hop change. AMBER was requested but never observed, so its route request was skipped. These are simulated observations.
+
+```powershell
+uv run --locked relaymap routing-demo --out runs/routing
+uv run --locked relaymap explain runs/routing edge 198.51.100.55 --vrf BLUE
+Invoke-Item -LiteralPath .\runs\routing\report.html
+```
+
+The [offline demo](examples/routing/README.md) returns **exit code 2** for the missing AMBER observation. Review [selection, command sources and limitations](docs/routing-scopes.md) before using scoped collection.
+
+To see planned accounts without providing any credentials, select **Include example account groups** in the launcher, or run `uv run --locked relaymap routing-demo --accounts --out runs/groups`. The [account exercise](examples/accounts/README.md) retains separate counts for assigned devices, connection attempts and accepted logins.
+
+![Routing evidence for the selected BLUE VRF](docs/routing.png)
+
+### Try the Dashboard collector
+
+Open **Meraki demo** in the Windows launcher, or run the same two-network simulation from this checkout. No controller credentials are used.
+
+```powershell
+uv run --locked relaymap meraki demo --out runs/dashboard
+uv run --locked relaymap meraki evidence runs/dashboard --table issues
+Invoke-Item -LiteralPath .\runs\dashboard\report.html
+```
+
+Both collector commands return **exit code 2**. The [simulated responses](examples/controller/README.md) include two missing device datasets and three review items. Use **API requests** to verify an individual response, **Switch ports** to compare configuration and reported state, and **Controller review** to see why some observations cannot be joined. The [Dashboard guide](docs/meraki.md) covers live scope selection, supported operations, file import, limits and offline recovery.
+
+### Start with the change lab
+
+Open `RelayMap.exe` and choose **Change lab**. The launcher verifies two offline snapshots of six simulated devices and opens a local workspace in your browser. Compare the BGP state, locate a changed MAC entry, and trace why a captured route is no longer available. The follow-up deliberately omits two captures. Both are shown as missing evidence.
+
+With Python 3.12 or later and [uv](https://docs.astral.sh/uv/), run the same exercise from this checkout. Initial dependency installation needs internet access.
+
+```powershell
+uv sync --locked
+uv run --locked relaymap lab --out runs/change-lab
+Invoke-Item -LiteralPath .\runs\change-lab\report.html
+```
+
+A deliberate failed rule makes this lab return **exit code 3**. The [expected results](examples/lab/README.md) explain each difference.
+
+![Six devices and their current collection coverage](docs/workspace.png)
+
+[Operator guide](docs/operator.md) · [Analysis and limitations](docs/analysis.md) · [Build for Windows](windows/README.md)

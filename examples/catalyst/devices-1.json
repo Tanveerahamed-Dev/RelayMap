@@ -1,0 +1,25 @@
+{
+  "response": [
+    {
+      "id": "80000000-0000-4000-9000-000000000001",
+      "hostname": "atrium-01",
+      "managementIpAddress": "192.0.2.21",
+      "serialNumber": "SIM-1-LAB",
+      "platformId": "SIMULATED-1",
+      "softwareVersion": "lab-image-1",
+      "interfaceCount": "2",
+      "locationName": "Example campus"
+    },
+    {
+      "id": "80000000-0000-4000-9000-000000000002",
+      "hostname": "library-02",
+      "managementIpAddress": "192.0.2.22",
+      "serialNumber": "SIM-2-LAB",
+      "platformId": "SIMULATED-2",
+      "softwareVersion": "lab-image-2",
+      "interfaceCount": "1",
+      "locationName": "Example campus"
+    }
+  ],
+  "version": "1.0"
+}

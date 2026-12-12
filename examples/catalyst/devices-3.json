@@ -1,0 +1,15 @@
+{
+  "response": [
+    {
+      "id": "80000000-0000-4000-9000-000000000003",
+      "hostname": "studio-03",
+      "managementIpAddress": "192.0.2.23",
+      "serialNumber": "SIM-3-LAB",
+      "platformId": "SIMULATED-3",
+      "softwareVersion": "lab-image-3",
+      "interfaceCount": "2",
+      "locationName": "Example campus"
+    }
+  ],
+  "version": "1.0"
+}

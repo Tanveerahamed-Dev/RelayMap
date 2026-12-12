@@ -25,18 +25,35 @@ def _state(result):
     return result["error"] if result["error"] not in (None, "ok") else "failed"
 
 
+def comparison_boundary(before, after):
+    """Keep unrelated site jobs, controller instances and input families apart."""
+    if before.get("site_job") != after.get("site_job"):
+        return "site_assignment_changed"
+    if "catalyst" in before or "catalyst" in after:
+        def origin(snapshot):
+            if "catalyst" not in snapshot:
+                return None
+            scope = snapshot["scope"]
+            return (snapshot.get("original_source", snapshot["source"]),
+                    scope["controller"], scope["port"])
+
+        if origin(before) != origin(after):
+            return "controller_source_changed"
+    return None
+
+
 def compare(before, after):
     """Compare multisets, retaining duplicates. A changed device binding breaks identity."""
-    if before.get("site_job")!=after.get("site_job"):
+    if boundary := comparison_boundary(before, after):
         return {"before":before["id"],"after":after["id"],"unchanged_datasets":0,**context(after),
-                "changed":[],"not_comparable":[{"device":None,"reason":"site_assignment_changed"}]}
+                "changed":[],"not_comparable":[{"device":None,"reason":boundary}]}
     old = {d["name"]: d for d in before["devices"]}
     new = {d["name"]: d for d in after["devices"]}
     changes, gaps, same = [], [], 0
     selection=collection_scope.Difference(before,after)
     retained=retained_names(after)
     limited = any(s.get("controller", {}).get("incomplete") for s in (before, after))
-    if any(s.get("manager",{}).get("incomplete") for s in (before,after)):
+    if any(s.get(key, {}).get("incomplete") for s in (before, after) for key in ("manager", "catalyst")):
         limited=True
     if limited:
         gaps.append({"device": None, "reason": "incomplete_controller_scope"})
@@ -54,6 +71,13 @@ def compare(before, after):
             "host", "port", "platform")
         if left.get("transport")=="manager":
             bindings=("host","platform","manager_origin","manager_identity")
+        if left.get("transport") == "catalyst":
+            from .facts import identity
+            bindings = ("catalyst_origin", "name", "platform")
+            serials = [set(identity(item)["serials"]) for item in (left, right)]
+            if all(serials) and serials[0] != serials[1]:
+                gaps.append({"device": name, "reason": "serial_set_changed"})
+                continue
         if any(left.get(k) != right.get(k) for k in bindings) or left.get("transport","ssh")!=right.get("transport","ssh"):
             gaps.append({"device": name, "reason": "binding_changed"})
             continue

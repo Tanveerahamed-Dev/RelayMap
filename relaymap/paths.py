@@ -40,6 +40,9 @@ def adjacency(snapshot, source, target, *, one_sided=False):
               "scope": "LLDP and CDP observations only. VLAN continuity, forwarding and delivery are unknown."}
     if snapshot.get("provider")=="meraki":
         result["scope"]="Historical controller observations. Current adjacency, forwarding and delivery are unknown."
+    if snapshot.get("provider") == "catalyst_center":
+        result["scope"] = ("Reported Catalyst Center associations only. Direct neighbor reports, "
+                           "current forwarding and packet delivery are unknown.")
     if target not in predecessors:
         return {**result, "status": "no_observed_chain", "devices": [], "hops": []}
     chain, hops = [target], []
@@ -55,6 +58,8 @@ def adjacency(snapshot, source, target, *, one_sided=False):
     status = "reciprocal_chain" if all(h["both_ends"] for h in hops) else "one_sided_chain"
     if snapshot.get("provider")=="meraki":
         status="historical_controller_chain"
+    if snapshot.get("provider") == "catalyst_center":
+        status = "reported_controller_chain"
     return {**result, "status": status, "devices": chain[::-1], "hops": hops[::-1]}
 
 

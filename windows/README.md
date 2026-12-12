@@ -10,6 +10,8 @@ Under **Discovery history**, select **Run historical seeds example**. The second
 
 Under **Compare snapshots**, choose **IP Fabric comparison example** or **IP Fabric export**. The [comparison guide](../docs/reference.md) explains how to check a serial conflict, verify an original file and inspect ARP observations. The device file chooser supports multiple selections. Use **Clear files** before choosing a different set.
 
+Choose **Catalyst Center** for the [ten-response example](../examples/catalyst/README.md), saved JSON pages or HTTPS collection. **Build Catalyst plan** sets the controller, page size, device and interface limits and topology selection. Check the [source and permissions guide](../docs/catalyst-center.md) before live use. The left-hand navigation scrolls when windows are short.
+
 Choose **SD-WAN Manager** for a [simulated export](../examples/manager/README.md), a single-file import, saved Manager responses or verified HTTPS collection. Use **Build Manager plan** for the Manager IP, port, specific system IDs and follow-ups. Review the [Manager guide](../docs/manager.md) before live use.
 
 For direct Viptela text collection, open **Routing demo** and check **Explore vEdge control connections and VPNs**. Choose **Run vEdge demo** and follow the [guide](../docs/vedge.md) to inspect the records offline.
@@ -34,7 +36,7 @@ Choose **Collection scope** to run the [filter example](../docs/collection-scope
 - **Explore routing, wireless and stack evidence** in **Meraki demo** loads the [Harbor simulation](../examples/dashboard/README.md). Check **Network evidence** and follow the request numbers. The [network guide](../docs/dashboard-network.md) explains eligibility, both file layouts for switches and stacks, and the separate network operations.
 - **Open snapshot** verifies an existing run before opening its report. Keep the plan, journals, raw files, snapshot, checksum and report together.
 - **Live collection** requires a [reviewed inventory](../README.md#collect-over-ssh) and a local output directory. SSH requires trusted host keys. [Vendor APIs](../docs/vendor-api.md) verify TLS certificates. Review the devices and literal commands. Credentials are requested for that run only. Clicking **Connect and collect** starts connections.
-- **RelayMap-CLI.exe** accepts the same arguments as `relaymap` in the [CLI guide](../README.md). It also supports `--check-desktop`, which checks the packaged libraries, templates, hidden Tk window, simulated campus, change lab, routing demo and Dashboard demo. Exit code 0 indicates that check passed.
+- **RelayMap-CLI.exe** accepts the same arguments as `relaymap` in the [CLI guide](../README.md). It also supports `--check-desktop`, which checks the packaged libraries, templates, hidden Tk window, simulated campus, change lab, routing demo, Dashboard, SD-WAN Manager and Catalyst Center. Exit code 0 indicates that check passed.
 
 ## Build a portable folder
 
@@ -50,6 +52,6 @@ uv pip install --python $python pyinstaller==6.22.3
 .\dist\RelayMap\RelayMap-CLI.exe --check-desktop
 ```
 
-The spec takes public examples from `examples/demo`, `examples/lab`, `examples/controller`, `examples/dashboard`, `examples/routing`, `examples/accounts`, `examples/wireless`, `examples/identification`, `examples/switching`, `examples/vedge` and `examples/manager`. Keep these folders free of private files. The unsigned executables share a runtime and 209 selected template resources. This build does not imply code signing, hardware qualification or validation on another Windows host.
+The spec takes public examples from `examples/demo`, `examples/lab`, `examples/controller`, `examples/dashboard`, `examples/routing`, `examples/accounts`, `examples/wireless`, `examples/identification`, `examples/switching`, `examples/vedge`, `examples/manager`, `examples/routeros` and `examples/catalyst`. Keep these folders free of private files. The unsigned executables share a runtime and 224 selected template resources. This build does not imply code signing, hardware qualification or validation on another Windows host.
 
 The source launcher can also run with `uv run --locked python -m relaymap.desktop` if the selected interpreter has Tk. The CLI works without Tk.

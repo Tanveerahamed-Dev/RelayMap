@@ -1,0 +1,8 @@
+{
+  "controller": "192.0.2.201",
+  "port": 443,
+  "page_size": 2,
+  "max_devices": 4,
+  "max_interfaces": 6,
+  "topology": true
+}

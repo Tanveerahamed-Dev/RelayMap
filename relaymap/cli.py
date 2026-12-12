@@ -186,6 +186,8 @@ def _parser():
             task.add_argument("--expected",help="separately retained history digest")
         if name=="trace":
             task.add_argument("query")
+    from .catalyst_cli import configure
+    configure(sub)
     from .manager_analysis import TABLES as MANAGER_TABLES
     manager=sub.add_parser("manager",help="review Cisco SD-WAN Manager records or collect selected read-only tables")
     actions=manager.add_subparsers(dest="operation",required=True)
@@ -297,7 +299,7 @@ def _parser():
     audit.add_argument("--expected",help="separately retained snapshot SHA-256")
     connectivity = sub.add_parser("connections", help="show per-device sessions and skipped work")
     connectivity.add_argument("snapshot", type=Path)
-    p = sub.add_parser("fields", help="list exact columns from the installed templates")
+    p = sub.add_parser("fields", help="list exact columns from templates or controller contracts")
     p.add_argument("platform")
     p.add_argument("dataset")
     p = sub.add_parser("check", help="evaluate a local rule file against verified parsed evidence")
@@ -409,6 +411,9 @@ def _summary(path, snapshot):
                     selected_devices=current["current_devices"],selected_datasets=current["requested"],
                     selected_parsed=current["parsed"])
     controller = snapshot.get("controller", {})
+    if "catalyst" in snapshot:
+        from .catalyst_model import summary
+        info.update(summary(snapshot))
     if "manager" in snapshot:
         manager=snapshot["manager"]
         info.update(receipts=len(manager["receipts"]),withheld=len(manager["withheld"]),
@@ -423,6 +428,7 @@ def _summary(path, snapshot):
     _print(info)
     return 0 if (ok == len(results) and snapshot["source"] != "recovery" and
                  not controller.get("incomplete") and not snapshot.get("manager",{}).get("incomplete")
+                 and not snapshot.get("catalyst", {}).get("incomplete")
                  and not previous(snapshot)) else 2
 
 
@@ -674,6 +680,9 @@ def _execute(args):
             report["sources_replayed"]=args.source is not None
         _print(report)
         return 2 if report.get("issues") or report.get("matches")==0 else 0
+    if args.action == "catalyst":
+        from .catalyst_cli import execute
+        return execute(args, _print, _summary)
     if args.action == "manager":
         return _manager(args)
     if args.action == "meraki":
@@ -739,13 +748,13 @@ def _execute(args):
         if result["summary"].get("fail"):
             return 3
         return 2 if (result["summary"].get("unknown") or result["source"] == "recovery"
-                     or snap.get("controller", {}).get("incomplete")) else 0
+                     or any(snap.get(k, {}).get("incomplete") for k in ("controller", "catalyst", "manager"))) else 0
     if args.action == "assurance":
         snap = verify(args.snapshot)
         result = assurance(snap)
         _print(result)
         return 2 if (result["gaps"] or result["review"] or result["source"] == "recovery"
-                     or snap.get("controller", {}).get("incomplete")) else 0
+                     or any(snap.get(k, {}).get("incomplete") for k in ("controller", "catalyst", "manager"))) else 0
     if args.action == "inventory":
         snap = verify(args.snapshot)
         facts = inventory_facts(snap)

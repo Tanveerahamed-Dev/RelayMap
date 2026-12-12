@@ -1,5 +1,7 @@
 # Inspect, recover and continue
 
+[Catalyst Center recovery](catalyst-center.md#replay-and-recovery) preserves verified request receipts. Device and interface lists require their own matching count checks. A hidden token is never recovered or reused. See also [SD-WAN Manager](manager.md) for its request sequence.
+
 For Dashboard runs, use [request recovery](meraki.md#import-and-replay-offline). The same `status` and `recover` commands work for committed API responses. Recovered Dashboard evidence cannot resume a live token or continue a previous pagination chain.
 
 RelayMap preserves completed device transactions and checkpoints a completed command prefix when another exchange is pending. An unsealed folder is never treated as a finished snapshot. The recovery operation is offline.

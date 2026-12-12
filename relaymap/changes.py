@@ -5,7 +5,7 @@ from collections import Counter
 
 from . import collection_scope
 from .accounts import assignment
-from .analysis import _state
+from .analysis import _state, comparison_boundary
 from .facts import identity
 from .meraki_shared import shared_pairs
 from .refresh import context, retained_names
@@ -32,6 +32,8 @@ def _multiset(result, without):
 
 
 def _binding(device):
+    if device.get("transport") == "catalyst":
+        return ("catalyst", device["catalyst_origin"], device["name"], device["platform"])
     if device.get("transport")=="manager":
         return ("manager",device.get("manager_origin"),device["name"],device["manager_identity"])
     if device.get("transport")=="meraki":
@@ -40,6 +42,8 @@ def _binding(device):
 
 
 def _index(snapshot):
+    if snapshot.get("provider") == "catalyst_center":
+        return {("catalyst", d["name"]): d for d in snapshot["devices"]}
     if snapshot.get("provider")=="sdwan_manager":
         return {("manager",d["name"]):d for d in snapshot["devices"]}
     return {(("meraki",*_binding(d)) if d.get("transport")=="meraki" else ("device",d["host"])): d
@@ -69,17 +73,17 @@ def _examples(delta, count=4):
 
 def changes(before, after):
     """Correlate the same declared endpoint. Never infer removals from lost coverage."""
-    if before.get("site_job")!=after.get("site_job"):
+    if boundary := comparison_boundary(before, after):
         return {"before":before["id"],"after":after["id"],**context(after),
                 "before_time":before["finished"],"after_time":after["finished"],
-                "caveats":["site_assignment_changed"],"inventory":[],"summary":{},"datasets":[]}
+                "caveats":[boundary],"inventory":[],"summary":{},"datasets":[]}
     old, new = _index(before), _index(after)
     selection=collection_scope.Difference(before,after)
     summary = Counter()
     inventory, comparisons = [], []
     retained=retained_names(after)
     limited=any(s.get("controller",{}).get("incomplete") for s in (before,after))
-    if any(s.get("manager",{}).get("incomplete") for s in (before,after)):
+    if any(s.get(key, {}).get("incomplete") for s in (before, after) for key in ("manager", "catalyst")):
         limited=True
     for address in sorted(old.keys() | new.keys()):
         first, second = old.get(address), new.get(address)

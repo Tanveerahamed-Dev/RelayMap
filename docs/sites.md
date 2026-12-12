@@ -74,7 +74,7 @@ Each accepted snapshot is fully replayed, including its original HTML, before a 
 
 ## Combine existing snapshots
 
-**Compare snapshots → Combine named snapshots** also accepts earlier direct-device, Dashboard and SD-WAN Manager runs. Choose a label per existing snapshot. A preassigned job must keep its site label. Reuse the original ordering during verification.
+**Compare snapshots → Combine named snapshots** also accepts direct-device, Dashboard, SD-WAN Manager and [Catalyst Center](catalyst-center.md) runs. Choose a label per existing snapshot. A preassigned job must keep its site label. Reuse the original ordering during verification.
 
 ```powershell
 uv run --locked relaymap sites build --run Market runs/returns/Market --run Quay runs/returns/Quay --out runs/named

@@ -6,6 +6,7 @@ from importlib.resources import files
 
 from . import (
     BRANCHED,
+    CATALYST,
     HISTORY_SEEDS,
     SWITCHING,
     TIMED,
@@ -102,6 +103,9 @@ def _project(snapshot, checks):
         data["provider"]="sdwan_manager"
         data["manager"]={**snapshot["manager"],"selection":snapshot["scope"],
                          "view":manager_tables(snapshot,compact=True)}
+    if snapshot.get("provider") == "catalyst_center":
+        data.update(provider=snapshot["provider"], scope=snapshot["scope"],
+                    catalyst=snapshot["catalyst"], plan_sha256=snapshot["plan_sha256"])
     if snapshot.get("continuation"):
         parent = snapshot["continuation"]
         data["continuation"] = {
@@ -117,6 +121,8 @@ def _project(snapshot, checks):
                 result["routing_scope"]=decision(original["platform"],raw["dataset"],original["results"])
             if "controller" in data or "manager" in data:
                 result.update(_select(raw, "operation request source_rows"))
+            if "catalyst" in data:
+                result.update(_select(raw, "request source_rows digest_kind"))
             if raw.get("api"):
                 result["api"] = _select(raw["api"], "request_sha256 response_sha256")
             if raw["rows"]:
@@ -293,6 +299,49 @@ def workspace(snapshot, baseline=None, *, checks=None, reference=None):
     if any("ssh_reads" in item for item in payload["runs"]):
         script += "\n"+_asset("ssh-reads.js")
         style += "\n"+_asset("ssh-reads.css")
+    if (any(item.get("provider") in ("catalyst_center", "sdwan_manager")
+            and item.get("collector") in CATALYST for item in snapshots)
+            and not any(item.get("provider") == "meraki" for item in snapshots)):
+        # The click must consult the selected provider at the time of the event.
+        # Dashboard installs a separate handler. Preserve the original scripts
+        # on older snapshots because their reports verify byte for byte.
+        listener = "$('details').addEventListener('click',snapshotInfo);"
+        if script.count(listener) != 1:
+            raise RuntimeError("unexpected details binding")
+        script = script.replace(listener, "$('details').addEventListener('click',()=>snapshotInfo());")
+    if any("catalyst" in item for item in payload["runs"]):
+        if "function attachRawProof()" in script:
+            # A controller projection does not have a per-device raw CLI file.
+            script = script.replace("if (d.name!==name ||", "if (snapshot.catalyst || d.name!==name ||")
+            script = script.replace("if (snapshot.manager || d.name!==name ||",
+                                    "if (snapshot.catalyst || snapshot.manager || d.name!==name ||")
+            script = script.replace("if (snapshot.controller || d.name!==name ||",
+                                    "if (snapshot.catalyst || snapshot.controller || d.name!==name ||")
+            script = script.replace("if (snapshot.manager || snapshot.controller || d.name!==name ||",
+                                    "if (snapshot.catalyst || snapshot.manager || snapshot.controller || d.name!==name ||")
+        bindings = {
+            "'Login address',device.host]": "source.catalyst?'Management address':'Login address',device.host]",
+            "panel.append(meta,element('code','SHA-256   '+": (
+                "panel.append(meta,element('code',(result.digest_kind==='projection'?'Projection SHA-256   ':'SHA-256   ')+"),
+            "if (result.api) panel.append(": (
+                "const centerHolder=source.catalyst?element('div'):null;\n"
+                "    if (centerHolder) panel.append(centerHolder);\n    if (result.api) panel.append("),
+            "grid(list,bar,fields.map(k=>col(k,k)),items);": (
+                "if (centerHolder) centerTrace(centerHolder,result,items,runIndex);\n"
+                "      grid(list,bar,fields.map(k=>col(k,k)),items);"),
+            "addTab('Session','@session')": "addTab(source.catalyst?'Identity':'Session','@session')",
+            "const items=r.evidence.slice(0,3).map(": (
+                "if(run.catalyst&&r.source_request) return button('Inspect →',()=>centerIssue(r));\n"
+                "      const items=r.evidence.slice(0,3).map("),
+            "['Login or verified API result',session.authenticated": (
+                "[source.catalyst?'Direct device login':'Login or verified API result',session.authenticated"),
+        }
+        for old, new in bindings.items():
+            if script.count(old) != 1:
+                raise RuntimeError("unexpected Catalyst Center evidence template")
+            script = script.replace(old, new)
+        script += "\n" + _asset("catalyst.js")
+        style += "\n" + _asset("catalyst.css")
     if packed_size:
         initializer = "const payload = JSON.parse($('snapshot').textContent);"
         if script.count(initializer) != 1:

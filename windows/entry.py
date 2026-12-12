@@ -40,6 +40,7 @@ def check_desktop():
     from relaymap.vedge import observations as vedge_report
     from relaymap.wireless import wireless_facts
     from relaymap.workspace import (
+        build_catalyst_demo,
         build_identification_demo,
         build_lab,
         build_manager_demo,
@@ -138,6 +139,10 @@ def check_desktop():
                 raise RuntimeError("Unexpected network and stack observations")
             scoped=build_routing_demo(Path(destination)/"routing")
             manager_result=manager_view(build_manager_demo(Path(destination)/"manager"))
+            center = build_catalyst_demo(Path(destination) / "catalyst")
+            if (len(center["devices"]) != 3 or len(center["links"]) != 2
+                    or len(center["catalyst"]["receipts"]) != 10 or center["catalyst"]["review"] != 4):
+                raise RuntimeError("Unexpected Catalyst Center observations")
             if (manager_result["total_rows"]!=37 or manager_result["reciprocal_pairs"]!=3
                     or manager_result["mirrored_pairs"]!=2 or manager_result["counts"]["review"]!=6):
                 raise RuntimeError("Unexpected Manager observations")

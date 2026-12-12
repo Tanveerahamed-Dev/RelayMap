@@ -89,5 +89,6 @@ def connections(snapshot):
             "authenticated": None if legacy or uncertain else sum(bool(r["authenticated"]) for r in current),
             "incomplete": legacy or snapshot["source"] == "recovery" or bool(previous(snapshot)) or
                           snapshot.get("manager",{}).get("incomplete",False) or
+                          snapshot.get("catalyst", {}).get("incomplete", False) or
                           snapshot.get("controller", {}).get("incomplete", False) or any(r["gaps"] for r in rows),
             "outcomes": dict(summary), "devices": rows}

@@ -44,6 +44,7 @@ INTERFACE_FIELDS = {
     ("mikrotik_routeros","ethernet"):("name",None,"status",None,()),
     ("mikrotik_routeros","ip_interfaces"):("interface",None,None,None,("ip",)),
     ("cisco_sdwan_manager","interfaces"):("ifname","if-admin-status","if-oper-status",None,("ip-address","ipv6-address")),
+    ("cisco_catalyst_center", "interfaces"): ("portName", "adminStatus", "status", None, ("ipv4Address",)),
     ("cisco_viptela","interfaces"):("interface","admin_status","oper_status",None,("ip_address",)),
     ("cisco_ios", "interfaces"): ("interface", None, "status", "proto", ("ip_address",)),
     ("cisco_nxos", "interfaces"): ("interface", "status", "link", "proto", ("ip_address",)),
@@ -131,7 +132,15 @@ def identity(device):
     names, versions, models, serials, evidence = [], [], [], [], []
     profile = device["platform"]
     for row, ref in observed(device, "version", "hostname", "inventory", "assigned","system","devices"):
-        if profile=="cisco_sdwan_manager" and ref["dataset"]=="devices":
+        if profile == "cisco_catalyst_center" and ref["dataset"] == "devices":
+            names.extend(_strings(row.get("hostname")))
+            versions.extend(_strings(row.get("softwareVersion")))
+            models.extend(_strings(row.get("platformId")))
+            # A combined or delimited value cannot identify a single chassis.
+            for serial in _serials(row.get("serialNumber")):
+                if serial.isascii() and all(c.isalnum() or c in "-_." for c in serial):
+                    serials.append(serial)
+        elif profile=="cisco_sdwan_manager" and ref["dataset"]=="devices":
             names.extend(_strings(row["host-name"]))
             versions.extend(_strings(row.get("version")))
             models.extend(_strings(row.get("device-model")))
@@ -157,7 +166,8 @@ def identity(device):
         else:
             continue
         evidence.append(ref)
-    return {"device": device["name"], "login_ip": None if profile in (PROFILE,"cisco_sdwan_manager") else device["host"], "platform": profile,
+    controller = profile in (PROFILE, "cisco_sdwan_manager", "cisco_catalyst_center")
+    return {"device": device["name"], "login_ip": None if controller else device["host"], "platform": profile,
             "reported_names": _distinct(names), "software": _distinct(versions),
             "models": _distinct(models), "serials": _distinct(serials), "evidence": evidence}
 
@@ -228,7 +238,12 @@ def interfaces(device):
                         if set(row["flags"]) & {"X","I"}:
                             continue
                         text=text+"/"+row["subnet"]
-                    item = _address(text, row) if key == "ip_address" else _address(text, {})
+                    if device["platform"] == "cisco_catalyst_center":
+                        item = _address(text, {"netmask": row.get("ipv4Mask")})
+                        if item and item["family"] != 4:
+                            continue
+                    else:
+                        item = _address(text, row) if key == "ip_address" else _address(text, {})
                     if item:
                         addresses.append({**item, "field": key})
             yield {"device": device["name"], "dataset": result["dataset"], "row": index,
@@ -322,6 +337,13 @@ def inventory_facts(snapshot):
                           "vrf":None, "mtu":None, "addresses":[]})
     ips = list(addresses(ports))
     for d in devices:
+        if d["platform"] == "cisco_catalyst_center":
+            for row, ref in observed(d, "devices"):
+                for value in _strings(row.get("managementIpAddress")):
+                    address = _address(value, {})
+                    if address and address["prefix_length"] is None:
+                        ips.append({**ref, **address, "interface": None, "vrf": None, "field": "managementIpAddress"})
+            continue
         if d["platform"] != PROFILE:
             continue
         for row, ref in observed(d, "assigned", "uplinks"):

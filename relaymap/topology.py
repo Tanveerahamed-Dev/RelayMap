@@ -146,7 +146,7 @@ def circuits(observations):
                           "remote_port": destination[1], "both_ends": False,
                           "observations": [], "protocols": []}
         pair = pairs[key]
-        if pair["source"] != origin[0]:
+        if pair["source"] != origin[0] and link["protocol"] != "CATALYST_LINKS":
             pair["both_ends"] = True
         pair["observations"].append(index + 1)
         if link["protocol"] not in pair["protocols"]:

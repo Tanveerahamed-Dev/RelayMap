@@ -127,6 +127,27 @@ def build_identification_demo(out, *, stop=None, progress=None):
 
 
 @contextmanager
+def catalyst_assets():
+    source = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1])) / "examples" / "catalyst"
+    if source.is_dir():
+        yield source
+        return
+    with tempfile.TemporaryDirectory() as tmp:
+        copy_wheel_resources(Path(tmp), "relaymap_catalyst", r"[a-z0-9_-]+\.json")
+        yield Path(tmp)
+
+
+def build_catalyst_demo(out, *, stop=None, progress=None):
+    from .catalyst_capture import collect
+    from .catalyst_contract import parse_scope
+    from .catalyst_input import Responses
+    with catalyst_assets() as assets:
+        scope = parse_scope(read_json(assets / "scope.json"))
+        collect(scope, Responses(assets), out, stop=stop, progress=progress)
+    return verify(out)
+
+
+@contextmanager
 def manager_assets():
     source=Path(getattr(sys,"_MEIPASS",Path(__file__).resolve().parents[1]))/"examples"/"manager"
     if source.is_dir():

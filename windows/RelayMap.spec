@@ -18,6 +18,7 @@ assets = [
     (str(base / "examples" / "switching"), "examples/switching"),
     (str(base / "examples" / "vedge"), "examples/vedge"),
     (str(base / "examples" / "manager"), "examples/manager"),
+    (str(base / "examples" / "catalyst"), "examples/catalyst"),
     (str(base / "examples" / "routeros"), "examples/routeros"),
     (str(base / "examples" / "accounts" / "inventory.json"), "examples/accounts"),
     (str(base / "third_party" / "ntc-templates"), "licenses/ntc-templates"),

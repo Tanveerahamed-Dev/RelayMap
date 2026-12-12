@@ -12,6 +12,7 @@ from importlib.metadata import files
 from pathlib import Path
 
 from . import (
+    catalyst_desktop,
     collection_scope,
     history,
     history_dialog,
@@ -84,6 +85,7 @@ IDENTIFICATION_DEMO = "Profile selection"
 SWITCHING_DEMO = "VLAN evidence"
 SCOPE = "Collection scope"
 MANAGER = manager_desktop.NAME
+CATALYST = catalyst_desktop.NAME
 RECOVER = "Recover collection"
 MERAKI_DEMO, MERAKI_FILES, MERAKI_LIVE = "Meraki demo", "Dashboard files", "Live Dashboard"
 CONTROLLER_MODES = {MERAKI_DEMO, MERAKI_FILES, MERAKI_LIVE}
@@ -94,6 +96,7 @@ SEED_DEMO = "Historical seeds example"
 HISTORY="Discovery history"
 HISTORY_PICK="Use verified snapshots"
 MODES = {
+    CATALYST: ("Open a simulated Catalyst Center inventory and check two supported links and one conflicting interface owner.", "Run example"),
     MANAGER: ("Read a local export or review a single Manager origin. Device system IPs are not login targets.", "Run example"),
     SCOPE: ("Review exclusions before loading credentials. The example filters six simulated devices offline.", "Run scope demo"),
     HISTORY: ("Review local collection history. Choose one snapshot to inspect or two to compare. No network access.", "Build history"),
@@ -264,6 +267,8 @@ def prepare(mode, config, source, destination, ca_file=None, resume=None, select
 
 
 def preview(plan):
+    if isinstance(plan, catalyst_desktop.Plan):
+        return catalyst_desktop.describe(plan)
     if isinstance(plan,manager_desktop.Plan):
         return manager_desktop.describe(plan)
     if isinstance(plan, ControllerPlan):
@@ -463,6 +468,20 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
             events.put(("checking",None))
             comparison(out,verify_reference(out,*data,expected=receipt["receipt_sha256"]))
             return
+        if existing is None and (isinstance(plan, catalyst_desktop.Plan) or
+                                 plan is None and request[0] == CATALYST):
+            if stop.is_set():
+                raise InterruptedError
+            error = "Check the Catalyst Center scope, source and trust files. Example addresses are offline only."
+            if plan is None:
+                _, kind, config, source, destination, ca = request
+                plan = catalyst_desktop.prepare(kind, _output(destination), config, source, ca)
+                if plan.kind == catalyst_desktop.LIVE:
+                    events.put(("review", plan))
+                    return
+            error = "Catalyst Center stopped. Check the reviewed scope, trust files, output location and source."
+            catalyst_desktop.run(plan, credentials, stop, events)
+            existing = plan.output
         if existing is None and (isinstance(plan,manager_desktop.Plan) or
                                  plan is None and request[0]==MANAGER):
             if stop.is_set():
@@ -721,6 +740,9 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
         if "manager" in snapshot:
             data=snapshot["manager"]
             events.put(("manager_summary",(len(data["receipts"]),data["halt"],data["incomplete"])))
+        if "catalyst" in snapshot:
+            data = snapshot["catalyst"]
+            events.put(("catalyst_summary", (len(data["receipts"]), data["review"], data["halt"], data["incomplete"])))
         events.put(("verified", (folder, parsed, len(results))))
     except InterruptedError:
         events.put(("error", "Stopped. No report opened." if request and request[0] in (HISTORY,HISTORY_PICK,REFERENCE,REFERENCE_DEMO)
@@ -735,7 +757,8 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
 
 
 def approve(root, plan):
-    controller = isinstance(plan, (ControllerPlan,manager_desktop.Plan))
+    controller = isinstance(plan, (ControllerPlan,manager_desktop.Plan,catalyst_desktop.Plan))
+    catalyst = isinstance(plan, catalyst_desktop.Plan)
     if not controller and plan.job:
         digest_text=simpledialog.askstring("Check site assignment",
             f"Site {plan.job.site} · Batch {plan.job.batch[:12]}\nEnter the job SHA-256 from the separately reviewed manifest.",
@@ -748,7 +771,8 @@ def approve(root, plan):
 
     class Review(simpledialog.Dialog):
         def body(self, frame):
-            heading = ("Cisco SD-WAN Manager    ·    Read-only HTTPS" if isinstance(plan,manager_desktop.Plan) else
+            heading = ("Cisco Catalyst Center    ·    Read-only HTTPS" if catalyst else
+                       "Cisco SD-WAN Manager    ·    Read-only HTTPS" if isinstance(plan,manager_desktop.Plan) else
                        f"{len(plan.scope.networks)} networks    ·    Cisco Meraki Dashboard" if controller else
                        f"{len(plan.devices)} listed devices    ·    Review connection limits")
             ttk.Label(frame, text=heading,
@@ -764,7 +788,8 @@ def approve(root, plan):
             self.note.grid(row=2, columnspan=2, sticky="w", pady=10)
             self.secret = ttk.Entry(frame, show="*", exportselection=False)
             self.user = None if controller else ttk.Entry(frame)
-            fields = (("Bearer token", self.secret),) if controller else (("Username", self.user), ("Password", self.secret))
+            token_label = "Access token" if catalyst else "Bearer token"
+            fields = ((token_label, self.secret),) if controller else (("Username", self.user), ("Password", self.secret))
             for i, (label, field) in enumerate(fields, 3):
                 ttk.Label(frame, text=label).grid(row=i, sticky="w")
                 field.grid(row=i, column=1, sticky="ew", pady=4)
@@ -806,13 +831,20 @@ class Desktop:
         root.option_add("*Font", FONT)
         root.columnconfigure(1, weight=1)
         root.rowconfigure(0, weight=1)
-        rail = tk.Frame(root, bg=NAVY, padx=12, pady=12)
-        rail.grid(row=0, column=0, sticky="nsew")
+        sidebar = tk.Frame(root, bg=NAVY)
+        sidebar.grid(row=0, column=0, sticky="nsew")
+        scroller = tk.Canvas(sidebar, bg=NAVY, bd=0, highlightthickness=0, yscrollincrement=20)
+        scroll = ttk.Scrollbar(sidebar, orient="vertical", command=scroller.yview)
+        scroller.pack(side="left", fill="both", expand=True)
+        scroller.configure(yscrollcommand=scroll.set)
+        rail = tk.Frame(scroller, bg=NAVY, padx=12, pady=12)
+        slot = scroller.create_window(0, 0, window=rail, anchor="nw")
+        self.rail_canvas = scroller
         tk.Label(rail, text="RelayMap", font=("Segoe UI", 20, "bold"), fg="white",
                  bg=NAVY, padx=9).pack(anchor="w", pady=(0, 6))
         self.tabs = {}
         for label, actions in (("EXPLORE", (DEMO, LAB, ROUTING_DEMO, MERAKI_DEMO)), ("DEVICES", (LIVE, RAW, TOOLKIT,SCOPE)),
-                               ("CONTROLLERS", (MERAKI_LIVE, MERAKI_FILES,MANAGER)),
+                               ("CONTROLLERS", (MERAKI_LIVE, MERAKI_FILES,MANAGER,CATALYST)),
                                ("ANALYZE", (HISTORY, ANALYZE, RECOVER))):
             tk.Label(rail, text=label, bg=NAVY, fg="#aec7d1", padx=10,
                      font=("Segoe UI", 8, "bold")).pack(anchor="w", pady=(9, 3))
@@ -824,6 +856,32 @@ class Desktop:
                 self.tabs[name] = button
         tk.Label(rail, text="Local workspace", bg=NAVY, fg="#a4d4cf", padx=10,
                  font=("Segoe UI", 9)).pack(anchor="w", side="bottom", pady=(14, 0))
+        rail.update_idletasks()
+        scroller.configure(width=rail.winfo_reqwidth(), height=min(rail.winfo_reqheight(), 655))
+
+        def resize_sidebar(_event):
+            width, height = rail.winfo_reqwidth(), rail.winfo_reqheight()
+            available = scroller.winfo_height()
+            scroller.itemconfigure(slot, width=width, height=max(available, height))
+            scroller.configure(scrollregion=(0, 0, width, max(available, height)))
+            if available < height:
+                if not scroll.winfo_manager():
+                    scroll.pack(side="right", fill="y")
+            else:
+                scroll.pack_forget()
+                scroller.yview_moveto(0)
+
+        def reveal_tab(event):
+            top = scroller.canvasy(0)
+            y = event.widget.winfo_y()
+            if y < top or y + event.widget.winfo_height() > top + scroller.winfo_height():
+                scroller.yview_moveto(max(0, y - 24) / max(rail.winfo_reqheight(), 1))
+
+        scroller.bind("<Configure>", resize_sidebar)
+        for widget in (scroller, rail, *rail.winfo_children()):
+            widget.bind("<MouseWheel>", lambda e: scroller.yview_scroll(-2 if e.delta > 0 else 2, "units"))
+        for item in self.tabs.values():
+            item.bind("<FocusIn>", reveal_tab)
         frame = tk.Frame(root, bg="white", padx=26, pady=23)
         frame.grid(row=0, column=1, sticky="nsew")
         frame.columnconfigure(1, weight=1)
@@ -856,6 +914,7 @@ class Desktop:
                                                          "current", "before", "rules", "resume", "interrupted",
                                                          "scope", MERAKI_FILES,HISTORY,
                                                          "manager_scope","manager_file","manager_folder","manager_ca",
+                                                         "catalyst_scope","catalyst_folder","catalyst_ca",
                                                          "ref_inventory","ref_files","site_plan","site_returns")}
         self.values["out"].set(str(Path.home()))
         self.ref_files=()
@@ -873,6 +932,11 @@ class Desktop:
                                           state="readonly",width=36)
         self.manager_picker.grid(row=3,column=1,columnspan=2,sticky="ew",pady=6)
         self.manager_picker.bind("<<ComboboxSelected>>",lambda _:self.select(MANAGER))
+        self.catalyst_kind = tk.StringVar(root, catalyst_desktop.DEMO)
+        self.catalyst_picker = ttk.Combobox(frame, textvariable=self.catalyst_kind,
+                                            values=catalyst_desktop.KINDS, state="readonly", width=36)
+        self.catalyst_picker.grid(row=3, column=1, columnspan=2, sticky="ew", pady=6)
+        self.catalyst_picker.bind("<<ComboboxSelected>>", lambda _: self.select(CATALYST))
         self.scope_example=tk.BooleanVar(root,True)
         self.scope_toggle=tk.Checkbutton(frame,text="Use six simulated devices and example filters",
                           variable=self.scope_example,anchor="w",bg="white",fg=NAVY,
@@ -1018,6 +1082,8 @@ class Desktop:
         self.edit.configure(text="Build scope…" if mode in CONTROLLER_MODES else "Build inventory…")
         if mode==MANAGER:
             self.edit.configure(text="Build Manager plan…")
+        elif mode == CATALYST:
+            self.edit.configure(text="Build Catalyst plan…")
         for key, button in self.tabs.items():
             button.configure(bg="#1f5b5b" if key == mode else NAVY, fg="white" if key == mode else "#d7e8ef")
         self.headline.configure(text=mode)
@@ -1096,6 +1162,25 @@ class Desktop:
         else:
             self.manager_picker.grid_remove()
             self.manager_label.grid_remove()
+        if mode == CATALYST:
+            self.manager_label.grid()
+            self.catalyst_picker.grid()
+            method = self.catalyst_kind.get()
+            live = method == catalyst_desktop.LIVE
+            files = method == catalyst_desktop.FILES
+            entries = [(None, ""), ("catalyst_scope" if live or files else None, "Scope JSON"),
+                       ("catalyst_folder" if files else "catalyst_ca" if live else None,
+                        "Responses" if files else "HTTPS CA (optional)"), (None, ""), ("out", "Save under")]
+            if live:
+                self.action.configure(text="Review Catalyst plan")
+                self.status.configure(text="Ready for review")
+                self.info.configure(text="Use an existing token with one reviewed Catalyst Center origin. The response can include the entire inventory.")
+                self.tip.configure(text="The device and interface limits stop oversized collections. They do not select particular devices.")
+            elif files:
+                self.action.configure(text="Import offline")
+                self.info.configure(text="Read saved JSON pages and counts. No token or network access is required.")
+        else:
+            self.catalyst_picker.grid_remove()
         if mode==SCOPE:
             self.scope_toggle.grid()
             example=self.scope_example.get()
@@ -1164,11 +1249,20 @@ class Desktop:
             label, entry, button = widgets
             label.configure(text=title)
             entry.configure(textvariable=self.values[key],
-                            state="normal" if key in {"ca", "before", "rules", "resume", "scope","manager_ca"} else "readonly")
+                            state="normal" if key in {"ca", "before", "rules", "resume", "scope","manager_ca","catalyst_ca"} else "readonly")
             button.configure(text="Clear files" if key=="ref_files" and self.ref_files else "Browse…",
                              command=lambda k=key: self.pick(k))
 
     def edit_devices(self):
+        if self.mode == CATALYST:
+            path = catalyst_desktop.edit(self.root, self.values["catalyst_scope"].get())
+            if path:
+                self.values["catalyst_scope"].set(str(path))
+                if self.catalyst_kind.get() == catalyst_desktop.DEMO:
+                    self.catalyst_kind.set(catalyst_desktop.FILES)
+                self.select(CATALYST)
+                self.status.configure(text="Catalyst Center plan saved. No connection made.")
+            return
         if self.mode==MANAGER:
             path=manager_desktop.edit(self.root,self.values["manager_scope"].get())
             if path:
@@ -1202,7 +1296,8 @@ class Desktop:
             self.values[key].set(f"{len(self.ref_files)} selected" if self.ref_files else "")
             self.select(ANALYZE)
             return
-        if key in ("inventory", LIVE, "ca", "rules", "scope","manager_scope","manager_file","manager_ca","ref_inventory"):
+        if key in ("inventory", LIVE, "ca", "rules", "scope","manager_scope","manager_file","manager_ca","ref_inventory",
+                   "catalyst_scope","catalyst_ca"):
             path = filedialog.askopenfilename(parent=self.root)
         else:
             path = filedialog.askdirectory(parent=self.root, mustexist=True)
@@ -1346,8 +1441,10 @@ class Desktop:
         self.busy, self.stop, self.running_path = True, threading.Event(), None
         self.controller_summary = None
         self.manager_summary=None
+        self.catalyst_summary = None
         self.ssh_attention=0
         self.manager_picker.configure(state="disabled")
+        self.catalyst_picker.configure(state="disabled")
         self.comparison_picker.configure(state="disabled")
         self.seed_button.configure(state="disabled")
         self.ssh_button.configure(state="disabled")
@@ -1379,6 +1476,9 @@ class Desktop:
             request=(REVIEW_SEEDS,self.mode,self.values["inventory"].get(),*seed_review)
         elif history_request:
             request=history_request
+        elif self.mode == CATALYST:
+            request = (CATALYST, self.catalyst_kind.get(), self.values["catalyst_scope"].get(),
+                       self.values["catalyst_folder"].get(), self.values["out"].get(), self.values["catalyst_ca"].get())
         elif self.mode==MANAGER:
             method=self.manager_kind.get()
             source="manager_file" if method==manager_desktop.FILE else "manager_folder"
@@ -1439,6 +1539,9 @@ class Desktop:
                 continue
             if kind=="manager_summary":
                 self.manager_summary=data
+                continue
+            if kind == "catalyst_summary":
+                self.catalyst_summary = data
                 continue
             if kind=="ssh_attention":
                 self.ssh_attention=data
@@ -1551,6 +1654,10 @@ class Desktop:
                     count,halt,incomplete=self.manager_summary
                     state="Stopped" if halt else "Partial coverage" if incomplete else "Evidence checked"
                     summary=f"{state}  ·  {count} receipts  ·  {gap}"
+                if self.catalyst_summary:
+                    count, issues, halt, incomplete = self.catalyst_summary
+                    state = "Stopped" if halt else "Review needed" if incomplete else "Evidence checked"
+                    summary = f"{state}  ·  {count} receipts  ·  {issues} review items  ·  {gap}"
                 if self.ssh_attention:
                     summary+=f"\nReview SSH responses · {self.ssh_attention} resumed"
                 return self.finish(summary + ("\n" if opened else "\nOpen report.html in ") + folder.name)
@@ -1567,6 +1674,7 @@ class Desktop:
             widget.configure(state="normal")
         self.action.configure(text=MODES[self.mode][1], state="normal")
         self.manager_picker.configure(state="readonly")
+        self.catalyst_picker.configure(state="readonly")
         self.comparison_picker.configure(state="readonly")
         self.seed_button.configure(state="normal")
         self.ssh_button.configure(state="normal")
@@ -1578,6 +1686,8 @@ class Desktop:
             self.action.configure(text=SITE_ACTION[self.comparison_kind.get()])
         if self.mode==MANAGER and self.manager_kind.get()!=manager_desktop.DEMO:
             self.action.configure(text="Review Manager plan" if self.manager_kind.get()==manager_desktop.LIVE else "Import offline")
+        if self.mode == CATALYST and self.catalyst_kind.get() != catalyst_desktop.DEMO:
+            self.action.configure(text="Review Catalyst plan" if self.catalyst_kind.get()==catalyst_desktop.LIVE else "Import offline")
         if self.mode==ROUTING_DEMO and self.vedge_example.get():
             self.action.configure(text="Run vEdge demo")
         if self.mode==ROUTING_DEMO and self.routeros_example.get():

@@ -102,6 +102,8 @@ def _family(snapshot):
 
 
 def _binding(family, d):
+    if d.get("transport") == "catalyst":
+        return [family, d["catalyst_origin"], d["name"]]
     if d.get("transport")=="manager":
         return [family,d["manager_origin"],d["name"],d["manager_identity"]]
     if d.get("transport") == "meraki":
@@ -127,6 +129,7 @@ def _normalized_digest(rows):
 
 def _table(t):
     return {
+        **({"digest_kind": t["digest_kind"]} if "digest_kind" in t else {}),
         "name": t["dataset"],
         "status": t["status"],
         "error": t.get("error"),
@@ -139,7 +142,7 @@ def _table(t):
 
 def _device(snapshot, index, device, session):
     method = device.get("transport", "ssh")
-    controller = method in ("meraki","manager")
+    controller = method in ("meraki","manager","catalyst")
     asset = identity(device)
     family = _family(snapshot)
     binding=_binding(family,device)
@@ -230,11 +233,16 @@ def summarize(snapshot, folder):
         metadata=snapshot["manager"]
         calls=metadata["receipts"] if _family(snapshot)=="manager_https" else []
         ctrl={"requests":calls,"halt":metadata["halt"],"issues":metadata["withheld"]}
+    if "catalyst" in snapshot:
+        metadata = snapshot["catalyst"]
+        calls = metadata["receipts"] if _family(snapshot) == "catalyst_https" else []
+        ctrl = {"requests": calls, "halt": metadata["halt"], "issues": range(metadata["review"])}
     parent = snapshot.get("refresh")
     return {
         "folder": folder,
         **({"site_job":snapshot["site_job"]} if "site_job" in snapshot else {}),
         **({"managed_by":"sdwan_manager"} if "manager" in snapshot else {}),
+        **({"managed_by": "catalyst_center"} if "catalyst" in snapshot else {}),
         "id": snapshot["id"],
         "sha256": digest(encode(snapshot)),
         "started": snapshot["started"],
@@ -351,7 +359,7 @@ def _bindings(runs):
             family = entry["family"]
             if row["host"]:
                 address[family, row["host"]].add(slot)
-            if row["transport"] not in ("meraki","manager"):
+            if row["transport"] not in ("meraki","manager","catalyst"):
                 labels[family, row["device"].casefold()].add(slot)
             for serial in row["serials"]:
                 seen_serials[family, serial].add(slot)
@@ -510,6 +518,22 @@ def render(model):
             if script.count(old)!=1:
                 raise RuntimeError("unexpected history template")
             script=script.replace(old,new)
+    if any(row.get("managed_by") == "catalyst_center" for row in model["runs"]):
+        updates = {
+            "const names=new Map([": (
+                "const names=new Map([['catalyst_files','Catalyst Center files'],"
+                "['catalyst_https','Catalyst Center HTTPS'],['cisco_catalyst_center','Cisco Catalyst Center'],"),
+            "...(d.transport==='manager'?": (
+                "...(d.transport==='catalyst'?[['Controller',r.scope.controller],['Source','Catalyst Center']]:"
+                "d.transport==='manager'?"),
+            "!dashboard(d)&&d.transport!=='manager'": "!dashboard(d)&&!['catalyst','manager'].includes(d.transport)",
+            "[dashboard(d)?'Projection SHA-256':'Response SHA-256',code(t.response_sha256)]": (
+                "[dashboard(d)||t.digest_kind==='projection'?'Projection SHA-256':'Response SHA-256',code(t.response_sha256)]"),
+        }
+        for old,new in updates.items():
+            if script.count(old) != 1:
+                raise RuntimeError("unexpected controller history template")
+            script = script.replace(old,new)
     markup = _asset("history.html")
     data = json.dumps(
         model, sort_keys=True, separators=(",", ":"), ensure_ascii=True, allow_nan=False
@@ -607,7 +631,7 @@ def _structure(model):
             and r["tied_time"] is (times[r["sort_time"]] > 1)
             and r["family"]
             in ("live", "files", "toolkit", "meraki_files", "meraki_https",
-                "manager_export","manager_files","manager_https")
+                "manager_export","manager_files","manager_https","catalyst_files","catalyst_https")
             and (r["source"]=="recovery" or _family(r)==r["family"])
         )
         order = (r["sort_time"], r["id"])
@@ -632,6 +656,11 @@ def _structure(model):
         )
         for d in devices:
             job=r.get("site_job")
+            if r["family"] in ("catalyst_files", "catalyst_https"):
+                scope = r["scope"]
+                _require(r.get("managed_by") == "catalyst_center" and job is None
+                         and d["transport"] == "catalyst"
+                         and d["slot"] == digest(encode([r["family"], [scope["controller"], scope["port"]], d["device"]])))
             if job is not None:
                 from .site_jobs import label
                 _require(d["site"]==label(job["site"]) and d["assignment"]==job["sha256"]
@@ -773,6 +802,13 @@ def compare_sources(root, before, after, out):
     return save_workspace(out, second, first, None)
 
 
+def _trace_origin(entry):
+    if entry.get("managed_by") != "catalyst_center":
+        return {}
+    scope = entry["scope"]
+    return {"catalyst_origin": [scope["controller"], scope["port"]]}
+
+
 def trace(model, query):
     """Return distinct matching series. A missing inventory row is not a lost session."""
     value = query.strip().casefold()
@@ -803,6 +839,7 @@ def trace(model, query):
         item["slot"]: {
             **item,
             "family": model["runs"][item["first"]]["family"],
+            **_trace_origin(model["runs"][item["first"]]),
             **({"site_job":model["runs"][item["first"]]["site_job"]}
                 if "site_job" in model["runs"][item["first"]] else {}),
             "observations": [],
@@ -812,8 +849,11 @@ def trace(model, query):
     }
     for run_ in model["runs"]:
         indexed = {row["slot"]: row for row in run_["devices"]}
+        origin = _trace_origin(run_).get("catalyst_origin")
         for key, track in tracks.items():
             if track["family"] != run_["family"] or track.get("site_job")!=run_.get("site_job"):
+                continue
+            if track.get("catalyst_origin") != origin:
                 continue
             row = indexed.get(key)
             summary = (

@@ -10,8 +10,10 @@ import textfsm
 
 from . import tree_scopes, vedge_tables
 from .catalog import COMMANDS, template_files
+from .catalyst_contract import FIELDS as CATALYST_FIELDS
 from .facts import inventory_facts, observed
-from .meraki_contract import DATASETS, FIELDS, PROFILE
+from .meraki_contract import DATASETS, PROFILE
+from .meraki_contract import FIELDS as DASHBOARD_FIELDS
 from .refresh import context, retained_names
 from .scopes import name_of, route_command
 from .topology import circuits
@@ -22,6 +24,10 @@ OPERATORS = {"equals", "not_equals", "contains", "one_of", "at_least", "at_most"
 
 @lru_cache(maxsize=256)
 def columns(platform, dataset):
+    if platform == "cisco_catalyst_center":
+        if dataset not in ("devices", "interfaces", "catalyst_links"):
+            raise ValueError("unknown Catalyst Center dataset")
+        return tuple(CATALYST_FIELDS["links" if dataset == "catalyst_links" else dataset])
     if platform=="cisco_sdwan_manager":
         from .manager_contract import PROPERTIES
         if dataset not in PROPERTIES:
@@ -37,7 +43,7 @@ def columns(platform, dataset):
         op=next((key for key, value in DATASETS.items() if value==dataset),None)
         if not op:
             raise ValueError("unknown Dashboard dataset")
-        return tuple(FIELDS[op])
+        return tuple(DASHBOARD_FIELDS[op])
     if platform not in COMMANDS or dataset not in COMMANDS[platform]:
         raise ValueError("unknown profile or dataset")
     lib = files("ntc_templates") / "templates"
@@ -195,7 +201,13 @@ def assurance(snapshot, facts=None, *, wireless=None):
                 and re.match(r"^(?:idle|active|connect|opensent|openconfirm)\b", peer["state"], re.IGNORECASE)):
             issues.append({"check": "bgp_transitional_state", "devices": [peer["device"]],
                            "subject": peer["peer"], "detail": peer["state"], "evidence": [_ref(peer)]})
-    pairs = circuits(snapshot["links"])
+    # Controller link assertions are not direct discovery advertisements.
+    if "catalyst" in snapshot:
+        from .catalyst_model import review
+        issues.extend(review(snapshot))
+        pairs = []
+    else:
+        pairs = circuits(snapshot["links"])
     for link in pairs:
         if not link["both_ends"]:
             inputs = [snapshot["links"][i-1] for i in link["observations"]]
