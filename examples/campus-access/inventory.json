@@ -1,0 +1,48 @@
+{
+  "devices": [
+    {
+      "name": "radio-01",
+      "host": "192.0.2.10",
+      "platform": "cisco_ios",
+      "datasets": [
+        "ap_summary",
+        "ap_cdp"
+      ]
+    },
+    {
+      "name": "floor-01",
+      "host": "192.0.2.101",
+      "platform": "cisco_ios",
+      "datasets": [
+        "version",
+        "ports",
+        "mac",
+        "snooping",
+        "disabled_ports"
+      ]
+    },
+    {
+      "name": "core-01",
+      "host": "192.0.2.1",
+      "platform": "cisco_nxos",
+      "datasets": [
+        "version",
+        "ports",
+        "disabled_ports"
+      ]
+    },
+    {
+      "name": "held-01",
+      "host": "192.0.2.190",
+      "platform": "cisco_ios",
+      "seed": false,
+      "via": [
+        "cdp"
+      ],
+      "datasets": [
+        "version",
+        "ports"
+      ]
+    }
+  ]
+}

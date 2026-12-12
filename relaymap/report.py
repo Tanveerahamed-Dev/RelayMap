@@ -10,6 +10,7 @@ from . import (
     HISTORY_SEEDS,
     SWITCHING,
     TIMED,
+    campus_access,
     collection_scope,
     decisions,
     legacy_report,
@@ -71,6 +72,8 @@ def _project(snapshot, checks):
         data["xr"] = xr.observations(snapshot, compact=True)
     if route_limit_view.available(snapshot):
         data["route_limits"]=route_limit_view.evidence(snapshot)
+    if campus_access.available(snapshot):
+        data["access"]=campus_access.observations(snapshot,compact=True)
     if any(d["platform"]=="mikrotik_routeros" for d in snapshot["devices"]):
         from .routeros import observations as routeros_observations
         data["routeros"]=routeros_observations(snapshot,compact=True)
@@ -381,6 +384,9 @@ def workspace(snapshot, baseline=None, *, checks=None, reference=None):
     if any("route_limits" in item for item in payload["runs"]):
         script+="\n"+_asset("route-limits.js")
         style+="\n"+_asset("route-limits.css")
+    if any("access" in item for item in payload["runs"]):
+        script+="\n"+_asset("campus-access.js")
+        style+="\n"+_asset("campus-access.css")
     if packed_size:
         initializer = "const payload = JSON.parse($('snapshot').textContent);"
         if script.count(initializer) != 1:

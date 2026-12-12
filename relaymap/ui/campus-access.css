@@ -1,0 +1,39 @@
+.edgePane{margin:0 0 15px;min-width:0}
+.edgePane[hidden]{display:none}
+.edgeFocus{padding:18px 20px;background:#fff;border:1px solid var(--line);border-radius:13px}
+.edgeLine,.edgeTabs,.edgeNote{display:flex;flex-wrap:wrap;align-items:center;gap:10px 13px}
+.edgeLine h3{font-size:15px;margin-right:auto}
+.edgeLine select{max-width:min(100%,390px);font-size:13px}
+.edgeFlow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:15px 0 12px}
+.edgeStep{background:#f4f8f9;border:1px solid #dce7e9;border-radius:9px;padding:13px 14px;position:relative;min-width:0;display:grid;align-content:start;gap:5px;overflow-wrap:anywhere}
+.edgeStep small{font-size:11px;font-weight:650;letter-spacing:.03em;color:#48667a;text-transform:uppercase}
+.edgeStep strong{font-size:14px;font-weight:650;color:#133247}
+.edgeStep span{font-size:12px;color:#475f70}
+.edgeStep:not(:last-child)::after{content:'›';position:absolute;right:-13px;top:calc(50% - 11px);z-index:1;display:grid;place-items:center;border-radius:50%;border:1px solid var(--line);background:white;width:18px;height:21px;font-size:18px;color:#447985}
+.edgeNote{background:#ffefda;border-radius:7px;padding:10px 13px;font-size:13px;color:#82451e;overflow-wrap:anywhere}
+.edgeNote[data-state=aligned]{background:#e6f5f0;color:#156655}
+.edgeNote span{margin-right:auto}
+.edgeTabs{gap:6px;margin-top:13px}
+.edgeTab{background:white;border-radius:7px;padding:8px 12px;border:1px solid var(--line);font-size:12px;color:#385569;font-weight:600}
+.edgeTab:hover:enabled{border-color:#5f998e}
+.edgeTab[aria-pressed=true]{background:#143849;border-color:#143849;color:white}
+.edgeTab:disabled{color:#859399;cursor:default}
+.edgeRefs{display:grid;gap:9px}
+.edgeRef{min-width:0;display:grid;gap:4px;text-align:left;background:#f5f9fa;color:#006c63;border:1px solid var(--line);padding:10px 12px;border-radius:7px;overflow-wrap:anywhere}
+.edgeRef:hover{border-color:#007063}
+.edgeRef code{font-size:11px;color:var(--dim);overflow-wrap:anywhere;white-space:normal}
+#detail .edgeLine{margin:12px 0 17px}
+#detail .edgeLine strong{font-size:14px;overflow-wrap:anywhere}
+@media(max-width:1130px){
+.edgeFlow{grid-template-columns:repeat(2,minmax(0,1fr))}
+.edgeStep:nth-child(2)::after{display:none}
+}
+@media(max-width:600px){
+.edgeFocus{padding:14px}
+.edgeLine h3{width:100%}
+.edgeLine select{width:100%}
+.edgeStep{padding:10px}
+.edgeStep strong,.edgeNote{font-size:12px}
+.edgeTabs{display:grid;grid-template-columns:1fr 1fr}
+.edgeTab{padding:8px 5px}
+}

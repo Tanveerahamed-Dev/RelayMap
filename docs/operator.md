@@ -1,5 +1,7 @@
 # Start a collection
 
+For controller APs, DHCP snooping or disabled-port reports, see [Cisco access evidence](campus-access.md). Verify the selected device family before using these optional tables.
+
 Open **Activity** during collection or **Last activity** afterward. Review pending commands and saved controller receipts before investigating individual gaps. See [activity and offline export](activity.md).
 
 To inspect the planned commands and field sources offline, open **Command sources** and choose a plan. You can reuse a file selected in the previous collection pane. See the [source browser guide](command-sources.md).

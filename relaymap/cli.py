@@ -10,6 +10,7 @@ from pathlib import Path
 from . import (
     __version__,
     activity,
+    campus_access,
     collection_scope,
     decisions,
     scheduling,
@@ -53,6 +54,7 @@ from .refresh import prepare as refresh_selection
 from .wireless import TABLES as WIRELESS_TABLES
 from .wireless import wireless_facts
 from .workspace import (
+    build_access_demo,
     build_identification_demo,
     build_lab,
     build_limit_demo,
@@ -138,6 +140,13 @@ def _parser():
         cmd.add_argument("--run",action="append",nargs=2,default=[],metavar=("LABEL","SNAPSHOT"))
         cmd.add_argument("--pin",action="append",nargs=2,default=[],metavar=("LABEL","SHA256"))
     threshold = sub.add_parser("route-limits", help="review routing table ceilings and summary decisions")
+    access=sub.add_parser("access",help="review Cisco AP, DHCP snooping and switch port evidence")
+    access_ops=access.add_subparsers(dest="operation",required=True)
+    access_ops.add_parser("demo").add_argument("--out",type=Path,required=True)
+    view=access_ops.add_parser("evidence")
+    view.add_argument("run",type=Path)
+    view.add_argument("--table",choices=campus_access.TABLES)
+    view.add_argument("--expected",help="trusted snapshot SHA-256")
     limit_ops=threshold.add_subparsers(dest="operation",required=True)
     limit_ops.add_parser("demo").add_argument("--out",type=Path,required=True)
     decisions=limit_ops.add_parser("evidence")
@@ -426,6 +435,9 @@ def _summary(path, snapshot):
     if "site_job" in snapshot:
         info["site_job"]=snapshot["site_job"]
     from . import route_limit_view
+    if campus_access.available(snapshot):
+        current_access=campus_access.observations(snapshot,compact=True)
+        info["access"]={key:value for key,value in current_access.items() if key not in campus_access.TABLES}
     if route_limit_view.available(snapshot):
         info["route_limits"]=route_limit_view.evidence(snapshot,include_rows=False)
     if "ssh_response" in snapshot.get("settings",{}):
@@ -637,6 +649,14 @@ def _execute(args):
         details=evidence(verify(args.run,expected=args.expected))
         _print(details)
         return 2 if details["incomplete"] else 0
+    if args.action=="access":
+        if args.operation=="demo":
+            return _summary(args.out,build_access_demo(args.out))
+        info=campus_access.observations(verify(args.run,expected=args.expected))
+        if args.table:
+            info={k:v for k,v in info.items() if k not in campus_access.TABLES or k==args.table}
+        _print(info)
+        return 2 if info["review"] or info["incomplete"] else 0
     if args.action == "xr":
         from . import xr
         if args.operation=="demo":

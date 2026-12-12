@@ -88,6 +88,7 @@ def execute(args, command):
         "manager",
         "scope",
         "route-limits",
+        "access",
         "xr",
         "routeros",
     }

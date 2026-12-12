@@ -18,7 +18,7 @@ from .inventory import API_PROFILES, PAGING
 from .storage import create_local_folder, local_folder, local_read
 from .vendor_api import ENDPOINTS
 
-INDEX_SHA256 = "8cfb8bd44d88be64ba3e6afdec2ba676ddd890e635b73e601829a5eb9b8034dc"
+INDEX_SHA256 = "514d6b2e78c98a6ad77e70aed62a4d6e32a41807115de4a4ea64b7dee9b2599c"
 SECTIONS = ("fixed", "controller", "transport", "selection")
 RECEIPT = "source-receipt.json"
 
@@ -184,6 +184,8 @@ def _csv(data):
             "dataset",
             "command_or_path",
             "matrix_cli",
+            "ntc_index_match",
+            "ntc_index_line",
             "field_parts",
             "references",
         )
@@ -205,6 +207,10 @@ def _csv(data):
                     r["dataset"],
                     r.get("command") or r.get("example") or r.get("path") or "",
                     hit,
+                    ("full" if r.get("index_full_match") else "prefix")
+                    if section == "fixed"
+                    else "",
+                    str(r.get("index_line", "")),
                     json.dumps(parts, ensure_ascii=True),
                     " ".join(s["url"] for s in r["references"]),
                 ]

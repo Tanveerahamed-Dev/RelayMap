@@ -1,0 +1,12 @@
+Number of APs: 5
+
+CC = Country Code
+RD = Regulatory Domain
+
+AP Name                          Slots AP Model             Ethernet MAC   Radio MAC      CC   RD   IP Address                                State        Location
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------
+AP-Lobby                         2     AIR-CAP1702I-B-K9    0200.0000.0041 0200.0300.0041 US   -B   192.0.2.41                            Registered   Campus 41
+AP-Studio                        2     AIR-CAP3702I-B-K9    0200.0000.0055 0200.0300.0055 US   -B   192.0.2.55                            Registered   Campus 55
+AP-Annex                         2     AIR-AP3802I-B-K9     0200.0000.0061 0200.0300.0061 US   -B   192.0.2.61                            Registered   Campus 61
+AP-Courtyard                     3     AIR-AP4800-B-K9      0200.0000.0062 0200.0300.0062 US   -B   192.0.2.62                            Registered   Campus 62
+AP-Lab                           2     C9120AXI-B           0200.0000.0063 0200.0300.0063 US   --   192.0.2.63                            Registered   Campus 63

@@ -6,7 +6,9 @@ Collect read-only network evidence from a reviewed inventory. Open an offline re
 
 **Status** — Independent implementation. Tested with local SSH and TLS simulators and pinned public parser fixtures. Physical-device compatibility, production scale and full IP Fabric parity remain unverified. The offline demo needs no appliance, credentials or production data.
 
-**New in 0.27** — [Follow a running collection](docs/activity.md). Open **Activity** to see pending work, withheld selections and committed controller receipts. Save the displayed state to a private offline HTML file.
+**New in 0.28** — [Compare Cisco AP and switch observations](docs/campus-access.md). Five opt-in CLI choices add controller APs, AP neighbors, DHCP snooping bindings and disabled ports. The example shows a connected port that is also reported disabled.
+
+[Follow a running collection](docs/activity.md). Open **Activity** to see pending work, withheld selections and committed controller receipts. Save the displayed state to a private offline HTML file.
 
 [Trace a command or field before collection](docs/command-sources.md). Open **Command sources** with a plan or browse the full catalog offline. The browser shows exact matrix matches, other command sources, parser declarations and refused samples. It requires no credentials.
 
@@ -51,7 +53,7 @@ In this example, replay and both lookups return 2. The IP lookup finds one ARP o
 | Saved responses | [Import indexed Cisco toolkit captures](docs/toolkit.md), read local response files or [compare IP Fabric exports](docs/reference.md). |
 | Independent sites | [Issue a site plan](docs/sites.md) or combine named snapshots. Reused addresses stay separate. |
 
-The collector supports 234 fixed platform and dataset combinations across 22 device profiles, [named VRF routes](docs/routing-scopes.md) on four profiles, 16 [Meraki Dashboard GET operations](docs/meraki.md), five [Cisco SD-WAN Manager GET operations](docs/manager.md) and five [Cisco Catalyst Center GET operations](docs/catalyst-center.md).
+The collector supports 239 fixed platform and dataset combinations across 22 device profiles, [named VRF routes](docs/routing-scopes.md) on four profiles, 16 [Meraki Dashboard GET operations](docs/meraki.md), five [Cisco SD-WAN Manager GET operations](docs/manager.md) and five [Cisco Catalyst Center GET operations](docs/catalyst-center.md).
 
 [Review history](docs/history.md) · [Refresh selected devices](docs/refresh.md) · [Assign account groups](docs/accounts.md) · [Follow discovery](docs/discovery.md) · [Recover interrupted work](docs/recovery.md) · [Inspect large tables](docs/large-tables.md)
 
@@ -88,8 +90,8 @@ The SSH session expects a stable ASCII prompt or a [supported profile-specific p
 
 | Family | Platform value | Available datasets |
 | --- | --- | ---: |
-| Cisco IOS and IOS XE | `cisco_ios` | 27 |
-| Cisco NX-OS | `cisco_nxos` | 26 |
+| Cisco IOS and IOS XE | `cisco_ios` | 31 |
+| Cisco NX-OS | `cisco_nxos` | 27 |
 | Arista EOS | `arista_eos` | 16 |
 | Juniper Junos | `juniper_junos` | 14 |
 | [Cisco IOS XR](docs/ios-xr.md) | `cisco_xr` | 24 |
@@ -194,6 +196,7 @@ The examples below run locally. Each link opens a worked sequence and its expect
 | Goal | Walkthroughs |
 | --- | --- |
 | Inspect a planned request | [Trace commands, properties and parser fields](docs/command-sources.md) |
+| Check AP and switch records | [Compare controller, DHCP and switch evidence](docs/campus-access.md) |
 | Follow a collection | [Inspect active positions, display progress on the CLI and save an offline activity report](docs/activity.md) |
 | Limit route downloads | [Check routing table limits](#check-routing-table-limits) · [Review summary evidence](docs/route-limits.md) |
 | Prepare a collection | [Review collection scope](#review-collection-scope) · [Inspect automatic profile decisions](#inspect-automatic-profile-decisions) · [Control collection load](#control-collection-load) |

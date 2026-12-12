@@ -1,6 +1,6 @@
 # Extended CLI coverage
 
-The [original four profiles](catalog.md) keep their previous defaults. This catalog adds 196 fixed selections, including 18 more families. The table below is an explicit allowlist for SSH or offline import. The [named VRF operation](routing-scopes.md) has a separate grammar and prerequisite. An inventory can also select NX-OS and EOS commands through the [documented HTTPS transports](vendor-api.md). Device release, model, enabled features and account privileges determine actual availability. The live compatibility of these selections remains unverified.
+The [original four profiles](catalog.md) keep their previous defaults. This catalog adds 201 fixed selections, including 18 more families. The table below is an explicit allowlist for SSH or offline import. The [named VRF operation](routing-scopes.md) has a separate grammar and prerequisite. An inventory can also select NX-OS and EOS commands through the [documented HTTPS transports](vendor-api.md). Device release, model, enabled features and account privileges determine actual availability. The live compatibility of these selections remains unverified.
 
 Use `relaymap catalog` for the whole command set and `relaymap plan INVENTORY` for the actual choices. The left column contains RelayMap dataset names. Specify them in the device's `datasets` list. Omission selects these defaults on new profiles.
 
@@ -39,6 +39,10 @@ Additional families require an explicit platform or inclusion in a [supported co
 | `stp` | `show spanning-tree` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121752) |
 | `switchports` | `show interfaces switchport` | [Cisco IOS XE 17.18](https://www.cisco.com/c/en/us/td/docs/switches/lan/catalyst9300/software/release/17-18/command_reference/b_1718_9300_cr.pdf#page=349) |
 | `stp_roots` | `show spanning-tree root` | [Cisco IOS XE 17.17 root selector](https://www.cisco.com/c/en/us/td/docs/switches/lan/catalyst9200/software/release/17-17/command_reference/b_1717_9200_cr/layer_2_3_commands.html) |
+| `ap_summary` | `show ap summary` | [Cisco Catalyst 9800 AP summary](https://www.cisco.com/c/en/us/td/docs/wireless/controller/9800/command-reference/b_wireless_cr/show-commands.html) |
+| `ap_cdp` | `show ap cdp neighbors` | [Cisco Catalyst 9800 collected displays](https://www.cisco.com/c/en/us/td/docs/wireless/controller/9800/command-reference/b_wireless_cr/show-commands.html) |
+| `snooping` | `show ip dhcp snooping binding` | [Cisco Catalyst 9000 DHCP snooping](https://www.cisco.com/c/en/us/support/docs/ip/dynamic-host-configuration-protocol-dhcp-dhcpv6/217055-operate-and-troubleshoot-dhcp-snooping.html) |
+| `disabled_ports` | `show interfaces status err-disabled` | [Cisco Catalyst 9600 IOS XE 17.15](https://www.cisco.com/c/en/us/td/docs/switches/lan/catalyst9600/software/release/17-15/command_reference/b_1715_9600_cr/interface_and_hardware_commands.html) |
 | `vrfs` | `show vrf detail` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121752) |
 | `stack` | `show switch detail` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121752) |
 | `ipv6_neighbors` | `show ipv6 neighbors` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121752) |
@@ -65,6 +69,7 @@ Additional families require an explicit platform or inclusion in a [supported co
 | `interface_detail` | `show interface` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121758) |
 | `switchports` | `show interface switchport` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121758) |
 | `stp_roots` | `show spanning-tree root` | [Cisco NX-OS command reference](https://www.cisco.com/en/US/docs/switches/datacenter/nexus6000/sw/command/reference/layer2/7x/n6k-l2_cmds_show.pdf#page=122) |
+| `disabled_ports` | `show interface status err-disabled` | [Cisco Nexus 9000 interface guide](https://www.cisco.com/c/en/us/td/docs/switches/datacenter/nexus9000/sw/7-x/interfaces/configuration/guide/b_Cisco_Nexus_9000_Series_NX-OS_Interfaces_Configuration_Guide_7x/configuring_basic_interface_parameters.html) |
 | `environment` | `show environment` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121758) |
 | `nve_peers` | `show nve peers` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121758) |
 | `nve_vni` | `show nve vni` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121758) |

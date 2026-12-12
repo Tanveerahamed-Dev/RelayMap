@@ -57,7 +57,7 @@ class ScopePolicy(unittest.TestCase):
                         filters.verify_document(reduced.receipt()), reduced
                     )
                 count += 1
-        self.assertEqual(count, 234)
+        self.assertEqual(count, 239)
 
     def test_address_rules_handle_v4_v6_and_never_generate_a_target(self):
         example = [

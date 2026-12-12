@@ -12,6 +12,7 @@ from pathlib import Path
 
 from . import (
     BRANCHED,
+    CAMPUS_ACCESS,
     FILTERED,
     HISTORY_SEEDS,
     ROUTE_LIMITS,
@@ -24,6 +25,7 @@ from . import (
     VEDGE,
     XR_TABLES,
     __version__,
+    access_tables,
     activity,
     collection_scope,
     routeros_tables,
@@ -654,6 +656,10 @@ def _validate_plan(plan):
     seed_history.validate(plan,devices)
     site_jobs.validate(plan,devices)
     original_devices = plan.get("collection_scope", {}).get("source", plan["inventory"])
+    if (schema!=3 or versions["relaymap"] not in CAMPUS_ACCESS) and (
+            any(access_tables.requested(item) for item in original_devices) or
+            any(access_tables.requested(device.record()) for device in devices)):
+        raise ValueError("Cisco access selections require a compatible collector")
     if any(d.get("route_limits") for d in original_devices) or any(d.route_limits for d in devices):
         if schema != 3 or versions["relaymap"] not in ROUTE_LIMITS:
             raise ValueError("route count limits require a compatible collector")

@@ -1,0 +1,2 @@
+Port      Name               Status       Reason
+Gi1/0/7                         err-disabled  bpduguard

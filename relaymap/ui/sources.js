@@ -110,6 +110,7 @@
   const rules={
     fixed:[
       ["Exact matrix row",x=>exact(x.r)],["No exact row",x=>!exact(x.r)],["Has a refusal",x=>refusals(x.r).length],
+      ["Index prefix only",x=>!x.r.index_full_match],
       ["Excerpt checked",x=>x.r.fixtures.some(f=>f.excerpt)],["Joined templates",x=>x.r.templates.length>1],
       ["Default selection",x=>x.r.default],["Opt-in",x=>!x.r.default]
     ],
@@ -308,6 +309,8 @@
     const refs=add(list,"div",null,"refs");
     for(const s of r.references) link(refs,s.label.replaceAll("\x60",""),s.url);
     if(r.index_line)link(refs,"NTC index · line "+r.index_line,library+"index#L"+r.index_line);
+    if(r.index_full_match===false)add(list,"div","The NTC index matches a prefix only. Check the separate command reference for the full spelling. RelayMap pins the parser file directly.","notice warn");
+    if(r.compact_fields)add(list,"div","The compact Cisco display supplies only "+r.compact_fields.join(", ")+". A missing IP stays unknown.","notice");
     if(row.section==="fixed") {
       const more=add(list,"details");
       add(more,"summary","Template and matrix hashes");

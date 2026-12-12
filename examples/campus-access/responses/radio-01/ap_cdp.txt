@@ -1,0 +1,8 @@
+Number of neighbors: 4
+
+AP Name                          AP IP                                     Neighbor Name                              Neighbor IP        Neighbor Port
+-------------------------------------------------------------------------------------------------------------------------------------------------------------
+AP-Lobby                         192.0.2.41                                floor-01                                   192.0.2.101        GigabitEthernet1/0/2
+AP-Studio                        192.0.2.55                                floor-01                                   192.0.2.101        GigabitEthernet1/0/7
+AP-Annex                         192.0.2.61                                core-01                                    192.0.2.1          Ethernet1/1
+AP-Courtyard                     192.0.2.62                                held-01                                    192.0.2.190        GigabitEthernet1/0/5

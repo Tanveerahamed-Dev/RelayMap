@@ -20,10 +20,10 @@ import textfsm
 import yaml
 from textfsm import clitable
 
+from relaymap import access_tables, route_limits, scopes, tree_scopes, vedge_tables
 from relaymap import catalyst_contract as center
 from relaymap import manager_contract as manager
 from relaymap import meraki_contract as dashboard
-from relaymap import route_limits, scopes, tree_scopes, vedge_tables
 from relaymap.catalog import (
     COMMANDS,
     DEFAULT_DATASETS,
@@ -226,6 +226,9 @@ def provenance(platform, key, view, pattern, refs, library, source_lines):
     assert selection
     chosen = pattern.index.index[selection]["Template"]
     assert chosen.split(":") == list(templates)
+    command_rule = pattern.index.compiled[selection]["Command"]
+    assert command_rule.match(literal)
+    full = command_rule.fullmatch(literal) is not None
     (line,) = [
         n for n, row in enumerate(source_lines, 1) if row.startswith(chosen + ",")
     ]
@@ -278,6 +281,12 @@ def provenance(platform, key, view, pattern, refs, library, source_lines):
         "default": key in DEFAULT_DATASETS[platform],
         "matrix": exact,
         "index_line": line,
+        "index_full_match": full,
+        **(
+            {"compact_fields": list(access_tables.COMPACT)}
+            if (platform, key) == (access_tables.IOS, access_tables.APS)
+            else {}
+        ),
         "templates": entries,
         "fields": actual,
         "extra_fields": extra,
@@ -333,7 +342,7 @@ def attach_cases(repository, entries):
         groups[example["outcome"]] += 1
         entries[pair]["fixtures"].append(example)
     assert groups == {
-        "exact": 572,
+        "exact": 578,
         "refused": 27,
         "excerpts": 5,
         "restored": 1,
@@ -600,10 +609,21 @@ def make(repo, directory):
     }
     groups = attach_cases(repo, entries)
     items = list(entries.values())
-    assert sum(bool(x["matrix"]) for x in items) == 183
-    assert len({t["name"] for x in items for t in x["templates"]}) == 239
-    assert len({f["input"] for x in items for f in x["fixtures"]}) == 602
-    assert sum(len(x["fields"]) for x in items) == 2498
+    assert {
+        (r["profile"], r["dataset"]) for r in items if not r["index_full_match"]
+    } == {
+        ("cisco_ios", "vlans"),
+        ("cisco_ios", "mac"),
+        ("cisco_nxos", "vlans"),
+        ("juniper_junos", "inventory"),
+    }
+    assert set(access_tables.COMPACT) <= set(
+        entries[access_tables.IOS, access_tables.APS]["fields"]
+    )
+    assert sum(bool(x["matrix"]) for x in items) == 187
+    assert len({t["name"] for x in items for t in x["templates"]}) == 244
+    assert len({f["input"] for x in items for f in x["fixtures"]}) == 608
+    assert sum(len(x["fields"]) for x in items) == 2527
     index = {
         "ntc": COMMIT,
         "index_sha256": sha(source),
@@ -668,9 +688,9 @@ def main():
 
         assert catalog() == json.loads(raw)
         print("Packaged index and every source binding match.")
-    print("234 fixed CLI bindings, 239 NTC templates, 2498 field bindings, 602 inputs.")
+    print("239 fixed CLI bindings, 244 NTC templates, 2527 field bindings, 608 inputs.")
     print(
-        "183 exact CLI matches in the corresponding 8.2.0 family pages. 51 without an exact match."
+        "187 exact CLI matches in the corresponding 8.2.0 family pages. 52 without an exact match."
     )
     print(
         "26 GETs, one export-only table, two POST transports, four session settings and eleven selector examples."

@@ -8,7 +8,15 @@ from importlib.resources import files
 import textfsm
 from textfsm import clitable
 
-from . import expanded, routeros_tables, s300, switch_tables, vedge_tables, xr_tables
+from . import (
+    access_tables,
+    expanded,
+    routeros_tables,
+    s300,
+    switch_tables,
+    vedge_tables,
+    xr_tables,
+)
 from .routing import prefix
 
 EXTENDED = {
@@ -277,6 +285,10 @@ for _profile, _additions in switch_tables.COMMANDS.items():
     EXTENDED[_profile]={**EXTENDED[_profile],**_additions}
     SIGNATURES[_profile]={**SIGNATURES[_profile],**switch_tables.SHAPES[_profile]}
 
+for _profile,_additions in access_tables.COMMANDS.items():
+    EXTENDED[_profile].update(_additions)
+    SIGNATURES[_profile].update(access_tables.GATES[_profile])
+
 
 def resources(platform, key):
     stems = SPECIAL.get((platform, key), (EXTENDED[platform][key].replace(" ", "_"),))
@@ -336,6 +348,13 @@ def parse_table(platform, key, text):
     if not re.search(pattern, text, re.IGNORECASE | re.MULTILINE):
         raise ValueError("unrecognized_output")
     cells=None
+    access=None
+    if key in access_tables.COMMANDS.get(platform,{}):
+        if key==access_tables.APS:
+            compact=access_tables.compact_summary(text)
+            if compact is not None:
+                return compact
+        access=access_tables.layout(platform,key,text)
     if platform==routeros_tables.PROFILE:
         numbered=routeros_tables.start(key,text)
     if platform==vedge_tables.PROFILE:
@@ -380,6 +399,8 @@ def parse_table(platform, key, text):
         switch_tables.validate(platform,key,text,rows)
     if platform == xr_tables.PROFILE and key in xr_tables.COMMANDS:
         xr_tables.validate(key, text, rows)
+    if access is not None:
+        access_tables.validate(platform,key,access,rows)
     if (platform, key) == ("cisco_nxos", "ospf"):
         totals = re.findall(r"Total number of neighbors:\s*(\d+)", text, re.IGNORECASE)
         counts = Counter((r["vrf"], r["ospf_pid"]) for r in rows)

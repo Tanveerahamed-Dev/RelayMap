@@ -32,7 +32,7 @@ For the portable Windows build, run these commands from the extracted RelayMap d
 
 | View | Evidence | Limits |
 | --- | --- | --- |
-| CLI | 234 fixed platform and command choices, 239 [NTC Templates](https://github.com/networktocode/ntc-templates/tree/e60dae39a28d148253e751176bd3ff15e35bfd56) and 2,498 table-specific field bindings. Select a field to open its original declaration. | The lowercase keys come from TextFSM. Three [vEdge printed headings](vedge.md) retain their displayed names. Joined templates can repeat a field. |
+| CLI | 239 fixed platform and command choices, 244 [NTC Templates](https://github.com/networktocode/ntc-templates/tree/e60dae39a28d148253e751176bd3ff15e35bfd56) and 2,527 table-specific field bindings. Select a field to open its original declaration. | The lowercase keys come from TextFSM. Three [vEdge printed headings](vedge.md) retain their displayed names. Joined templates can repeat a field. |
 | Controllers | 16 Dashboard, five Manager and five Catalyst Center bodyless GET patterns. Native property names are shown in order through nested objects. | No credentials, live IDs or payloads. The separate Manager history entry is export-only. Path placeholders are those in the published specification. Optional fields may be absent. |
 | Scoped requests | Four [VRF](routing-scopes.md), two [VLAN](vlan-queries.md) and five [summary](route-limits.md) forms. Examples use reviewed local selectors. | The forms overlap the fixed catalog. Never substitute an example value for an inventory value. A reused parser proves a field binding only. |
 | Session and HTTPS | Four optional [SSH setup](sessions.md) choices and the [two POST transports](vendor-api.md) used to carry CLI text. | The POST fields describe the selected request shape. No executable request body is exported. |
@@ -43,11 +43,15 @@ RelayMap keys, profile names, group numbers, evidence identifiers, file names an
 
 The [23 family links](reference.md) cover 22 CLI profiles, with separate IOS and IOS XE tables. For each choice the verifier compares the exact command text to rows with a CLI transport badge in the corresponding IP Fabric 8.2.0 family. It trims outer whitespace only. Row numbers start at one after the header. Repeated rows and multiple matching families count once per local choice.
 
-Of the 234 choices, 183 have an exact CLI string on at least one associated family page. Each of the other 51 links to another published command source. A missing exact row does not establish incompatibility. These counts measure spelling, without evaluating aliases, variables, notes, firmware restrictions or actual appliance behavior.
+Of the 239 choices, 187 have an exact CLI string on at least one associated family page. Each of the other 52 links to another published command source. A missing exact row does not establish incompatibility. These counts measure spelling, without evaluating aliases, variables, notes, firmware restrictions or actual appliance behavior.
+
+The NTC parser index is a different comparison. Its regular expressions can select a parser after matching only a prefix. The **Index prefix only** filter identifies four choices, IOS and NX-OS VLANs, the IOS MAC table and Junos inventory. The CSV records this distinction and the index line. The literal commands and the raw samples are independently referenced. RelayMap chooses each template by reviewed filename. It never expands an index expression into a device request.
+
+The [Cisco access guide](campus-access.md) explains a compact AP summary in the manufacturer documentation. The five verified keys of that layout are also listed in the AP source record. Other columns are absent from that response.
 
 ### Sample outcomes
 
-The verifier compares all accepted rows and fields to the checked-in expected data in NTC Templates. Of 602 full inputs, 572 matched their YAML exactly. Two [S300 samples](profiles.md) had wrapped values completed from the original display. One [RouterOS sample](routeros.md) retained a displayed interface missing from the expected file. Twenty-seven full inputs were refused. Five excerpts were tested separately, leaving their original refusal status intact. Public sample links open the pinned upstream revision.
+The verifier compares all accepted rows and fields to the checked-in expected data in NTC Templates. Of 608 full inputs, 578 matched their YAML exactly. Two [S300 samples](profiles.md) had wrapped values completed from the original display. One [RouterOS sample](routeros.md) retained a displayed interface missing from the expected file. Twenty-seven full inputs were refused. Five excerpts were tested separately, leaving their original refusal status intact. Public sample links open the pinned upstream revision.
 
 ## Files and verification
 

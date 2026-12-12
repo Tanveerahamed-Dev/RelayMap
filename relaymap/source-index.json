@@ -2073,6 +2073,7 @@
           "yaml_sha256": "1c793d45f6515f350533e0aaa9f30fc9eaca8cabc9e4403381c97bd7b946b017"
         }
       ],
+      "index_full_match": true,
       "index_line": 379,
       "matrix": [
         {
@@ -2227,6 +2228,7 @@
           "yaml_sha256": "a03171580afbff553bc6df9ae3a49e879483766be3953d2ab1bc668dd749bf92"
         }
       ],
+      "index_full_match": true,
       "index_line": 364,
       "matrix": [
         {
@@ -2311,6 +2313,7 @@
           "yaml_sha256": "b39526fe40de66a099544fee3b69444f6fd697614a2b691c9ae3b51ca216ee9f"
         }
       ],
+      "index_full_match": true,
       "index_line": 300,
       "matrix": [],
       "profile": "cisco_ios",
@@ -2445,6 +2448,7 @@
           "yaml_sha256": "04afebc566c557214a810b21fba946f3f90e6cc6e5b4c75d931df1422af67aab"
         }
       ],
+      "index_full_match": true,
       "index_line": 292,
       "matrix": [
         {
@@ -2622,6 +2626,7 @@
           "yaml_sha256": "25ed28aec363cf45f27f10e5c4198f696cd0e6267214c7c2b3a2e2c5af33c4d4"
         }
       ],
+      "index_full_match": true,
       "index_line": 293,
       "matrix": [
         {
@@ -2714,6 +2719,7 @@
           "yaml_sha256": "1838378bfd701d4c801051df4b859605dfecff21c969475df302771ed6c8bd84"
         }
       ],
+      "index_full_match": false,
       "index_line": 390,
       "matrix": [
         {
@@ -2791,6 +2797,7 @@
           "yaml_sha256": "df21f0b63f79e0b844b27b3309ef8810c82cdefbd157c2c6daa1292318570246"
         }
       ],
+      "index_full_match": true,
       "index_line": 380,
       "matrix": [
         {
@@ -2949,6 +2956,7 @@
           "yaml_sha256": "e3b6d37d2f05e61b2198c4d8a45bf779563a5a77fc71ad7c6263dcc62bbc1e9b"
         }
       ],
+      "index_full_match": false,
       "index_line": 307,
       "matrix": [],
       "profile": "cisco_ios",
@@ -3038,6 +3046,7 @@
           "yaml_sha256": "1ef57231973b2a694cae27e28ce8cd4a2261f59c151c37648bfcfef6bfd1c727"
         }
       ],
+      "index_full_match": true,
       "index_line": 370,
       "matrix": [],
       "profile": "cisco_ios",
@@ -3163,6 +3172,7 @@
           "yaml_sha256": "80fa3ee346b63ada0086f7f8bd6f17fe62604c387d3f8f233a7025b8b09bcb5d"
         }
       ],
+      "index_full_match": true,
       "index_line": 302,
       "matrix": [],
       "profile": "cisco_ios",
@@ -3273,6 +3283,7 @@
           "yaml_sha256": "06474b5e152dd0195869e53d0ef3a3efd390cf69e093b68f35e6bf746a56d8b6"
         }
       ],
+      "index_full_match": true,
       "index_line": 324,
       "matrix": [
         {
@@ -3410,6 +3421,7 @@
           "yaml_sha256": "f393febec968450a9d14553d366baf0a0a4b8048097ca1191b4e7e912294ebf8"
         }
       ],
+      "index_full_match": true,
       "index_line": 281,
       "matrix": [
         {
@@ -3587,6 +3599,7 @@
           "yaml_sha256": "7f341afa17dd7434c5eb4bd3f937ed4578c4e173396c4c17fdc9f461c13adedf"
         }
       ],
+      "index_full_match": true,
       "index_line": 294,
       "matrix": [
         {
@@ -3674,6 +3687,7 @@
           "yaml_sha256": "d39bf65bfef6079081a0a8c9997c0fd5561ccb6376a2075f3438086dd70cb569"
         }
       ],
+      "index_full_match": true,
       "index_line": 340,
       "matrix": [
         {
@@ -3784,6 +3798,7 @@
           "yaml_sha256": "3af685c4149d220111ad26dda47cbc3519827321b4dcdf1d8ce6a3d2c4e129eb"
         }
       ],
+      "index_full_match": true,
       "index_line": 360,
       "matrix": [
         {
@@ -3895,6 +3910,7 @@
           "yaml_sha256": "526e4b72131dde45a427e75465908f02af7b677936efc2b5f14e73e475347d3b"
         }
       ],
+      "index_full_match": true,
       "index_line": 339,
       "matrix": [
         {
@@ -3985,6 +4001,7 @@
           "yaml_sha256": "ae1ee098a939eb31403546ba33d363c5f577dfec2bc3fe644053ab2f4024fa1f"
         }
       ],
+      "index_full_match": true,
       "index_line": 359,
       "matrix": [
         {
@@ -4130,6 +4147,7 @@
           "yaml_sha256": "6215edabe08457e38a7b0054266a9ae5f5901d08d7502cba03bdc3144531b1b7"
         }
       ],
+      "index_full_match": true,
       "index_line": 257,
       "matrix": [
         {
@@ -4247,6 +4265,7 @@
           "yaml_sha256": "b9437f42a054afe9391e731909b803f05372bef1093eba8d39c6176bffdec7f7"
         }
       ],
+      "index_full_match": true,
       "index_line": 326,
       "matrix": [
         {
@@ -4380,6 +4399,7 @@
           "yaml_sha256": "85cb66fed697869515cb575a656cbcde7613b9eeeb5db6f88201c2bba96f7c7c"
         }
       ],
+      "index_full_match": true,
       "index_line": 256,
       "matrix": [
         {
@@ -4604,6 +4624,7 @@
           "yaml_sha256": "4f16cc0ec9f6ca6885c02f2015df1a362b5f355e5b26bce1860e5e160cbbce9d"
         }
       ],
+      "index_full_match": true,
       "index_line": 344,
       "matrix": [
         {
@@ -4709,6 +4730,7 @@
           "yaml_sha256": "66dc6cb7b209f735a11f0f49bb545a8a2814664680619a2f82b71e32fe32801a"
         }
       ],
+      "index_full_match": true,
       "index_line": 314,
       "matrix": [
         {
@@ -4879,6 +4901,7 @@
           "yaml_sha256": "019552af3771547ca8bdea9a691eac7eb086a1b813c2c32bcc50acf305f231a5"
         }
       ],
+      "index_full_match": true,
       "index_line": 352,
       "matrix": [
         {
@@ -5145,6 +5168,7 @@
           "yaml_sha256": "b83607eea7d511d57465766dcc5fa07e9047bb37e5675729cb9f1d2c51081f53"
         }
       ],
+      "index_full_match": true,
       "index_line": 317,
       "matrix": [
         {
@@ -5225,6 +5249,7 @@
           "yaml_sha256": "c6f1ccb1b5f0cdff1f5ea36c9fb7599ec3a8c2046c164099e2a50051d27d4e76"
         }
       ],
+      "index_full_match": true,
       "index_line": 329,
       "matrix": [],
       "profile": "cisco_ios",
@@ -5340,6 +5365,7 @@
           "yaml_sha256": "117af67907929fad99dca894e865b046a8bbe60a46a64fa38fc8933718e4cfe7"
         }
       ],
+      "index_full_match": true,
       "index_line": 290,
       "matrix": [],
       "profile": "cisco_ios",
@@ -5434,6 +5460,7 @@
           "yaml_sha256": "3305ae90a9b5e2e5bcd8f95897d54d33291f63c0f9fbe54b9d0b6671228ff4b7"
         }
       ],
+      "index_full_match": true,
       "index_line": 301,
       "matrix": [],
       "profile": "cisco_ios",
@@ -5491,6 +5518,347 @@
           ],
           "name": "cisco_ios_show_spanning-tree_root.textfsm",
           "sha256": "dfbbe11a1228bc56b4bd6f11e1bac3dec16aa823490d5c43dd809b2e5a093107"
+        }
+      ]
+    },
+    {
+      "command": "show ap summary",
+      "compact_fields": [
+        "ap_name",
+        "ap_model",
+        "mac_address",
+        "radio_mac",
+        "state"
+      ],
+      "dataset": "ap_summary",
+      "default": false,
+      "extra_fields": [],
+      "fields": [
+        "ap_name",
+        "slot",
+        "ap_model",
+        "mac_address",
+        "radio_mac",
+        "location",
+        "country",
+        "regulatory_domain",
+        "ip_address",
+        "state"
+      ],
+      "fixtures": [
+        {
+          "input": "tests/cisco_ios/show_ap_summary/cisco_ios_show_ap_summary.raw",
+          "outcome": "exact",
+          "raw_sha256": "c361b62f750c7526952374c597aca11ee24ec7765052d364d0f9f88f7720411e",
+          "rows": 1,
+          "yaml_sha256": "78e132aa481934f491dcbad9d2f4782a598347f71c8f640269476bb0197a27df"
+        },
+        {
+          "input": "tests/cisco_ios/show_ap_summary/cisco_ios_show_ap_summary2.raw",
+          "outcome": "exact",
+          "raw_sha256": "1ded6f236efb655d1b4969592fe497e8469432ef1dc63593bacf6386e5e1c132",
+          "rows": 6,
+          "yaml_sha256": "b324d1777e6994753b617f6c96ec8e383a32330e4266812321914a26850ea65d"
+        }
+      ],
+      "index_full_match": true,
+      "index_line": 350,
+      "matrix": [
+        {
+          "family": "cisco@ios-xe",
+          "rows": [
+            76,
+            276,
+            293
+          ]
+        }
+      ],
+      "profile": "cisco_ios",
+      "references": [
+        {
+          "label": "Cisco Catalyst 9800 AP summary",
+          "url": "https://www.cisco.com/c/en/us/td/docs/wireless/controller/9800/command-reference/b_wireless_cr/show-commands.html"
+        }
+      ],
+      "templates": [
+        {
+          "declarations": [
+            {
+              "line": 1,
+              "name": "AP_NAME"
+            },
+            {
+              "line": 2,
+              "name": "SLOT"
+            },
+            {
+              "line": 3,
+              "name": "AP_MODEL"
+            },
+            {
+              "line": 4,
+              "name": "MAC_ADDRESS"
+            },
+            {
+              "line": 5,
+              "name": "RADIO_MAC"
+            },
+            {
+              "line": 6,
+              "name": "LOCATION"
+            },
+            {
+              "line": 7,
+              "name": "COUNTRY"
+            },
+            {
+              "line": 8,
+              "name": "REGULATORY_DOMAIN"
+            },
+            {
+              "line": 9,
+              "name": "IP_ADDRESS"
+            },
+            {
+              "line": 10,
+              "name": "STATE"
+            }
+          ],
+          "fields": [
+            "ap_name",
+            "slot",
+            "ap_model",
+            "mac_address",
+            "radio_mac",
+            "location",
+            "country",
+            "regulatory_domain",
+            "ip_address",
+            "state"
+          ],
+          "name": "cisco_ios_show_ap_summary.textfsm",
+          "sha256": "5360b24aa155378ebfd8f6080ab32e4c356a8fa475ed0a6669f1ef80c6855c1e"
+        }
+      ]
+    },
+    {
+      "command": "show ap cdp neighbors",
+      "dataset": "ap_cdp",
+      "default": false,
+      "extra_fields": [],
+      "fields": [
+        "ap_name",
+        "ap_ip",
+        "neighbor_name",
+        "neighbor_ip",
+        "neighbor_port"
+      ],
+      "fixtures": [
+        {
+          "input": "tests/cisco_ios/show_ap_cdp_neighbors/cisco_ios_show_ap_cdp_neighbors.raw",
+          "outcome": "exact",
+          "raw_sha256": "1bde289eb2c2568dfd19cad539458bff67a661e07126c5f059d3305b4b65b175",
+          "rows": 4,
+          "yaml_sha256": "bb2dce549ed953ff47ba844aab8726a2c222beb0429fee77f01a8ca36032c806"
+        }
+      ],
+      "index_full_match": true,
+      "index_line": 309,
+      "matrix": [
+        {
+          "family": "cisco@ios-xe",
+          "rows": [
+            283
+          ]
+        }
+      ],
+      "profile": "cisco_ios",
+      "references": [
+        {
+          "label": "Cisco Catalyst 9800 collected displays",
+          "url": "https://www.cisco.com/c/en/us/td/docs/wireless/controller/9800/command-reference/b_wireless_cr/show-commands.html"
+        }
+      ],
+      "templates": [
+        {
+          "declarations": [
+            {
+              "line": 1,
+              "name": "AP_NAME"
+            },
+            {
+              "line": 2,
+              "name": "AP_IP"
+            },
+            {
+              "line": 3,
+              "name": "NEIGHBOR_NAME"
+            },
+            {
+              "line": 4,
+              "name": "NEIGHBOR_IP"
+            },
+            {
+              "line": 5,
+              "name": "NEIGHBOR_PORT"
+            }
+          ],
+          "fields": [
+            "ap_name",
+            "ap_ip",
+            "neighbor_name",
+            "neighbor_ip",
+            "neighbor_port"
+          ],
+          "name": "cisco_ios_show_ap_cdp_neighbors.textfsm",
+          "sha256": "9b599e958326d2d2bf6d54e8ce6412535ebe85d572f01b1b65070a61013753c4"
+        }
+      ]
+    },
+    {
+      "command": "show ip dhcp snooping binding",
+      "dataset": "snooping",
+      "default": false,
+      "extra_fields": [],
+      "fields": [
+        "ip_address",
+        "mac_address",
+        "vlan_id",
+        "interface",
+        "type",
+        "lease"
+      ],
+      "fixtures": [
+        {
+          "input": "tests/cisco_ios/show_ip_dhcp_snooping_binding/provided_output.raw",
+          "outcome": "exact",
+          "raw_sha256": "2bd1ef04bc559d1c85e8f80e7dd9ebca13f1aacf89d3b531b317f0466427b952",
+          "rows": 27,
+          "yaml_sha256": "f8928c13a9c8c4a901af406f66aeb1d20a1a65fb68afef67e0bb1891be83d00c"
+        }
+      ],
+      "index_full_match": true,
+      "index_line": 272,
+      "matrix": [
+        {
+          "family": "cisco@ios",
+          "rows": [
+            53
+          ]
+        },
+        {
+          "family": "cisco@ios-xe",
+          "rows": [
+            55
+          ]
+        }
+      ],
+      "profile": "cisco_ios",
+      "references": [
+        {
+          "label": "Cisco Catalyst 9000 DHCP snooping",
+          "url": "https://www.cisco.com/c/en/us/support/docs/ip/dynamic-host-configuration-protocol-dhcp-dhcpv6/217055-operate-and-troubleshoot-dhcp-snooping.html"
+        }
+      ],
+      "templates": [
+        {
+          "declarations": [
+            {
+              "line": 1,
+              "name": "IP_ADDRESS"
+            },
+            {
+              "line": 2,
+              "name": "MAC_ADDRESS"
+            },
+            {
+              "line": 3,
+              "name": "VLAN_ID"
+            },
+            {
+              "line": 4,
+              "name": "INTERFACE"
+            },
+            {
+              "line": 5,
+              "name": "TYPE"
+            },
+            {
+              "line": 6,
+              "name": "LEASE"
+            }
+          ],
+          "fields": [
+            "ip_address",
+            "mac_address",
+            "vlan_id",
+            "interface",
+            "type",
+            "lease"
+          ],
+          "name": "cisco_ios_show_ip_dhcp_snooping_binding.textfsm",
+          "sha256": "73650c869a094e0cb163eb3244f46857e1ab1a0d389a5d56456e1f01949b8768"
+        }
+      ]
+    },
+    {
+      "command": "show interfaces status err-disabled",
+      "dataset": "disabled_ports",
+      "default": false,
+      "extra_fields": [],
+      "fields": [
+        "interface",
+        "name",
+        "status",
+        "port_error"
+      ],
+      "fixtures": [
+        {
+          "input": "tests/cisco_ios/show_interfaces_status_err-disabled/cisco_ios_show_interfaces_status_err-disabled.raw",
+          "outcome": "exact",
+          "raw_sha256": "28d931061132522414e0ac87f23e3350ca6c23d8e4fd7c55e7963835aab06150",
+          "rows": 3,
+          "yaml_sha256": "d01dc493d45631e3efeb4f967677a09b1215300950fcbc1a5aa23e9fbe4f70d8"
+        }
+      ],
+      "index_full_match": true,
+      "index_line": 264,
+      "matrix": [],
+      "profile": "cisco_ios",
+      "references": [
+        {
+          "label": "Cisco Catalyst 9600 IOS XE 17.15",
+          "url": "https://www.cisco.com/c/en/us/td/docs/switches/lan/catalyst9600/software/release/17-15/command_reference/b_1715_9600_cr/interface_and_hardware_commands.html"
+        }
+      ],
+      "templates": [
+        {
+          "declarations": [
+            {
+              "line": 1,
+              "name": "INTERFACE"
+            },
+            {
+              "line": 2,
+              "name": "NAME"
+            },
+            {
+              "line": 3,
+              "name": "STATUS"
+            },
+            {
+              "line": 4,
+              "name": "PORT_ERROR"
+            }
+          ],
+          "fields": [
+            "interface",
+            "name",
+            "status",
+            "port_error"
+          ],
+          "name": "cisco_ios_show_interfaces_status_err-disabled.textfsm",
+          "sha256": "66b34e14edf250a0975b48a80ff188f883465b405c61db8c3373f30a361a7857"
         }
       ]
     },
@@ -5567,6 +5935,7 @@
           "yaml_sha256": "3b26288593f1a1e9a4d2e2fbe5f8d65bac20dee5aac909ce45a029bb1ff9be5b"
         }
       ],
+      "index_full_match": true,
       "index_line": 478,
       "matrix": [
         {
@@ -5679,6 +6048,7 @@
           "yaml_sha256": "e7a507d46250003b4d307545b742ee5e5110fef7b86849fdc556bd6e33237d23"
         }
       ],
+      "index_full_match": true,
       "index_line": 470,
       "matrix": [],
       "profile": "cisco_nxos",
@@ -5768,6 +6138,7 @@
           "yaml_sha256": "0728e67e01590d701d702ac084bb0ffc45e0eada258fdb3cf41ac6c571e914cd"
         }
       ],
+      "index_full_match": true,
       "index_line": 441,
       "matrix": [],
       "profile": "cisco_nxos",
@@ -5849,6 +6220,7 @@
           "yaml_sha256": "69d8a3a579e81039ba8cfb77317467427a223ba5ecd0f14df72856c96683663c"
         }
       ],
+      "index_full_match": true,
       "index_line": 430,
       "matrix": [
         {
@@ -5962,6 +6334,7 @@
           "yaml_sha256": "5cc09c6be8e102dcf6d32fe2825d36a51df8d71a4eecc31e9971e6343bd37d7c"
         }
       ],
+      "index_full_match": true,
       "index_line": 431,
       "matrix": [
         {
@@ -6061,6 +6434,7 @@
           "yaml_sha256": "2ecfd44fc87cafcf3e3da14af8f66937b0fe6852ca5fc5feba5593f225d0fc1f"
         }
       ],
+      "index_full_match": false,
       "index_line": 484,
       "matrix": [
         {
@@ -6134,6 +6508,7 @@
           "yaml_sha256": "ab7764a87258ae0a0c4b137af91c83d500c5356249f2dd00a689df1819c12ab4"
         }
       ],
+      "index_full_match": true,
       "index_line": 480,
       "matrix": [
         {
@@ -6204,6 +6579,7 @@
           "yaml_sha256": "637500e50217df361325cfa2d7406bf9e1843a5c28267245bd83a75e16f445b2"
         }
       ],
+      "index_full_match": true,
       "index_line": 447,
       "matrix": [],
       "profile": "cisco_nxos",
@@ -6320,6 +6696,7 @@
           "yaml_sha256": "fe305d912d10462ab6d8e242bfd68cc00e6de56b3154e098718c2ed135314619"
         }
       ],
+      "index_full_match": true,
       "index_line": 475,
       "matrix": [],
       "profile": "cisco_nxos",
@@ -6473,6 +6850,7 @@
           "yaml_sha256": "249daf7433ac1a70e4f6500aa1135957f27b8e8139e4a9923f3a3fbeaea1b4ee"
         }
       ],
+      "index_full_match": true,
       "index_line": 449,
       "matrix": [
         {
@@ -6569,6 +6947,7 @@
           "yaml_sha256": "55cf38266ac717e9a8513352d2f1e33aa9c54b02bb914339b61481f2f9d8697b"
         }
       ],
+      "index_full_match": true,
       "index_line": 455,
       "matrix": [],
       "profile": "cisco_nxos",
@@ -6674,6 +7053,7 @@
           "yaml_sha256": "6623db8006778cabd8085e5a83f8052ef49fbee4a3f458c26e080d514c8a00a3"
         }
       ],
+      "index_full_match": true,
       "index_line": 452,
       "matrix": [],
       "profile": "cisco_nxos",
@@ -6748,6 +7128,7 @@
           "yaml_sha256": "1eea16be2d7fac3b17baf544685a38b235b6488812e94ec758f71959f225ac07"
         }
       ],
+      "index_full_match": true,
       "index_line": 476,
       "matrix": [
         {
@@ -6817,6 +7198,7 @@
           "yaml_sha256": "c8fd81a94a778b0d6fa7303cf7bb1772867b1e3ba937e62e8e5088160a413c13"
         }
       ],
+      "index_full_match": true,
       "index_line": 488,
       "matrix": [],
       "profile": "cisco_nxos",
@@ -6874,6 +7256,7 @@
           "yaml_sha256": "519724a15a24892de961dceb26167223ce6000ef721d14ad09ee9b380b76219b"
         }
       ],
+      "index_full_match": true,
       "index_line": 473,
       "matrix": [
         {
@@ -6944,6 +7327,7 @@
           "yaml_sha256": "512070128474e157ae32b5af1354a3fe3e600c792b238d08d601437217427a86"
         }
       ],
+      "index_full_match": true,
       "index_line": 436,
       "matrix": [
         {
@@ -7020,6 +7404,7 @@
           "yaml_sha256": "b8328ef41c53754dd59ca2152df11c97b911cd3ae3c032b0d522c3618164e25d"
         }
       ],
+      "index_full_match": true,
       "index_line": 487,
       "matrix": [
         {
@@ -7083,6 +7468,7 @@
           "yaml_sha256": "f106195e74108d69d4c58d202ce67858ea8778e8ad87b122ab985174cc37745c"
         }
       ],
+      "index_full_match": true,
       "index_line": 463,
       "matrix": [
         {
@@ -7199,6 +7585,7 @@
           "yaml_sha256": "a9022e60e0aadac50a69bedaaaa4a5b473324bbb1cdaafe06783f3ee48f914c8"
         }
       ],
+      "index_full_match": true,
       "index_line": 434,
       "matrix": [
         {
@@ -7557,6 +7944,7 @@
           "yaml_sha256": "7a64cf4ae7f06cb1adf3169ceda8fb5d22413aaf7835fb591a80151635b053c0"
         }
       ],
+      "index_full_match": true,
       "index_line": 469,
       "matrix": [
         {
@@ -7898,6 +8286,7 @@
           "yaml_sha256": "47bc0cf785edc4f19d6bfab8a6a88955430dc51a51674d22bc1f0f502fa77110"
         }
       ],
+      "index_full_match": true,
       "index_line": 433,
       "matrix": [
         {
@@ -8013,6 +8402,7 @@
           "yaml_sha256": "b499e30e4e01fb82956ff91c7e92c6efd53e5fcc1081c458edb0db9ad83364bb"
         }
       ],
+      "index_full_match": true,
       "index_line": 467,
       "matrix": [
         {
@@ -8131,6 +8521,7 @@
           "yaml_sha256": "e10778ce087762afe8b95f8797f525aead6ea93b723d444b69e2768659ff0141"
         }
       ],
+      "index_full_match": true,
       "index_line": 471,
       "matrix": [
         {
@@ -8213,6 +8604,7 @@
           "yaml_sha256": "f10bfdc663b1dbc843287f9a9b1a61558406df4d01226f0db14b0732c559d588"
         }
       ],
+      "index_full_match": true,
       "index_line": 477,
       "matrix": [
         {
@@ -8303,6 +8695,7 @@
           "yaml_sha256": "44b51ef576699fb0449675c8dd1de8a0a4632b91c7d7503de48c68af6f20336c"
         }
       ],
+      "index_full_match": true,
       "index_line": 456,
       "matrix": [],
       "profile": "cisco_nxos",
@@ -8367,6 +8760,7 @@
           "yaml_sha256": "98fed0b6b4ac6d1337dd33109765456ca20416632d3d88fe3dfb74c64fa3e084"
         }
       ],
+      "index_full_match": true,
       "index_line": 443,
       "matrix": [],
       "profile": "cisco_nxos",
@@ -8428,6 +8822,74 @@
       ]
     },
     {
+      "command": "show interface status err-disabled",
+      "dataset": "disabled_ports",
+      "default": false,
+      "extra_fields": [],
+      "fields": [
+        "interface",
+        "name",
+        "status",
+        "port_error"
+      ],
+      "fixtures": [
+        {
+          "input": "tests/cisco_nxos/show_interface_status_err-disabled/cisco_nxos_show_interface_status_err-disabled.raw",
+          "outcome": "exact",
+          "raw_sha256": "d4be208c9f1906d5e5d31dd6a5f6027b8da1080ca32eab92ae16a50ad6b854bf",
+          "rows": 4,
+          "yaml_sha256": "7dcc0defff0f4b4461b98d03fd2d9fd963bcae1b9306774324f8479120ee2114"
+        }
+      ],
+      "index_full_match": true,
+      "index_line": 415,
+      "matrix": [
+        {
+          "family": "cisco@nx-os",
+          "rows": [
+            51
+          ]
+        }
+      ],
+      "profile": "cisco_nxos",
+      "references": [
+        {
+          "label": "Cisco Nexus 9000 interface guide",
+          "url": "https://www.cisco.com/c/en/us/td/docs/switches/datacenter/nexus9000/sw/7-x/interfaces/configuration/guide/b_Cisco_Nexus_9000_Series_NX-OS_Interfaces_Configuration_Guide_7x/configuring_basic_interface_parameters.html"
+        }
+      ],
+      "templates": [
+        {
+          "declarations": [
+            {
+              "line": 1,
+              "name": "INTERFACE"
+            },
+            {
+              "line": 2,
+              "name": "NAME"
+            },
+            {
+              "line": 3,
+              "name": "STATUS"
+            },
+            {
+              "line": 4,
+              "name": "PORT_ERROR"
+            }
+          ],
+          "fields": [
+            "interface",
+            "name",
+            "status",
+            "port_error"
+          ],
+          "name": "cisco_nxos_show_interface_status_err-disabled.textfsm",
+          "sha256": "e6c88f94ed66029a8411a4ab0af3d57c3726be0c2f2a2e8721325687d746abee"
+        }
+      ]
+    },
+    {
       "command": "show version",
       "dataset": "version",
       "default": true,
@@ -8479,6 +8941,7 @@
           "yaml_sha256": "25083227d1f8ce8460937f345edef833dc1873376831e801c4a95253c9e88c34"
         }
       ],
+      "index_full_match": true,
       "index_line": 103,
       "matrix": [
         {
@@ -8567,6 +9030,7 @@
           "yaml_sha256": "bb9ab621fcaddfdca5676d88bfcfd24ac5a1d66163323038f82c79b8fa20a183"
         }
       ],
+      "index_full_match": true,
       "index_line": 101,
       "matrix": [
         {
@@ -8633,6 +9097,7 @@
           "yaml_sha256": "0f7e01e643a652ead147e3c852212303c86b8af07a69fc8b12e3fdb406817ead"
         }
       ],
+      "index_full_match": true,
       "index_line": 100,
       "matrix": [
         {
@@ -8708,6 +9173,7 @@
           "yaml_sha256": "d59caf885f62ffa22d7102bafa75cc9b4285655d2bce01e21a8ff65831e71e91"
         }
       ],
+      "index_full_match": true,
       "index_line": 79,
       "matrix": [
         {
@@ -8784,6 +9250,7 @@
           "yaml_sha256": "2a03791517df571ed77ddcc67ba4a0ee9d8867efc1e5266f2891c1155b48f6f0"
         }
       ],
+      "index_full_match": true,
       "index_line": 76,
       "matrix": [
         {
@@ -8872,6 +9339,7 @@
           "yaml_sha256": "e7e0e39ee8f48aad0bc9f0a98f47d8f9d463b8f75c985028738f299b41e3a5d3"
         }
       ],
+      "index_full_match": true,
       "index_line": 110,
       "matrix": [
         {
@@ -8947,6 +9415,7 @@
           "yaml_sha256": "8198160ad73a7f7b68ac93b828acbb9242cdcf39e0a97371335471de3fc0101d"
         }
       ],
+      "index_full_match": true,
       "index_line": 104,
       "matrix": [
         {
@@ -9026,6 +9495,7 @@
           "yaml_sha256": "d79f603c61f27d10cd5fff92a7a26a377f0ff76241e65b3421ac5e7fc5d77a5d"
         }
       ],
+      "index_full_match": true,
       "index_line": 85,
       "matrix": [
         {
@@ -9150,6 +9620,7 @@
           "yaml_sha256": "119e4800cb49c8979b1ead9afd0bd30e8f1c6b1767e5cf8452a2af00be57719e"
         }
       ],
+      "index_full_match": true,
       "index_line": 102,
       "matrix": [
         {
@@ -9267,6 +9738,7 @@
           "yaml_sha256": "d30e39001392fc5b00c713f2c8d62cf7ddc42e8cc16b747c4d003fbf17d98831"
         }
       ],
+      "index_full_match": true,
       "index_line": 83,
       "matrix": [
         {
@@ -9399,6 +9871,7 @@
           "yaml_sha256": "54857d68798030d099c8b68eca3f5d3b7595eed20a88d9d5820595a3cc718dd0"
         }
       ],
+      "index_full_match": true,
       "index_line": 92,
       "matrix": [],
       "profile": "arista_eos",
@@ -9520,6 +9993,7 @@
           "yaml_sha256": "ca4c0f8b25deedd8128b4cc0e0cf4849173db701a10f8022df445f7627f2c733"
         }
       ],
+      "index_full_match": true,
       "index_line": 88,
       "matrix": [],
       "profile": "arista_eos",
@@ -9610,6 +10084,7 @@
           "yaml_sha256": "42100bac33e7b459aca9235a03c24f603142c5e0bd897ba900fd093014711347"
         }
       ],
+      "index_full_match": true,
       "index_line": 77,
       "matrix": [
         {
@@ -9707,6 +10182,7 @@
           "yaml_sha256": "53405ec8677a98ca65708e65388f4c24e854d75e54140be17f96d6860729ed2c"
         }
       ],
+      "index_full_match": true,
       "index_line": 111,
       "matrix": [
         {
@@ -9804,6 +10280,7 @@
           "yaml_sha256": "207829d6ac998a8ef5250ffc6c47a6d52541a4d9107d1282ae5e390de42951ba"
         }
       ],
+      "index_full_match": true,
       "index_line": 99,
       "matrix": [
         {
@@ -9917,6 +10394,7 @@
           "yaml_sha256": "5248e1c9c53b7ba63e41c08394ca3bbe549217876aca32af91f7365e0144f860"
         }
       ],
+      "index_full_match": true,
       "index_line": 68,
       "matrix": [
         {
@@ -10066,6 +10544,7 @@
           "yaml_sha256": "e9ced0876545054a93ad3757d50c1bf6baf6ae8ba422fa0cf2f13b8f16deebf8"
         }
       ],
+      "index_full_match": true,
       "index_line": 829,
       "matrix": [
         {
@@ -10423,6 +10902,7 @@
           "yaml_sha256": "cd66c79ce3d44a27ae9965e323c732f229840c67b36b0e7f8a5d1ef9db84a967"
         }
       ],
+      "index_full_match": false,
       "index_line": 818,
       "matrix": [
         {
@@ -10837,6 +11317,7 @@
           "yaml_sha256": "5496350d5d5c61c78a5d1a2628b4bdd113be56a367ea7f3f122ee73c91255941"
         }
       ],
+      "index_full_match": true,
       "index_line": 828,
       "matrix": [],
       "profile": "juniper_junos",
@@ -10925,6 +11406,7 @@
           "yaml_sha256": "3d4ce62eaf5ab255bca82f933ca4fb8ae6f6aadeee88376b1559dfd7047cf315"
         }
       ],
+      "index_full_match": true,
       "index_line": 822,
       "matrix": [
         {
@@ -10997,6 +11479,7 @@
           "yaml_sha256": "10b3a50b29911412f63764e4ac87e11e6130f6ca46751d28c278a332df0936cc"
         }
       ],
+      "index_full_match": true,
       "index_line": 830,
       "matrix": [],
       "profile": "juniper_junos",
@@ -11057,6 +11540,7 @@
           "yaml_sha256": "1df15dd9fcda81a9a64337e715c6c3e62e3b3fa39e4ed6661ad0325adbc1311f"
         }
       ],
+      "index_full_match": true,
       "index_line": 820,
       "matrix": [
         {
@@ -11140,6 +11624,7 @@
           "yaml_sha256": "fd32595d929b3ce3de9e61c37bdd7d416b78921c456d68920a7a6bd7fe06c402"
         }
       ],
+      "index_full_match": true,
       "index_line": 813,
       "matrix": [
         {
@@ -11219,6 +11704,7 @@
           "yaml_sha256": "368914d1eafd30fcbc89a0271348901021ddfca584990cd12c371733870051c0"
         }
       ],
+      "index_full_match": true,
       "index_line": 825,
       "matrix": [
         {
@@ -11307,6 +11793,7 @@
           "yaml_sha256": "eed5f39ae5b56d07c7d8f2ca59165611aeaeaa83bf62b09249190330d5292dcf"
         }
       ],
+      "index_full_match": true,
       "index_line": 827,
       "matrix": [],
       "profile": "juniper_junos",
@@ -11419,6 +11906,7 @@
           "yaml_sha256": "d01806d125fd1bda4ed04a6cdcd00d486e8d0ab68a6e82d8eed85d48f8695f96"
         }
       ],
+      "index_full_match": true,
       "index_line": 824,
       "matrix": [],
       "profile": "juniper_junos",
@@ -11490,6 +11978,7 @@
           "yaml_sha256": "990ad59bc01d00260f83024ca2b0b649af129e87724805e98113ab1ef2ab89d6"
         }
       ],
+      "index_full_match": true,
       "index_line": 819,
       "matrix": [
         {
@@ -11591,6 +12080,7 @@
           "yaml_sha256": "58abe22790b496c4976ffd64824b3451eaedbd38509859589d4a1051e8c6c203"
         }
       ],
+      "index_full_match": true,
       "index_line": 826,
       "matrix": [
         {
@@ -11771,6 +12261,7 @@
           "yaml_sha256": "e8e5043caea97926ebd48cedae9613eecfa55218ec4c8c3053dc899c568ad9d6"
         }
       ],
+      "index_full_match": true,
       "index_line": 811,
       "matrix": [
         {
@@ -11854,6 +12345,7 @@
           "yaml_sha256": "3742c9e64fc0afcb675ed7e0a5a71beac9e6f64c7ffc105bbe063c7b3f886ddf"
         }
       ],
+      "index_full_match": true,
       "index_line": 815,
       "matrix": [
         {
@@ -11977,6 +12469,7 @@
           "yaml_sha256": "0652c174f867f6adde91a94766d456472b473a67ca8bb087935735a688dd93b9"
         }
       ],
+      "index_full_match": true,
       "index_line": 593,
       "matrix": [
         {
@@ -12091,6 +12584,7 @@
           "yaml_sha256": "c2c8fb227a95c6dbbe6b7cb7d99e8372ece1937c4dff95613a5dc0d2043016fe"
         }
       ],
+      "index_full_match": true,
       "index_line": 571,
       "matrix": [
         {
@@ -12190,6 +12684,7 @@
           "yaml_sha256": "da328af6fd9f58775bba97fd48ded935b85175292c649751fff28467485c31c5"
         }
       ],
+      "index_full_match": true,
       "index_line": 590,
       "matrix": [
         {
@@ -12398,6 +12893,7 @@
           "yaml_sha256": "4202e892da7c6717feb9243ccaf055f25a68a846b42b7b3418cdbb4b5e6a5e9a"
         }
       ],
+      "index_full_match": true,
       "index_line": 560,
       "matrix": [
         {
@@ -12499,6 +12995,7 @@
           "yaml_sha256": "97973b35be4ae1cd7f321e694776e9a45457e17314401c6cce58b97b475a6245"
         }
       ],
+      "index_full_match": true,
       "index_line": 562,
       "matrix": [
         {
@@ -12588,6 +13085,7 @@
           "yaml_sha256": "f46e709d4af0f29319063a1421da76b395093b9bed2678a46e14e9cb1b797adf"
         }
       ],
+      "index_full_match": true,
       "index_line": 578,
       "matrix": [
         {
@@ -12669,6 +13167,7 @@
           "yaml_sha256": "50f9e1f38571d0c9f311ed7de2e0a0531a22e09bf0dbbaef6abaa66fd956bdd4"
         }
       ],
+      "index_full_match": true,
       "index_line": 582,
       "matrix": [
         {
@@ -12809,6 +13308,7 @@
           "yaml_sha256": "7bfd83a63792901b798cfa52bb4471764c38e47f51a2177b1248233bc32d367c"
         }
       ],
+      "index_full_match": true,
       "index_line": 583,
       "matrix": [
         {
@@ -13076,6 +13576,7 @@
           "yaml_sha256": "c1827a7c119266ab75f58c9f47424f0ad733ed945e55990ad15299768306fdfd"
         }
       ],
+      "index_full_match": true,
       "index_line": 572,
       "matrix": [
         {
@@ -13178,6 +13679,7 @@
           "yaml_sha256": "cc7920cfb8f1863de712bd575d50b43ef15264abb916a7f430806c229cdc4b47"
         }
       ],
+      "index_full_match": true,
       "index_line": 595,
       "matrix": [],
       "profile": "cisco_xr",
@@ -13294,6 +13796,7 @@
           "yaml_sha256": "1a84e5a13fb361922582577829ee4d89d1a91630fa4f7c28d237298e6e0e0984"
         }
       ],
+      "index_full_match": true,
       "index_line": 592,
       "matrix": [
         {
@@ -13449,6 +13952,7 @@
           "yaml_sha256": "4d9923ee7dac6963ef7ad150fe372d2442c97b07094e88c4f860eb078b0b149d"
         }
       ],
+      "index_full_match": true,
       "index_line": 577,
       "matrix": [
         {
@@ -13587,6 +14091,7 @@
           "yaml_sha256": "821b597c57872d9c3e21fed566d8eb5f3b01f56299b263c067c462a87e936d5c"
         }
       ],
+      "index_full_match": true,
       "index_line": 547,
       "matrix": [],
       "profile": "cisco_xr",
@@ -13656,6 +14161,7 @@
           "yaml_sha256": "cbd37f129cca50b4e21adae6401b4973f870c6b3cbd597ccc047197266875186"
         }
       ],
+      "index_full_match": true,
       "index_line": 558,
       "matrix": [],
       "profile": "cisco_xr",
@@ -13723,6 +14229,7 @@
           "yaml_sha256": "689ff6312f039b51d5d9574a710029b790f6ee63ec575a9ddd0d9c0cef564e67"
         }
       ],
+      "index_full_match": true,
       "index_line": 584,
       "matrix": [],
       "profile": "cisco_xr",
@@ -13807,6 +14314,7 @@
           "yaml_sha256": "2583362fb6a1483fda85ac95c7b562e5e3a336e9e8f1b90ab7aed35eaaa9777b"
         }
       ],
+      "index_full_match": true,
       "index_line": 561,
       "matrix": [],
       "profile": "cisco_xr",
@@ -13901,6 +14409,7 @@
           "yaml_sha256": "cc55cc15c1ff4b12119dffaabdbb140a0143296e627c79bfc777c38595997417"
         }
       ],
+      "index_full_match": true,
       "index_line": 548,
       "matrix": [],
       "profile": "cisco_xr",
@@ -14007,6 +14516,7 @@
           "yaml_sha256": "dc83409ac3baf71b16842ee38f6258bbda2f698d2b8107a041fa01661b5521cc"
         }
       ],
+      "index_full_match": true,
       "index_line": 544,
       "matrix": [],
       "profile": "cisco_xr",
@@ -14124,6 +14634,7 @@
           "yaml_sha256": "d8b0cfb99182e1c7e149ea5dbae01110d26880ecd441d0f49ce760b752eccd61"
         }
       ],
+      "index_full_match": true,
       "index_line": 579,
       "matrix": [],
       "profile": "cisco_xr",
@@ -14209,6 +14720,7 @@
           "yaml_sha256": "b98950c57d524ae46e9abfa6667c1ac45ab073678f1df966f5365db7f788791e"
         }
       ],
+      "index_full_match": true,
       "index_line": 556,
       "matrix": [],
       "profile": "cisco_xr",
@@ -14306,6 +14818,7 @@
           "yaml_sha256": "f3d2a9a8f042cc19d4aecf3230737d3a49ee4bde98c9c584c0e9b8d90b1f266e"
         }
       ],
+      "index_full_match": true,
       "index_line": 589,
       "matrix": [
         {
@@ -14403,6 +14916,7 @@
           "yaml_sha256": "336c1ba8fac9c07911040a12f0898df44d91cbdbb02567b88919e98db3f56b17"
         }
       ],
+      "index_full_match": true,
       "index_line": 594,
       "matrix": [],
       "profile": "cisco_xr",
@@ -14486,6 +15000,7 @@
           "yaml_sha256": "bbd30c9971e54b5d65ce53ecd5748e17b80991a0a544f729338e0af6301f9425"
         }
       ],
+      "index_full_match": true,
       "index_line": 580,
       "matrix": [],
       "profile": "cisco_xr",
@@ -14545,6 +15060,7 @@
           "yaml_sha256": "18b1406ecda829f4f487a8cdb57916fe4c8bc02c284eedae9c5b1d24ce45388d"
         }
       ],
+      "index_full_match": true,
       "index_line": 569,
       "matrix": [],
       "profile": "cisco_xr",
@@ -14644,6 +15160,7 @@
           "yaml_sha256": "f23ed6e72d776cdf43936dd07fc00fcdb3256c3ef7453d3dc7f4bf04582f05c6"
         }
       ],
+      "index_full_match": true,
       "index_line": 243,
       "matrix": [
         {
@@ -14806,6 +15323,7 @@
           "yaml_sha256": "a49bf2f29d37d73fc55245d52b65bae5ef13fb324789e305bbe046540e871624"
         }
       ],
+      "index_full_match": true,
       "index_line": 239,
       "matrix": [
         {
@@ -14971,6 +15489,7 @@
           "yaml_sha256": "8b607f4f388f698fb0ee2068c518581d39c5d73787ad51b775bc2d6d0c9631df"
         }
       ],
+      "index_full_match": true,
       "index_line": 238,
       "matrix": [
         {
@@ -15185,6 +15704,7 @@
           "yaml_sha256": "bfbd37dd51af657525dd13b22d17208b5716b792a2c040b3a6fe8edf22b1c001"
         }
       ],
+      "index_full_match": true,
       "index_line": 247,
       "matrix": [
         {
@@ -15270,6 +15790,7 @@
           "yaml_sha256": "914f206d7a4d9e1b6af41b30a5c20b3df70aac808d14f2980dd943354a47595a"
         }
       ],
+      "index_full_match": true,
       "index_line": 236,
       "matrix": [
         {
@@ -15414,6 +15935,7 @@
           "yaml_sha256": "c2028347ae7560164e2fae11f280dbb2c67511cebf86c13e79b372ed3c0813f8"
         }
       ],
+      "index_full_match": true,
       "index_line": 241,
       "matrix": [
         {
@@ -15626,6 +16148,7 @@
           "yaml_sha256": "e3a43c034127fe43cbbd2b4ceaca6253a91aadec4971892921901bab4725a246"
         }
       ],
+      "index_full_match": true,
       "index_line": 244,
       "matrix": [
         {
@@ -15762,6 +16285,7 @@
           "yaml_sha256": "c33364ca0e6fe39bed3200a66057a8e4b23cc2f33486330110bd8d36170f0455"
         }
       ],
+      "index_full_match": true,
       "index_line": 802,
       "matrix": [
         {
@@ -15853,6 +16377,7 @@
           "yaml_sha256": "0ae24b8ba14bba793b3ef0d161b541021839d3c2a8b1057ef93adc0285d221fc"
         }
       ],
+      "index_full_match": true,
       "index_line": 804,
       "matrix": [
         {
@@ -15995,6 +16520,7 @@
           "yaml_sha256": "ca5ee18d18ee25bf75658c2e16502aa7bf20e7dac9120dc91effa85678a616d4"
         }
       ],
+      "index_full_match": true,
       "index_line": 795,
       "matrix": [
         {
@@ -16176,6 +16702,7 @@
           "yaml_sha256": "22c03ee9b01d0781cb12d8c1a2f00f568cd86c0f486cff5748f2bdf49b37e16b"
         }
       ],
+      "index_full_match": true,
       "index_line": 800,
       "matrix": [
         {
@@ -16260,6 +16787,7 @@
           "yaml_sha256": "f5dd841580c5e683252ff87be9304efb236bae330f4b9f3ae3d4949103c6bac4"
         }
       ],
+      "index_full_match": true,
       "index_line": 786,
       "matrix": [
         {
@@ -16455,6 +16983,7 @@
           "yaml_sha256": "bd8fe5f192713bcb26eee3dbc0eda73dc4a5fc7cf90b10def0c9ab8ede5b4745"
         }
       ],
+      "index_full_match": true,
       "index_line": 784,
       "matrix": [
         {
@@ -16977,6 +17506,7 @@
           "yaml_sha256": "0a818dafeab839b4a514abd712d7157a004f8eca7fee7c38e192bc227229b6cc"
         }
       ],
+      "index_full_match": true,
       "index_line": 768,
       "matrix": [
         {
@@ -17140,6 +17670,7 @@
           "yaml_sha256": "095521c195c1b50c167f1a3cf1b564d6e764b24b6361c4ff1eaa0a71329d0ceb"
         }
       ],
+      "index_full_match": true,
       "index_line": 797,
       "matrix": [
         {
@@ -17234,6 +17765,7 @@
           "yaml_sha256": "42100bac33e7b459aca9235a03c24f603142c5e0bd897ba900fd093014711347"
         }
       ],
+      "index_full_match": true,
       "index_line": 794,
       "matrix": [
         {
@@ -17390,6 +17922,7 @@
           "yaml_sha256": "282eae5bd0c7aa6c4647f67330f9d88d4d292dc7e0ed02b29dd265eb7cf500db"
         }
       ],
+      "index_full_match": true,
       "index_line": 779,
       "matrix": [
         {
@@ -17488,6 +18021,7 @@
           "yaml_sha256": "26e080eec491d38d47fea67115c7421ab975bd1bf241646a1d3c5a9d9f262dfe"
         }
       ],
+      "index_full_match": true,
       "index_line": 773,
       "matrix": [
         {
@@ -17733,6 +18267,7 @@
           "yaml_sha256": "d7bf24cafdfb542496d7f0438e9444028b4a5dc8d48f3441b629126027b98375"
         }
       ],
+      "index_full_match": true,
       "index_line": 658,
       "matrix": [
         {
@@ -18069,6 +18604,7 @@
           "yaml_sha256": "7f7a8a1cd012b118031b0f8d5a0f40bc3cbfa2b58a3a6b0519949833dad3cad7"
         }
       ],
+      "index_full_match": true,
       "index_line": 654,
       "matrix": [
         {
@@ -18262,6 +18798,7 @@
           "yaml_sha256": "c7234d3d5c8ea1cf57f801578a089a49563f014b260b1a6a343dd586344a5af9"
         }
       ],
+      "index_full_match": true,
       "index_line": 648,
       "matrix": [
         {
@@ -18365,6 +18902,7 @@
           "yaml_sha256": "c29957148a5f4f6132504dbcc00fe8f05d2e132b2e56a86516be47c623fe61cf"
         }
       ],
+      "index_full_match": true,
       "index_line": 649,
       "matrix": [
         {
@@ -18432,6 +18970,7 @@
           "yaml_sha256": "88724c8e188f6b6674f67c0e2fd4b119170b1f188d28454b591f870dfe671697"
         }
       ],
+      "index_full_match": true,
       "index_line": 661,
       "matrix": [
         {
@@ -18502,6 +19041,7 @@
           "yaml_sha256": "3ff410492d1f7eb581f5cbd9c2e08eab0b90927da720dd40dc89ab7e82fd1224"
         }
       ],
+      "index_full_match": true,
       "index_line": 646,
       "matrix": [
         {
@@ -18598,6 +19138,7 @@
           "yaml_sha256": "fc351681cca20e67c0fd13fcddc2c8ced4fecb6fe6b7a21264a19582505094ca"
         }
       ],
+      "index_full_match": true,
       "index_line": 964,
       "matrix": [
         {
@@ -18731,6 +19272,7 @@
           "yaml_sha256": "1bc35f103f7e2401c53b55134d2a01dbbcedf955f453924bfd962742cd194591"
         }
       ],
+      "index_full_match": true,
       "index_line": 955,
       "matrix": [
         {
@@ -18829,6 +19371,7 @@
           "yaml_sha256": "e1f9e05e0f3f5114697ba36ca525339100c593a8148b0bcd28aa1ba9df4d78cd"
         }
       ],
+      "index_full_match": true,
       "index_line": 966,
       "matrix": [
         {
@@ -18907,6 +19450,7 @@
           "yaml_sha256": "afc4ed7d1f9cc6d288f1403c78a17c6073d6769b1a9c999762bb021c8ca9efd0"
         }
       ],
+      "index_full_match": true,
       "index_line": 967,
       "matrix": [
         {
@@ -18985,6 +19529,7 @@
           "yaml_sha256": "5aa06919b9e134b7b2e26488d5403a59df339b9680521c0b66c258fafe5792df"
         }
       ],
+      "index_full_match": true,
       "index_line": 951,
       "matrix": [
         {
@@ -19086,6 +19631,7 @@
           "yaml_sha256": "e2930779328d772e605f9500f5f605394369989fac28a50866584c8831c71df9"
         }
       ],
+      "index_full_match": true,
       "index_line": 962,
       "matrix": [
         {
@@ -19211,6 +19757,7 @@
           "yaml_sha256": "3ceb69182f886e71da95e0d1e3cc43ea9a8731b76b77276958cfc936abe59a65"
         }
       ],
+      "index_full_match": true,
       "index_line": 125,
       "matrix": [
         {
@@ -19390,6 +19937,7 @@
           "yaml_sha256": "7e16b9e5f32aee19815a5cc366d945d9e3ac3bf0813d5e342b4227e5bc73b4f5"
         }
       ],
+      "index_full_match": true,
       "index_line": 124,
       "matrix": [
         {
@@ -19653,6 +20201,7 @@
           "yaml_sha256": "dd15d605f1b6e5a1f354664ceb38235ded3007225095783830a04ed98f1acb04"
         }
       ],
+      "index_full_match": true,
       "index_line": 123,
       "matrix": [
         {
@@ -19752,6 +20301,7 @@
           "yaml_sha256": "a1a19a482545dd5083d8974945cde678b5bbb5a2e93e7aef7762a4b216e9b789"
         }
       ],
+      "index_full_match": true,
       "index_line": 126,
       "matrix": [
         {
@@ -19832,6 +20382,7 @@
           "yaml_sha256": "d431dd838b2d2f7dec6c0ee5a76e8399a41823e0bfea42aacb57b0d53c627ba5"
         }
       ],
+      "index_full_match": true,
       "index_line": 121,
       "matrix": [
         {
@@ -19914,6 +20465,7 @@
           "yaml_sha256": "fb4538e459b904c74b424c6488504cf51d0fca31ed381ab06224318e4a8fd185"
         }
       ],
+      "index_full_match": true,
       "index_line": 119,
       "matrix": [
         {
@@ -19983,6 +20535,7 @@
           "yaml_sha256": "a3d9fa0a927928fcc014faf0fce6931531bfd2b31fd989072b8b64f61bbd5ecc"
         }
       ],
+      "index_full_match": true,
       "index_line": 118,
       "matrix": [
         {
@@ -20064,6 +20617,7 @@
           "yaml_sha256": "cf80e3a7642ff145ffc867cfd826758c50d39b0065a357fb85771b26e8511023"
         }
       ],
+      "index_full_match": true,
       "index_line": 120,
       "matrix": [
         {
@@ -20164,6 +20718,7 @@
           "yaml_sha256": "c6a935acb492f3d121009b807b7d82e5d23328eaa798e64d028220bf2a9545a0"
         }
       ],
+      "index_full_match": true,
       "index_line": 532,
       "matrix": [
         {
@@ -20307,6 +20862,7 @@
           "yaml_sha256": "08d3d1c58e5c5452db8db981aa0488bfa248a3d120eec69c6cff2e0558df10d3"
         }
       ],
+      "index_full_match": true,
       "index_line": 529,
       "matrix": [
         {
@@ -20405,6 +20961,7 @@
           "yaml_sha256": "c6b419dc4fce6b32ef1bfec2991900c04ba0437de51467bb49398fec57ea6422"
         }
       ],
+      "index_full_match": true,
       "index_line": 513,
       "matrix": [
         {
@@ -20525,6 +21082,7 @@
           "yaml_sha256": "a17dc180295784553d6576504708562f5032cbef405b456e2f646de2592c5905"
         }
       ],
+      "index_full_match": true,
       "index_line": 517,
       "matrix": [
         {
@@ -20623,6 +21181,7 @@
           "yaml_sha256": "9b8706da596345208ea1097e2e700d2831b7297eb636e258644869cca3285068"
         }
       ],
+      "index_full_match": true,
       "index_line": 526,
       "matrix": [
         {
@@ -20730,6 +21289,7 @@
           "yaml_sha256": "d208ca336f9833cece22361fcf8dbf7874f6f950400936cb1461253e3a67d7b5"
         }
       ],
+      "index_full_match": true,
       "index_line": 515,
       "matrix": [
         {
@@ -20850,6 +21410,7 @@
           "yaml_sha256": "59fa6eaea736afb0cbc5b0d82febce7ccb3fc43ddcca26babe22a1f0ea43bac1"
         }
       ],
+      "index_full_match": true,
       "index_line": 512,
       "matrix": [
         {
@@ -20939,6 +21500,7 @@
           "yaml_sha256": "87e607446409c33e804546663fc03bba1cd7496d5ddd300fa366be83a3567e16"
         }
       ],
+      "index_full_match": true,
       "index_line": 534,
       "matrix": [
         {
@@ -21066,6 +21628,7 @@
           "yaml_sha256": "2224d8b74587d94de31adb2ee149b3dbf72105ec8a461a956bc5d71fdffef17e"
         }
       ],
+      "index_full_match": true,
       "index_line": 528,
       "matrix": [
         {
@@ -21182,6 +21745,7 @@
           "yaml_sha256": "ea21ff26ecdeda7495ef2d3371d5fc2b16f4742b4aadc67b6dc15e69d6f37f7a"
         }
       ],
+      "index_full_match": true,
       "index_line": 524,
       "matrix": [
         {
@@ -21273,6 +21837,7 @@
           "yaml_sha256": "1e0fd16df9f1abc3809640312c8db4b2a8251ece3641cd96f0a4a654a116f67b"
         }
       ],
+      "index_full_match": true,
       "index_line": 530,
       "matrix": [
         {
@@ -21431,6 +21996,7 @@
           "yaml_sha256": "b6d1d118f5fb394811cbf4bbadacb63d4fc8482a9524f91abe711c4843eb634a"
         }
       ],
+      "index_full_match": true,
       "index_line": 679,
       "matrix": [
         {
@@ -21558,6 +22124,7 @@
           "yaml_sha256": "056b2462d1c29831ae025179e2949d5530d4670dcdd90234b91f9a72056dcdf5"
         }
       ],
+      "index_full_match": true,
       "index_line": 683,
       "matrix": [
         {
@@ -21785,6 +22352,7 @@
           "yaml_sha256": "ad4fd99eaabcf38d33df0b864bfca0f208497631fcefbbfcd684321cdf297d4c"
         }
       ],
+      "index_full_match": true,
       "index_line": 686,
       "matrix": [
         {
@@ -21917,6 +22485,7 @@
           "yaml_sha256": "009014f6a2b77a1e3e7062cbab6494f40341635ea08b6fb838b5e93d47f3614c"
         }
       ],
+      "index_full_match": true,
       "index_line": 672,
       "matrix": [
         {
@@ -22016,6 +22585,7 @@
           "yaml_sha256": "0befada1500d0c04c9010ddf188fedfcf862df51116b51a9ce48cc0378147f51"
         }
       ],
+      "index_full_match": true,
       "index_line": 687,
       "matrix": [
         {
@@ -22100,6 +22670,7 @@
           "yaml_sha256": "9f6a7b9bd7139d8afb57df781d0d06385425d91b8617ac302c806d46d5a6240f"
         }
       ],
+      "index_full_match": true,
       "index_line": 684,
       "matrix": [
         {
@@ -22174,6 +22745,7 @@
           "yaml_sha256": "54f46eb8b02324b327a152c659cbfdaceff44c4a6a0ce4911c3b308d0fb88e9c"
         }
       ],
+      "index_full_match": true,
       "index_line": 689,
       "matrix": [
         {
@@ -22260,6 +22832,7 @@
           "yaml_sha256": "1ad0249bea0ef9c6a049bbdd1590037551259140fb1c00d91ee65964d55b06a1"
         }
       ],
+      "index_full_match": true,
       "index_line": 677,
       "matrix": [
         {
@@ -22351,6 +22924,7 @@
           "yaml_sha256": "163944bcd9ce16f60f0cb16b504c464f2971a7136d3954939dbdc4bb143f5b50"
         }
       ],
+      "index_full_match": true,
       "index_line": 682,
       "matrix": [
         {
@@ -22471,6 +23045,7 @@
           "yaml_sha256": "e90b4d8f061b6f7a381267804797fb0dfaa1b1641b311765dad76314a6243475"
         }
       ],
+      "index_full_match": true,
       "index_line": 688,
       "matrix": [
         {
@@ -22565,6 +23140,7 @@
           "yaml_sha256": "86ccff2314d8fc5c2a34fe4187e4ebc9685c4e05892fe948796a7a2b65986642"
         }
       ],
+      "index_full_match": true,
       "index_line": 701,
       "matrix": [
         {
@@ -22734,6 +23310,7 @@
           "yaml_sha256": "b6e80c0fab6d78317d8d5f6b2c619f9541ea5f1b8391e5f0cf3ba131de32f346"
         }
       ],
+      "index_full_match": true,
       "index_line": 705,
       "matrix": [
         {
@@ -22848,6 +23425,7 @@
           "yaml_sha256": "2135be40852d935789c61e0ce46517c1466c6f7c6cb91dac1d5e952ba467bf57"
         }
       ],
+      "index_full_match": true,
       "index_line": 694,
       "matrix": [
         {
@@ -22949,6 +23527,7 @@
           "yaml_sha256": "dc80870ae5facc58c430d9ed207149a6b9566255231d6e177d5f1a0a08ecb5a0"
         }
       ],
+      "index_full_match": true,
       "index_line": 691,
       "matrix": [
         {
@@ -23057,6 +23636,7 @@
           "yaml_sha256": "3a805f9d20f161938b5a3a449032116892ff56d61d5cf8487818b45470b0314d"
         }
       ],
+      "index_full_match": true,
       "index_line": 692,
       "matrix": [
         {
@@ -23151,6 +23731,7 @@
           "yaml_sha256": "a6550e17cb1fb069f83a25f36f2c2cb24c00579a9db8e747db8323aaa02ab253"
         }
       ],
+      "index_full_match": true,
       "index_line": 703,
       "matrix": [
         {
@@ -23230,6 +23811,7 @@
           "yaml_sha256": "1924c553e9a2b96538982501a88c96190ee62ed3ebfc05e4200e250247e969d1"
         }
       ],
+      "index_full_match": true,
       "index_line": 702,
       "matrix": [
         {
@@ -23308,6 +23890,7 @@
           "yaml_sha256": "41cd24cf576d7847e33ac414a2300254495c8155c6a610827e1ebd9ab0021a62"
         }
       ],
+      "index_full_match": true,
       "index_line": 697,
       "matrix": [
         {
@@ -23384,6 +23967,7 @@
           "yaml_sha256": "08f66f524fef8518eb42c6f7fc355bcede833faa7d8d3031df36c68341113c7e"
         }
       ],
+      "index_full_match": true,
       "index_line": 704,
       "matrix": [
         {
@@ -23454,6 +24038,7 @@
           "yaml_sha256": "ef2013eae50c34836861396c88054f84878a89fea266d04c89a012b10e7bf69a"
         }
       ],
+      "index_full_match": true,
       "index_line": 699,
       "matrix": [
         {
@@ -23533,6 +24118,7 @@
           "yaml_sha256": "da82d9028b3f086a7dd104c8c8c1adbb0b1627176442ee9ae513296d252e0f7b"
         }
       ],
+      "index_full_match": true,
       "index_line": 135,
       "matrix": [
         {
@@ -23593,6 +24179,7 @@
           "yaml_sha256": "4a1a646389b9e7f3d093a22f3bb68333a038960c05ff3ff9ef341a83561cae54"
         }
       ],
+      "index_full_match": true,
       "index_line": 134,
       "matrix": [
         {
@@ -23702,6 +24289,7 @@
           "yaml_sha256": "311884882119bc2dbfa1b4cce87a1f2ab8153b607e30dfea942c80761c262a52"
         }
       ],
+      "index_full_match": true,
       "index_line": 130,
       "matrix": [
         {
@@ -23776,6 +24364,7 @@
           "yaml_sha256": "2aef50c824eec4e206598b8998e98c96c0fd035757e74fcf72fd750d90e10302"
         }
       ],
+      "index_full_match": true,
       "index_line": 186,
       "matrix": [
         {
@@ -23853,6 +24442,7 @@
           "yaml_sha256": "4c7528bb69ce5d983df3f2bdb2aa62de090ee1f5bbe26f1980c681791b8e3a2a"
         }
       ],
+      "index_full_match": true,
       "index_line": 189,
       "matrix": [
         {
@@ -23954,6 +24544,7 @@
           "yaml_sha256": "379d66b2bfd0893d928ac324363e8bf30eb68b6f6726dfe2b4a2d8db2b391f1b"
         }
       ],
+      "index_full_match": true,
       "index_line": 184,
       "matrix": [
         {
@@ -24076,6 +24667,7 @@
           "yaml_sha256": "858e2de6726942daf63906fc6945813d05cbf8c5d9b57eddcd17e9c5713a4e20"
         }
       ],
+      "index_full_match": true,
       "index_line": 183,
       "matrix": [
         {
@@ -24130,6 +24722,7 @@
           "yaml_sha256": "3f321da73ab07baa2c0b5ac06e9688a0b2a2b3a934c42e032ae0dbebf332f3b9"
         }
       ],
+      "index_full_match": true,
       "index_line": 187,
       "matrix": [
         {
@@ -24180,6 +24773,7 @@
           "yaml_sha256": "e55393d3a3d85fd2022e06ee15e26cb39b7d9a806da19de2ef4d4892f85abd42"
         }
       ],
+      "index_full_match": true,
       "index_line": 191,
       "matrix": [
         {
@@ -24235,6 +24829,7 @@
           "yaml_sha256": "95754a0a85a4a7b8872bfb432d0db2806bf2969b52fede833b3ad45f73c03928"
         }
       ],
+      "index_full_match": true,
       "index_line": 182,
       "matrix": [
         {
@@ -24297,6 +24892,7 @@
           "yaml_sha256": "90ac02fda026477567cfa68f7cbdda48774680876a2223867bdf1108652ca249"
         }
       ],
+      "index_full_match": true,
       "index_line": 185,
       "matrix": [
         {
@@ -24357,6 +24953,7 @@
           "yaml_sha256": "3ee397927b332c06aea737f5de394a4db5cff95b1a5c38833783a965c650e848"
         }
       ],
+      "index_full_match": true,
       "index_line": 634,
       "matrix": [
         {
@@ -24422,6 +25019,7 @@
           "yaml_sha256": "ebebc9168dec1911794e1f662845f599981f675b71111ef9118f8580d05e16a4"
         }
       ],
+      "index_full_match": true,
       "index_line": 633,
       "matrix": [
         {
@@ -24533,6 +25131,7 @@
           "yaml_sha256": "4a3924484cd5f25a071b432c2dc4ae7463ac0e8999e71a130c6016119bff25bd"
         }
       ],
+      "index_full_match": true,
       "index_line": 638,
       "matrix": [
         {
@@ -24626,6 +25225,7 @@
           "yaml_sha256": "91ea5a5124ea55119bd1b9f6ef46155853a8240555b29517ae7aada5825206a8"
         }
       ],
+      "index_full_match": true,
       "index_line": 498,
       "matrix": [
         {
@@ -24693,6 +25293,7 @@
           "yaml_sha256": "82b8f14a487d4cdef675f268e23f7a04dc1d2563e078c1d76966db0f6580fc4c"
         }
       ],
+      "index_full_match": true,
       "index_line": 499,
       "matrix": [
         {
@@ -24789,6 +25390,7 @@
           "yaml_sha256": "59122fbc5debec2a4997f3e5d562591fe42dd58dd1953e80c75106291439002e"
         }
       ],
+      "index_full_match": true,
       "index_line": 496,
       "matrix": [
         {
@@ -24868,6 +25470,7 @@
           "yaml_sha256": "05d135ef1b9a79a043aeb28aa7ef7eb18c078265e304880a82ec32d4ac35b06f"
         }
       ],
+      "index_full_match": true,
       "index_line": 493,
       "matrix": [
         {
@@ -24960,6 +25563,7 @@
           "yaml_sha256": "4ee14fc825a09bc6a59104f29e0ee6733b52e497d8e5ea860559064f3886abbf"
         }
       ],
+      "index_full_match": true,
       "index_line": 491,
       "matrix": [
         {
@@ -25024,6 +25628,7 @@
           "yaml_sha256": "0888073422e2dc42a61d6f7ad610c510fd3b9700131f7d64344f2b0d37669155"
         }
       ],
+      "index_full_match": true,
       "index_line": 495,
       "matrix": [
         {
@@ -25100,6 +25705,7 @@
           "yaml_sha256": "5fea6f3da675f57577ae129248d191c0c25fca4d129f4be97c41ef67c77ca0dd"
         }
       ],
+      "index_full_match": true,
       "index_line": 500,
       "matrix": [
         {
@@ -25178,6 +25784,7 @@
           "yaml_sha256": "5e8649aa3c7e1e280dd2ad2e7a086d98c3d3ee018d8a565aacf39024b2ed0e9c"
         }
       ],
+      "index_full_match": true,
       "index_line": 494,
       "matrix": [
         {
@@ -25253,6 +25860,7 @@
           "yaml_sha256": "af1bae07e5290a79805ba5b2f27f332f66a3ca26aa9e6818f236e2d1f491f881"
         }
       ],
+      "index_full_match": true,
       "index_line": 492,
       "matrix": [],
       "profile": "cisco_s300",
@@ -25360,6 +25968,7 @@
           "yaml_sha256": "d0142031e4f4ef00bd1a04c81e7fd44cd7e7b4477c813a74a16b82e2b0fd15e3"
         }
       ],
+      "index_full_match": true,
       "index_line": 51,
       "matrix": [
         {
@@ -25460,6 +26069,7 @@
           "yaml_sha256": "9b7e3612ab06c63e02b5069036f6051eb5766e2150b28c74327bafcf0db27475"
         }
       ],
+      "index_full_match": true,
       "index_line": 42,
       "matrix": [
         {
@@ -25526,6 +26136,7 @@
           "yaml_sha256": "f27e09076e6574972d52861c9d84e2d1a6ce4073c5b212ebe3b4c958192fbcdb"
         }
       ],
+      "index_full_match": true,
       "index_line": 36,
       "matrix": [
         {
@@ -25621,6 +26232,7 @@
           "yaml_sha256": "fcdc674df4eed26e0338c576e323803e5d630377dca6502c55b44bbe4613ce8c"
         }
       ],
+      "index_full_match": true,
       "index_line": 25,
       "matrix": [
         {
@@ -25733,6 +26345,7 @@
           "yaml_sha256": "428c05172ef7de536c86767dc6c8dd55f8ea2ef8237d2c1f05179b19cea177de"
         }
       ],
+      "index_full_match": true,
       "index_line": 24,
       "matrix": [
         {
@@ -25884,6 +26497,7 @@
           "yaml_sha256": "aab75c4289c7dc627c787d690c9322866aaae6961c0f041963fc8e7aa547b31d"
         }
       ],
+      "index_full_match": true,
       "index_line": 14,
       "matrix": [
         {
@@ -26145,6 +26759,7 @@
           "yaml_sha256": "10a2d540de111ea130a53cc731fae86e9fd4ac4ab41a30b6f31429c8c4c25a16"
         }
       ],
+      "index_full_match": true,
       "index_line": 19,
       "matrix": [
         {
@@ -26266,6 +26881,7 @@
           "yaml_sha256": "2ad79491f9e4bca3a9ea468b9e9b766b5714767ed0715ee631fc6c565a705ba2"
         }
       ],
+      "index_full_match": true,
       "index_line": 17,
       "matrix": [
         {
@@ -26380,6 +26996,7 @@
           "yaml_sha256": "62a2149a76ae52a665c6f473084a6c3e58e9ef063a62d0b7cadc034271909f05"
         }
       ],
+      "index_full_match": true,
       "index_line": 15,
       "matrix": [
         {
@@ -26562,6 +27179,7 @@
           "yaml_sha256": "684ba0b82c04da64dd4bacdace2cec7c613ec437af1b8c18594530c24e36ca05"
         }
       ],
+      "index_full_match": true,
       "index_line": 26,
       "matrix": [
         {
@@ -26677,6 +27295,7 @@
           "yaml_sha256": "dfbb0c64ec56362d059d2784ecf86e1e6d788725e209d2987f1fa4f8409ff8e6"
         }
       ],
+      "index_full_match": true,
       "index_line": 23,
       "matrix": [
         {
@@ -26767,6 +27386,7 @@
           "yaml_sha256": "45da642a54409696417c1ab7bbf1c0297f730a18c17a91179408a9600f9c3acf"
         }
       ],
+      "index_full_match": true,
       "index_line": 164,
       "matrix": [
         {
@@ -27030,6 +27650,7 @@
           "yaml_sha256": "81fa963ac372b463879c5f131e06c0dd5bb9c1e069a0aad2167aebecf5535159"
         }
       ],
+      "index_full_match": true,
       "index_line": 161,
       "matrix": [
         {
@@ -27467,6 +28088,7 @@
           "yaml_sha256": "ceee370922dd595ac6f7ccac6708035fe1c354fa990eb2505f24fdc64fee9161"
         }
       ],
+      "index_full_match": true,
       "index_line": 156,
       "matrix": [
         {
@@ -27571,6 +28193,7 @@
           "yaml_sha256": "bb389043b17104c5fb2cad5c35ee267925221da87ec7be309bc3e9efa34acb67"
         }
       ],
+      "index_full_match": true,
       "index_line": 169,
       "matrix": [
         {
@@ -27664,6 +28287,7 @@
           "yaml_sha256": "81b4975d4e6bf3a9866bdef502190eb763e552078fa08483e80962438448639e"
         }
       ],
+      "index_full_match": true,
       "index_line": 167,
       "matrix": [
         {
@@ -27789,6 +28413,7 @@
           "yaml_sha256": "df92cec57429f4cf606ae25464290a5e2bee478df3ffd59eba1a6ad8e9822ce3"
         }
       ],
+      "index_full_match": true,
       "index_line": 503,
       "matrix": [],
       "profile": "cisco_viptela",
@@ -27924,6 +28549,7 @@
           "yaml_sha256": "c451ba0d5e26ecae5974332725a19363e16fb5d378a1828bd2096dab68865e3f"
         }
       ],
+      "index_full_match": true,
       "index_line": 505,
       "matrix": [],
       "profile": "cisco_viptela",
@@ -28016,6 +28642,7 @@
           "yaml_sha256": "9ab96a8956937ccbb4af6fd802c8e557975121922a4f79ab9f5ab021dd6bd1a0"
         }
       ],
+      "index_full_match": true,
       "index_line": 502,
       "matrix": [],
       "profile": "cisco_viptela",
@@ -28136,6 +28763,7 @@
           "yaml_sha256": "1afc1139d8a5f6e1593f71d4a6317bdbf4dd9888bba37bfa579e509d3361e8e7"
         }
       ],
+      "index_full_match": true,
       "index_line": 504,
       "matrix": [],
       "profile": "cisco_viptela",
@@ -28266,6 +28894,7 @@
           "yaml_sha256": "8cfbaf2695f5c8e07ad082c6002d8807e9f9f438b10426ef95c1c61ef84b1dac"
         }
       ],
+      "index_full_match": true,
       "index_line": 892,
       "matrix": [
         {
@@ -28455,6 +29084,7 @@
           "yaml_sha256": "ee21c041c73393ca95b642f2143bf4727c5b4b5dedc3e649d1d5bb0169cd58f1"
         }
       ],
+      "index_full_match": true,
       "index_line": 886,
       "matrix": [
         {
@@ -28552,6 +29182,7 @@
           "yaml_sha256": "798245cb7cec5a9d64f8b517f3748efdb652574e12c7202484ddf8907419e138"
         }
       ],
+      "index_full_match": true,
       "index_line": 891,
       "matrix": [],
       "profile": "mikrotik_routeros",
@@ -28603,6 +29234,7 @@
           "yaml_sha256": "6774621afd39ce9c42bf39ab5c0599d7f7622cf1f88459ea553bd6f519b354b1"
         }
       ],
+      "index_full_match": true,
       "index_line": 894,
       "matrix": [],
       "profile": "mikrotik_routeros",
@@ -28697,6 +29329,7 @@
           "yaml_sha256": "5067da56895687ea5b912438c6bcccb229d014928e9a43532210b33dd8e47cb0"
         }
       ],
+      "index_full_match": true,
       "index_line": 888,
       "matrix": [
         {
@@ -28841,6 +29474,7 @@
           "yaml_sha256": "ddb098301693a3b06950ae8a4be1c6f9729b1e44082cd27d1eb234b92fe71352"
         }
       ],
+      "index_full_match": true,
       "index_line": 884,
       "matrix": [],
       "profile": "mikrotik_routeros",
@@ -28942,6 +29576,7 @@
           "yaml_sha256": "ee63751dceb695860b9fda31ef91a5f5065289a615ba314b806f945a47670b76"
         }
       ],
+      "index_full_match": true,
       "index_line": 879,
       "matrix": [],
       "profile": "mikrotik_routeros",
@@ -29037,6 +29672,7 @@
           "yaml_sha256": "0a689af745a6328ce17efc4fae296079cb0e13e40bb5e158399b9a323c58af84"
         }
       ],
+      "index_full_match": true,
       "index_line": 877,
       "matrix": [],
       "profile": "mikrotik_routeros",
@@ -29149,6 +29785,7 @@
           "yaml_sha256": "d1378f217f0552b3248472ad90c85f621aa21a34409b0911caea66315e6a9562"
         }
       ],
+      "index_full_match": true,
       "index_line": 896,
       "matrix": [],
       "profile": "mikrotik_routeros",
@@ -29237,6 +29874,7 @@
           "yaml_sha256": "bbbb91654e59c5ee8a84c21c85a6ab49ad65f549da9ef9d73dcb95650c0cf019"
         }
       ],
+      "index_full_match": true,
       "index_line": 880,
       "matrix": [],
       "profile": "mikrotik_routeros",
@@ -29313,6 +29951,7 @@
           "yaml_sha256": "8a7f835c6f046eed9415f11a0acb55e2b8120c9f0017fab4f41d323e90d095ad"
         }
       ],
+      "index_full_match": true,
       "index_line": 873,
       "matrix": [],
       "profile": "mikrotik_routeros",
@@ -29395,6 +30034,7 @@
           "yaml_sha256": "dff7fc0e539447b9882d8fc36915836e7edb2c74172739fa2fa82a03c11cdfb6"
         }
       ],
+      "index_full_match": true,
       "index_line": 857,
       "matrix": [],
       "profile": "mikrotik_routeros",
@@ -29528,6 +30168,7 @@
           "yaml_sha256": "2f3d902d4a4cd93e81ab5185a2055277d91179e37be9b880c9fdd5e00199039a"
         }
       ],
+      "index_full_match": true,
       "index_line": 885,
       "matrix": [],
       "profile": "mikrotik_routeros",
@@ -29682,6 +30323,7 @@
           "yaml_sha256": "c4279c8aa5c44abe22d16161cdecba9f57d55693dcea7fd9734d3f97d1c653cf"
         }
       ],
+      "index_full_match": true,
       "index_line": 871,
       "matrix": [],
       "profile": "mikrotik_routeros",
@@ -29823,6 +30465,7 @@
           "yaml_sha256": "6d407fb39f0b4fd69bf1d233a23c07107ae1957e61340ea5a44bcf0542e552ad"
         }
       ],
+      "index_full_match": true,
       "index_line": 881,
       "matrix": [],
       "profile": "mikrotik_routeros",
@@ -29879,7 +30522,7 @@
     }
   ],
   "fixtures": {
-    "exact": 572,
+    "exact": 578,
     "excerpts": 5,
     "refused": 27,
     "restored": 1,
