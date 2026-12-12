@@ -6,7 +6,9 @@ Collect a network snapshot from a defined inventory, inspect the evidence behind
 
 [Start with a simulated collection](#try-the-offline-campus) · [Choose a profile](#choose-a-collection-profile) · [Prepare an inventory](docs/operator.md) · [Build for Windows](windows/README.md) · [Check the command sources](docs/catalog.md)
 
-**New in 0.22** — [Inspect SSH responses](docs/ssh-responses.md). Set a quiet interval after a possible prompt, limit silence between reads, and keep a separate absolute deadline. Review pauses and withheld commands in the offline report.
+**New in 0.22** — [Inspect SSH responses](docs/ssh-responses.md). Set a quiet interval after a possible prompt, limit silence between reads, and keep a separate absolute deadline. Review pauses and withheld commands in the offline report. The default SSH quiet interval increased from 100 to 500 ms.
+
+**Upgrading from 0.21** — [Rebuild discovery histories](docs/history.md#site-assignments) that include assigned site runs. Older histories could combine identical devices at distinct sites. Use the original returns, which retain their assignments.
 
 [Prepare and verify site collections](docs/sites.md). Distribute independent plans, check returned snapshots against their assignments, and review reused addresses without combining separate networks.
 

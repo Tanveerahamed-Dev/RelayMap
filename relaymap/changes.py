@@ -69,6 +69,10 @@ def _examples(delta, count=4):
 
 def changes(before, after):
     """Correlate the same declared endpoint. Never infer removals from lost coverage."""
+    if before.get("site_job")!=after.get("site_job"):
+        return {"before":before["id"],"after":after["id"],**context(after),
+                "before_time":before["finished"],"after_time":after["finished"],
+                "caveats":["site_assignment_changed"],"inventory":[],"summary":{},"datasets":[]}
     old, new = _index(before), _index(after)
     selection=collection_scope.Difference(before,after)
     summary = Counter()

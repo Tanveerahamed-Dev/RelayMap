@@ -27,6 +27,9 @@ def _state(result):
 
 def compare(before, after):
     """Compare multisets, retaining duplicates. A changed device binding breaks identity."""
+    if before.get("site_job")!=after.get("site_job"):
+        return {"before":before["id"],"after":after["id"],"unchanged_datasets":0,**context(after),
+                "changed":[],"not_comparable":[{"device":None,"reason":"site_assignment_changed"}]}
     old = {d["name"]: d for d in before["devices"]}
     new = {d["name"]: d for d in after["devices"]}
     changes, gaps, same = [], [], 0

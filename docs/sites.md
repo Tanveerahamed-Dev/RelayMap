@@ -83,6 +83,10 @@ uv run --locked relaymap sites verify runs/named --run Market runs/returns/Marke
 
 Named groups have no inferred manifest, planned count or prior authority. The overlap view distinguishes repeated login IPs, inventory labels and reported serials. A controller's LAN or system address cannot establish a direct login address. An overlap is a review cue, never an identity merge.
 
+## History and comparison
+
+[Discovery history](history.md#site-assignments) keeps the complete job receipt with each assigned snapshot. Rebuild any history that includes assigned jobs and was made with 0.21. Keep the original returns. Direct comparisons between different jobs are held out, even when the inventories are identical. Use the overlap view to inspect shared identifiers.
+
 ## Integrity and limits
 
 - Keep `report.html`, `reports/`, `sites.json`, the three CSVs, `sites-receipt.json` and `sites.sha256` together. The demo also includes the original plan and returns. Verification reconstructs every included file and checks the set of per-site HTML files. A late return calls for a fresh build.

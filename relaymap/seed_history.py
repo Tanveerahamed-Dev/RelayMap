@@ -209,6 +209,8 @@ def inspect(
     current = at or datetime.now(UTC).isoformat(timespec="milliseconds")
     cutoff = _cutoff(current, days, since)
     original = verify(root, expected=prior_sha256)
+    if "site_job" in original:
+        raise ValueError("an assigned site cannot supply first-round access to an independent inventory")
     if (
         original["schema"] != 3
         or original.get("provider")

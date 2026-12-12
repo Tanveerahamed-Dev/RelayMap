@@ -48,12 +48,21 @@ Use **Use snapshots** in the Windows launcher to open a verified original. Selec
 - The reader supports up to 128 candidate snapshots, 65,536 device observations and 350,000 dataset observations, with a 96 MiB encoded history limit. It rejects larger sets instead of reporting a complete catalog from a subset. For larger collections, partition by environment or time window.
 - A history contains relative source labels, network identifiers and account labels. Treat it as sensitive even though it omits raw replies and credential values. Do not publish operational history.
 
+### Site assignments
+
+Rebuild histories made with 0.21 from the original snapshot folders if they include assigned [site collections](sites.md). In 0.21 two sites with the same device name, address, port, protocol and profile could appear as a single series. A saved history by itself cannot recover the missing distinction. The original site job receipts remain in the snapshots. Keep those folders and create a new history with `history build`, then recheck with `history verify` and `--source`.
+
+The timeline and CSV identify the site. Open the device to check the exact job digest. Only runs with the same complete assignment can contribute observations to one series. The same site label in a different batch starts another series. A comparison across distinct assignments or between an assigned run and an ordinary inventory returns no row changes. It cannot establish that the rows were identical. An assigned snapshot cannot select starting devices for an independent inventory.
+
+A label supplied only when combining existing snapshots is local to that review. It does not add a site job to an older snapshot. Keep unrelated, unassigned networks in separate history folders.
+
 ### Identity and time
 
 The [IP Fabric discovery history](https://docs.ipfabric.io/latest/IP_Fabric_GUI/management/discovery_history/) and [inventory reference](https://docs.ipfabric.io/main/IP_Fabric_GUI/inventory/) describe a different product's logical device model. RelayMap defines its own identity rules and never derives permission to connect from history.
 
 - Direct mode groups by input family, exact inventory name, literal management address, port, protocol and declared profile. It flags reused labels, shared addresses, changed or missing serial evidence and account differences. A group is a history of that selection. It cannot establish an unchanged physical chassis.
 - Meraki mode groups by input family, organization, network and assigned serial. Shared LAN addresses do not merge devices. The controller's reported availability stays separate from collection coverage.
+- SD-WAN Manager groups by source family, controller origin, system IP and Manager identity evidence. Export files, saved responses and HTTPS are separate families. Only the HTTPS family counts requests to the controller. System IPs are reported identifiers and supply no authority to contact devices.
 - Live device collection, response files, indexed toolkit imports, Dashboard files and Dashboard HTTPS have separate histories. A recovery or retained observation does not count as another successful login. For file imports, times describe processing on the local computer. Equal finish times do not establish ordering.
 - **Latest in history** refers to the latest recorded response across the selected source. It may be later than the currently focused run. A stored timestamp alone is not proof that an observation remains valid.
 
@@ -65,4 +74,4 @@ The response digest belongs to the captured CLI body or retained controller proj
 
 Keep the history SHA-256 separately. `history verify FOLDER --expected DIGEST` checks catalog structure, integrity and rendered HTML. Add `--source ORIGINAL_DIRECTORY` to perform fresh snapshot verification and reconstruct the history. The source recheck can fail if the folder has changed since the history was produced. Without `--source`, a consistent report does not attest to the current original files. A nearby digest cannot prove authorship.
 
-A successful history index can contain partial collection runs. There are separate counts for verified inputs and partial or mixed runs. Exit code 2 flags input issues or an unmatched trace. Code 1 covers invalid requests or verification failures. The [history tests](../tests/test_history.py), [native picker tests](../tests/test_history_desktop.py) and [browser checks](../tests/check_history_browser.py) exercise these boundaries.
+A successful history index can contain partial collection runs. There are separate counts for verified inputs and partial or mixed runs. Exit code 2 flags input issues or an unmatched trace. Code 1 covers invalid requests or verification failures. The [history tests](../tests/test_history.py), [native picker tests](../tests/test_history_desktop.py) and [browser checks](../tests/check_history_browser.py) exercise these boundaries. The [assignment checks](../tests/test_history_isolation.py) cover all three Manager sources. The [browser exercise](../tests/check_history_sources_browser.py) also checks CSV labels for two networks sharing six addresses.

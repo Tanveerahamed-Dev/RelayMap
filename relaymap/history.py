@@ -142,7 +142,11 @@ def _device(snapshot, index, device, session):
     controller = method in ("meraki","manager")
     asset = identity(device)
     family = _family(snapshot)
-    marker = digest(encode(_binding(family, device)))
+    binding=_binding(family,device)
+    job=snapshot.get("site_job")
+    if job:
+        binding.append(job)
+    marker = digest(encode(binding))
     origin = prior_origin(snapshot, index)
     basis = (
         "retained"
@@ -174,6 +178,8 @@ def _device(snapshot, index, device, session):
     times = [t["captured"] for t in tables if t["captured"] and t["response_sha256"]]
     return {
         "slot": marker,
+        **({"site":job["site"],"assignment":job["sha256"],
+            "declared":device["declared_platform"]} if job else {}),
         "device": device["name"],
         "host": device["host"],
         "port": device["port"],
@@ -227,6 +233,8 @@ def summarize(snapshot, folder):
     parent = snapshot.get("refresh")
     return {
         "folder": folder,
+        **({"site_job":snapshot["site_job"]} if "site_job" in snapshot else {}),
+        **({"managed_by":"sdwan_manager"} if "manager" in snapshot else {}),
         "id": snapshot["id"],
         "sha256": digest(encode(snapshot)),
         "started": snapshot["started"],
@@ -274,6 +282,7 @@ def _parent_matches(entry, parent):
     ref = entry["parent"]
     if not (
         ref["sha256"] == parent["sha256"]
+        and entry.get("site_job")==parent.get("site_job")
         and ref["finished"] == parent["finished"]
         and entry["inventory_sha256"] == parent["inventory_sha256"]
         and entry["family"] == parent["family"]
@@ -476,6 +485,31 @@ def render(model):
     """One self-contained report. Local relative labels never become URLs or commands."""
     style = _asset("history.css")
     script = _asset("history.js")
+    if any("site_job" in row or row.get("managed_by") for row in model["runs"]):
+        # Keep plain histories byte-compatible. Show the identity boundary in
+        # every device label, in search and on the individual evidence card.
+        updates={
+            "r=>r.entry.device,r=>deviceButton":"r=>r.entry.site?r.entry.site+' / '+r.entry.device:r.entry.device,r=>deviceButton",
+            "t=>t.device.device,t=>deviceButton":"t=>t.device.site?t.device.site+' / '+t.device.device:t.device.device,t=>deviceButton",
+            "[d.host,human(d.platform)]":"[d.site,d.host,human(d.platform)]",
+            "[d.device,d.host,d.platform,human(d.platform)":"[d.site,d.device,d.host,d.platform,human(d.platform)",
+            "['Reported names',d.reported_names]":(
+                "...(d.site?[['Site',d.site],['Job SHA-256',code(d.assignment)]]:[]),['Reported names',d.reported_names]"),
+            "const names=new Map([":(
+                "const names=new Map([['manager_export','Manager export'],['manager_files','Manager files'],"
+                "['manager_https','Manager HTTPS'],['cisco_sdwan_manager','Cisco SD-WAN Manager'],"
+                "['mikrotik_routeros','MikroTik RouterOS'],"),
+            "...(dashboard(d)?[['Organization'":(
+                "...(d.transport==='manager'?[['System IP',d.host],['Source','SD-WAN Manager']]:dashboard(d)?[['Organization'"),
+            "...(!dashboard(d)?[['Latest accepted":"...(!dashboard(d)&&d.transport!=='manager'?[['Latest accepted",
+            "...(r.scope?[['Organization'":(
+                "...(r.managed_by?[['Collector',human(r.family)],['Controller requests',number(r.requests)],"
+                "['Controller issues',number(r.controller_issues)]]:r.scope?[['Organization'"),
+        }
+        for old,new in updates.items():
+            if script.count(old)!=1:
+                raise RuntimeError("unexpected history template")
+            script=script.replace(old,new)
     markup = _asset("history.html")
     data = json.dumps(
         model, sort_keys=True, separators=(",", ":"), ensure_ascii=True, allow_nan=False
@@ -572,7 +606,9 @@ def _structure(model):
             and r["sort_time"] == _utc(r["finished"])
             and r["tied_time"] is (times[r["sort_time"]] > 1)
             and r["family"]
-            in ("live", "files", "toolkit", "meraki_files", "meraki_https")
+            in ("live", "files", "toolkit", "meraki_files", "meraki_https",
+                "manager_export","manager_files","manager_https")
+            and (r["source"]=="recovery" or _family(r)==r["family"])
         )
         order = (r["sort_time"], r["id"])
         _require(last is None or last < order)
@@ -595,6 +631,15 @@ def _structure(model):
             and r["states"] == dict(Counter(d["status"] for d in devices))
         )
         for d in devices:
+            job=r.get("site_job")
+            if job is not None:
+                from .site_jobs import label
+                _require(d["site"]==label(job["site"]) and d["assignment"]==job["sha256"]
+                         and re.fullmatch("[0-9a-f]{64}",d["assignment"])
+                         and d["slot"]==digest(encode([r["family"],d["device"],d["host"],d["port"],
+                                                       d["transport"],d["declared"],job])))
+            else:
+                _require(not {"site","assignment","declared"}.intersection(d))
             _require(
                 d["basis"] in ("retained", "current", "recovery")
                 and d["status"]
@@ -758,6 +803,8 @@ def trace(model, query):
         item["slot"]: {
             **item,
             "family": model["runs"][item["first"]]["family"],
+            **({"site_job":model["runs"][item["first"]]["site_job"]}
+                if "site_job" in model["runs"][item["first"]] else {}),
             "observations": [],
         }
         for item in model["bindings"]
@@ -766,7 +813,7 @@ def trace(model, query):
     for run_ in model["runs"]:
         indexed = {row["slot"]: row for row in run_["devices"]}
         for key, track in tracks.items():
-            if track["family"] != run_["family"]:
+            if track["family"] != run_["family"] or track.get("site_job")!=run_.get("site_job"):
                 continue
             row = indexed.get(key)
             summary = (
