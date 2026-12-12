@@ -23,6 +23,13 @@ inventory*.json
 **/snapshot.sha256
 **/report.html
 **/journal/
+**/tables/
+**/changes.json
+**/workspace.json
+**/evaluations.json
+*.bin
+*.json.gz
+*.whl
 **/plan.json
 **/snapshot.pending
 **/snapshot.*.json

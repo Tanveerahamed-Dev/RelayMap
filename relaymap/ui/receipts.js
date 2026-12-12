@@ -92,3 +92,29 @@ function attachRawProof() {
 }
 new MutationObserver(attachRawProof).observe($('detail'),{childList:true});
 dialog.addEventListener('close',()=>$('rawProof')?.remove());
+
+function showDiscovery() {
+  if (!dialog.open || !$('datasets').querySelector('[data-key="@session"][aria-pressed=true]')) return;
+  const panel=$('detail');
+  if (panel.querySelector('#discoveryProof') || !panel.querySelector('.facts')) return;
+  const index=runs.length===2 ? ($('identity').textContent.startsWith('Before') ? 0 : 1) : active;
+  const snapshot=runs[index];
+  const reason=snapshot.discovery?.find(d=>d.device===$('modalTitle').textContent);
+  if (!reason) return;
+  const box=element('section',null,'info');
+  box.id='discoveryProof';
+  const carried=snapshot.continuation?.retained.includes(reason.device);
+  box.append(element('strong',(carried?'Retained · ':'')+'Discovery · '+human(reason.reason)+
+    (reason.round==null?'':' · Round '+reason.round)));
+  if (reason.eligible_via.length) box.append(element('p','Approved evidence sources · '+reason.eligible_via.map(human).join(', ')));
+  for (const ref of reason.evidence) {
+    const line=element('p');
+    line.append(button(ref.device+' · '+human(ref.dataset)+' · Row '+ref.row+' →',
+      ()=>inspect(ref.device,ref.dataset,ref.row,index)));
+    box.append(line);
+  }
+  if (reason.eligible_rows>reason.evidence.length) box.append(element('p','First '+reason.evidence.length+' of '+reason.eligible_rows+' matches shown.'));
+  if (reason.conflicts) box.append(element('p',reason.conflicts+' conflicting identity reports excluded.'));
+  panel.querySelector('.facts').after(box);
+}
+new MutationObserver(showDiscovery).observe($('detail'),{childList:true});

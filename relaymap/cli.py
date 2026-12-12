@@ -29,6 +29,8 @@ def _parser():
     sub.add_parser("catalog", help="list supported platform and command pairs")
     state = sub.add_parser("status", help="read durable progress without contacting devices")
     state.add_argument("run", type=Path)
+    reason = sub.add_parser("discovery", help="inspect the evidence for each listed non-seed")
+    reason.add_argument("snapshot", type=Path)
     lab = sub.add_parser("lab", help="replay two simulated multi-vendor runs offline")
     lab.add_argument("--out", type=Path, required=True)
     report = sub.add_parser("workspace", help="make an offline analysis workspace from verified inputs")
@@ -140,6 +142,12 @@ def _summary(path, snapshot):
 
 
 def _execute(args):
+    if args.action == "discovery":
+        snap = verify(args.snapshot)
+        if "discovery" not in snap:
+            raise ValueError("no discovery trail in this earlier format")
+        _print({"snapshot": snap["id"], "discovery": snap["discovery"]})
+        return 2 if any(r["round"] is None or r["conflicts"] for r in snap["discovery"]) else 0
     if args.action == "status":
         result = job_status(args.run)
         _print(result)

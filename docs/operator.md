@@ -14,7 +14,7 @@ core,192.0.2.1,cisco_nxos,ssh,22,true,version|inventory|interfaces|lldp,true,fal
 edge,192.0.2.2,arista_eos,eapi,443,false,version|hostname|interfaces|lldp,false,false
 ```
 
-Only `name`, `host` and `platform` are mandatory. Separate dataset keys with a vertical bar, with no CLI arguments. Boolean columns take `true` or `false`. Empty optional cells take the same defaults as JSON. All values are local collector settings. Do not put credentials in an inventory. Duplicate names, duplicate IP addresses, subnets, arbitrary commands, extraneous fields and invalid combinations are rejected.
+Only `name`, `host` and `platform` are mandatory. Separate dataset keys with a vertical bar, with no CLI arguments. An optional [via column](discovery.md) selects the evidence sources for each non-seed with the same separator. Boolean columns take `true` or `false`. Empty optional cells take the same defaults as JSON. All values are local collector settings. Do not put credentials in an inventory. Duplicate names, duplicate IP addresses, subnets, arbitrary commands, extraneous fields and invalid combinations are rejected.
 
 **Important** — Review the [version command advisory](sessions.md#optional-platform-identification) before using the automatic detector or any profile that includes version. Review the [optional paging effects](sessions.md#pagination) before enabling that setting.
 
@@ -26,6 +26,10 @@ Only `name`, `host` and `platform` are mandatory. Separate dataset keys with a v
 4. Inspect **Connections** first. Separate authentication and transport problems from rejected commands and unrecognized output. A coverage badge is scoped to requested tables. It cannot establish network health.
 
 Clicks on **Campus demo**, **Change lab**, **Response files**, **Cisco toolkit**, **Open snapshot** and **Compare snapshots** only use local data. The two import formats have different evidence requirements. See [plain file layout](collection.md) and [indexed archive requirements](toolkit.md).
+
+## Handle a stopped collection
+
+Use **Recover collection** to retrieve completed command responses. The app reads the unsealed folder without contacting any devices. In a new run, set **Recovery (optional)** to the verified recovery folder and supply the original inventory. Review [what will be retained or repeated](recovery.md). For large tables the [paged evidence guide](large-tables.md) explains bounded CLI queries and raw file verification.
 
 ## Review two snapshots
 

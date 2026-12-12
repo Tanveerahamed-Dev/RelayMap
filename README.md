@@ -4,6 +4,8 @@ Collect a network snapshot from a defined inventory, inspect the evidence behind
 
 **Status** — Independent implementation. Tested with local SSH and TLS simulators and pinned public parser fixtures. Physical-device compatibility, production scale and full IP Fabric parity remain unverified. The offline demo needs no appliance, credentials or production data.
 
+**What is new in 0.3** — Follow the [discovery trail](docs/discovery.md) back to a source row. [Recover completed commands](docs/recovery.md) from an interrupted transaction. [Inspect large tables](docs/large-tables.md) and verify raw response bytes in your browser.
+
 ## Start with the change lab
 
 Open `RelayMap.exe` and choose **Change lab**. The launcher verifies two offline snapshots of six simulated devices and opens a local workspace in your browser. Compare the BGP state, locate a changed MAC entry, and trace why a captured route is no longer available. The follow-up deliberately omits two captures. Both are shown as missing evidence.
@@ -85,7 +87,7 @@ uv run --locked relaymap collect ..\inventory.json --username operator --known-h
 
 The `collect` command starts live collection. The CLI prompts for one password without echo. It uses a single login attempt per selected SSH device. The default is four parallel workers with one shell per device, a 20-second deadline per exchange, and a 4 MiB response limit including framing. Set `--workers`, `--timeout` and `--max-bytes` to change those limits.
 
-By default every listed device is a seed. With `"seed": false`, a device is eligible only after a parsed LLDP or CDP management address matches its exact inventory IP. A name match alone cannot initiate a connection. Discovery never expands beyond the supplied IP list. A device that was never observed remains a visible gap.
+By default every listed device is a seed. With `"seed": false`, the default trigger is an observed LLDP or CDP management address equal to the listed IP. A target may explicitly opt into [routing or address-table evidence](docs/discovery.md). A name match alone cannot initiate a connection. Discovery never expands beyond the supplied IP list. A device that was never observed remains a visible gap.
 
 The SSH session expects a stable ASCII prompt ending in `#` or `>`. Prompt detection uses a brief quiet interval and can be fooled by prompt-like output. Pagination, a prompt change, a timeout or a disconnect can end the session. RelayMap only changes terminal paging if explicitly selected on a supported profile. It never enters enable mode, tries alternate accounts or sends guessed continuation keys. Inspect the [command coverage and parser limits](docs/catalog.md) before interpreting any absence.
 
@@ -95,12 +97,15 @@ The SSH session expects a stable ASCII prompt ending in `#` or `>`. Prompt detec
 | --- | --- |
 | List supported platform and dataset names | `catalog` |
 | Classify an offline version response | `identify FILE` |
+| Inspect recorded progress without connecting | `status RUN` |
+| Review [discovery evidence](docs/discovery.md) | `discovery RUN` |
+| Retrieve a range of verified rows | `inspect RUN DEVICE DATASET --offset 0 --limit 100` |
 | Inspect [device attempts and delivery](docs/sessions.md) | `connections RUN` |
 | Import one response file per device and dataset | `import INVENTORY FOLDER --out NEW` |
 | Import [indexed Cisco migration toolkit archives](docs/toolkit.md) | `import INVENTORY FOLDER --toolkit --out NEW` |
 | Check a run against a separately retained SHA-256 | `replay RUN --expected DIGEST` |
 | Rebuild a missing report without contacting devices | `replay RUN --report NEW.html` |
-| Salvage completed journals from an interrupted run | `recover UNSEALED --out NEW` |
+| Salvage [completed responses from a stopped run](docs/recovery.md) | `recover UNSEALED --out NEW` |
 | See changed rows and incomparable datasets | `compare BEFORE AFTER` |
 | Build a local analysis report | `workspace RUN --before BASELINE --rules CHECKS_JSON --out NEW` |
 | Separate timer drift and coverage changes | `changes BEFORE AFTER` |
@@ -120,9 +125,9 @@ Use a new output directory for each run. A plain import reads `FOLDER/<device na
 
 ## Evidence and limits
 
-The raw response files, parsed values and generated HTML can contain sensitive network details. Restrict access to the output folder. RelayMap does not encrypt files at rest. The report embeds parsed data and hashes. No raw response viewer, telemetry or remote asset is needed.
+The raw response files, parsed values and generated HTML can contain sensitive network details. Restrict access to the output folder. RelayMap does not encrypt files at rest. The report embeds parsed data and hashes. Raw device text stays out of the HTML. Choose a matching local file to verify its SHA-256 before viewing a bounded preview.
 
-Each report is derived from a local plan, per-device journals, raw response bodies and SHA-256 digests. Replay checks engine and parser versions. Version 0.2 can also verify version 0.1 materials when their interpretation still matches exactly. Retain the reported snapshot digest separately when custody matters. Adjacent checksums alone cannot establish authenticity. Recovered journals lack a verified original seal.
+Each report is derived from a local plan, per-device journals, raw response bodies and SHA-256 digests. Replay checks engine and parser versions. Version 0.3 can also verify 0.1 and 0.2 materials when their interpretation still matches exactly. Retain the reported snapshot digest separately when custody matters. Adjacent checksums alone cannot establish authenticity. Recovered journals lack a verified original seal.
 
 Comparison preserves duplicate rows and flags changed identity bindings and missing evidence separately. Volatile values such as ages and uptimes can appear as changes. A longest-prefix result describes captured routing information. It cannot prove packet delivery. A neighbor report describes one direction of observation.
 

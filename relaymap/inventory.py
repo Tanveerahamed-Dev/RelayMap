@@ -14,6 +14,8 @@ from .storage import local_folder, local_read
 DETECTABLE = ("cisco_ios", "cisco_nxos", "arista_eos", "juniper_junos")
 SHARED = ("version", "inventory", "interfaces", "lldp", "vlans", "arp", "mac")
 API_PROFILES = {"nxapi": "cisco_nxos", "eapi": "arista_eos"}
+DEFAULT_VIA = ("lldp", "cdp")
+VIA = (*DEFAULT_VIA, "bgp", "ospf", "eigrp", "route_next_hop", "arp", "ipv6_neighbors")
 # Session-only commands require specific operator selection. See docs/sessions.md.
 PAGING = {
     "cisco_ios": "terminal length 0",
@@ -73,6 +75,7 @@ class Device:
     transport: str = "ssh"
     disable_paging: bool = False
     confirm_platform: bool = False
+    via: tuple[str, ...] = ()
 
     @property
     def commands(self):
@@ -81,10 +84,17 @@ class Device:
         return {key: COMMANDS[self.platform][key] for key in self.datasets}
 
     def record(self):
-        return {**asdict(self), "datasets": list(self.datasets)}
+        record = {**asdict(self), "datasets": list(self.datasets)}
+        if self.via:
+            record["via"] = list(self.via)
+        else:
+            del record["via"]
+        return record
 
     def preview(self):
         result = {**self.record(), "commands": self.commands}
+        if not self.seed:
+            result["via"] = list(self.via or DEFAULT_VIA)
         if self.disable_paging:
             result["session_setup"] = PAGING[self.platform]
         if self.platform == "auto":
@@ -126,7 +136,7 @@ def identify(body):
     return matches[0]
 
 
-def inventory(data) -> list[Device]:
+def _rows(data) -> list[Device]:
     if not isinstance(data, dict) or set(data) != {"devices"}:
         raise ValueError("inventory needs only a devices array")
     items = data["devices"]
@@ -138,7 +148,7 @@ def inventory(data) -> list[Device]:
         required = {"name", "host", "platform"}
         if (not isinstance(row, dict) or not required <= row.keys()
                 or row.keys() - required - {"port", "datasets", "seed", "transport",
-                                             "disable_paging", "confirm_platform"}):
+                                             "disable_paging", "confirm_platform", "via"}):
             raise ValueError("invalid device fields")
         name, platform = row["name"], row["platform"]
         if (not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,95}", name)
@@ -172,7 +182,21 @@ def inventory(data) -> list[Device]:
         port, seed = row.get("port", 22 if transport == "ssh" else 443), row.get("seed", True)
         if type(port) is not int or not 1 <= port <= 65535 or type(seed) is not bool:
             raise ValueError("invalid port or seed")
-        devices.append(Device(name, host, platform, tuple(datasets), port, seed, transport, paging, confirm))
+        via = row.get("via", [])
+        if "via" in row and (seed or not isinstance(via, list) or not via or
+                             any(not isinstance(v, str) or v not in VIA for v in via) or len(set(via)) != len(via)):
+            raise ValueError("choose distinct evidence sources only for a non-seed")
+        devices.append(Device(name, host, platform, tuple(datasets), port, seed, transport, paging, confirm, tuple(via)))
+    return devices
+
+
+def draft_device(record) -> Device:
+    """Validate one draft. Enforce the inventory-level seed rule before save and execution."""
+    return _rows({"devices": [record]})[0]
+
+
+def inventory(data) -> list[Device]:
+    devices = _rows(data)
     if not any(device.seed for device in devices):
         raise ValueError("at least one seed is required")
     return devices

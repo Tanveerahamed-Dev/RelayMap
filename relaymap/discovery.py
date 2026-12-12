@@ -1,0 +1,125 @@
+"""Choose among pre-approved IPs. Observations never introduce new destinations."""
+
+import ipaddress
+from collections import Counter
+
+from .endpoint import _mac
+from .facts import observed, peers
+from .inventory import DEFAULT_VIA
+from .routing import selectors, terminal_route
+
+MAX_REASONS = 8
+
+
+def _address(value):
+    if not isinstance(value, str) or "%" in value:
+        return None
+    try:
+        ip = ipaddress.ip_address(value)
+    except ValueError:
+        return None
+    if ip.is_unspecified or ip.is_multicast or ip.is_link_local or ip.is_loopback:
+        return None
+    return str(ip)
+
+
+def _values(value):
+    return value if isinstance(value, list) else [value]
+
+
+def _evidence(device, enabled):
+    if enabled & {"lldp", "cdp"}:
+        for row, ref in observed(device, "lldp", "cdp"):
+            name = row.get("neighbor_name") or row.get("neighbor")
+            for column in ("mgmt_address", "management_ip", "management_ipv6"):
+                if row.get(column):
+                    yield ref["dataset"], row[column], ref, name, column
+    if enabled & {"bgp", "ospf", "eigrp"}:
+        for peer in peers(device):
+            rule = peer["protocol"].lower()
+            if rule in enabled:
+                yield rule, peer["peer"], peer, None, None
+    if enabled & {"arp", "ipv6_neighbors"}:
+        for row, ref in observed(device, "arp", "ipv6_neighbors"):
+            if ref["dataset"] not in enabled:
+                continue
+            mac = _mac(row.get("mac_address"))
+            if not mac or mac == "00:00:00:00:00:00" or int(mac[:2], 16) & 1:
+                continue
+            for column in ("ip_address", "ipv6_address", "address"):
+                if row.get(column):
+                    yield ref["dataset"], row[column], ref, None, column
+    if "route_next_hop" in enabled:
+        for row, ref in observed(device, "routes", "route_detail"):
+            if terminal_route(device["platform"], row):
+                continue
+            hops, _ = selectors(device["platform"], row)
+            for via in _values(hops):
+                yield "route_next_hop", via, ref, None, None
+
+
+class Eligibility:
+    """A target defines its own eligible evidence. No fallbacks or DNS matching."""
+
+    def __init__(self, devices):
+        self.by_host = {d.host: d for d in devices if not d.seed}
+        self.names = {d.name.casefold(): d.host for d in devices}
+        self.rules = {d.host: frozenset(d.via or DEFAULT_VIA) for d in self.by_host.values()}
+        self.enabled = {key for choices in self.rules.values() for key in choices}
+
+    def decisions(self, record):
+        if record["depth"] is None or not self.enabled:
+            return
+        for rule, value, ref, name, column in _evidence(record, self.enabled):
+            address = _address(value)
+            if address not in self.rules or rule not in self.rules[address] or record["host"] == address:
+                continue
+            conflict = bool(name and self.names.get(name.casefold(), address) != address)
+            evidence = {key: ref[key] for key in ("device", "dataset", "row", "sha256")}
+            evidence.update(via=rule, field=column, depth=record["depth"], conflict=conflict)
+            yield address, evidence
+
+    def accepted(self, record):
+        return {address for address, evidence in self.decisions(record) if not evidence["conflict"]}
+
+
+def trail(devices, records, *, recovery=False):
+    """Recompute the first eligible round and keep bounded provenance for each target."""
+    policy = Eligibility(devices)
+    causes = {addr: [] for addr in policy.by_host}
+    conflicts = Counter()
+    totals = Counter()
+    earliest = {}
+    for source in records:
+        for address, proof in policy.decisions(source):
+            if proof["conflict"]:
+                conflicts[address] += 1
+                continue
+            level = proof["depth"] + 1
+            if address not in earliest or level < earliest[address]:
+                earliest[address] = level
+                causes[address].clear()
+                totals[address] = 0
+            if earliest[address] == level:
+                totals[address] += 1
+                if len(causes[address]) < MAX_REASONS:
+                    causes[address].append(proof)
+    result = []
+    for device, record in zip(devices, records, strict=True):
+        expected = 0 if device.seed else earliest.get(device.host)
+        actual = record["depth"]
+        if actual != expected and not recovery:
+            raise ValueError("recorded discovery round lacks matching eligibility evidence")
+        if device.seed:
+            reason = "seed"
+        elif actual is None:
+            reason = "not_observed" if expected is None else "interrupted"
+        elif actual != expected:
+            reason = "unverified_origin"
+        else:
+            reason = "observed"
+        result.append({"device":device.name, "host":device.host, "round":actual+1 if actual is not None else None,
+                       "reason":reason, "eligible_via":[] if device.seed else list(device.via or DEFAULT_VIA),
+                       "conflicts":conflicts[device.host], "eligible_rows":totals[device.host],
+                       "evidence":causes.get(device.host,[])})
+    return result

@@ -1,0 +1,7 @@
+name,host,platform,datasets,seed,via
+core-01,192.0.2.1,cisco_nxos,version|arp|bgp|interfaces|inventory|lldp|mac|ospf|ports|routes|vlans,true,
+border-01,192.0.2.21,arista_eos,version|arp|bgp|hostname|interfaces|lldp|ospf|routes,false,bgp|ospf|route_next_hop
+lab-01,192.0.2.31,juniper_junos,version|arp|interfaces|inventory|lldp,false,
+floor-01,192.0.2.11,cisco_ios,version|arp|interfaces|inventory|lldp|lldp_summary|mac|ports|vlans,false,arp
+floor-02,192.0.2.12,cisco_ios,version|arp|interfaces|inventory|lldp|lldp_summary|mac|ports|vlans,false,
+floor-03,192.0.2.13,cisco_ios,version|arp|interfaces|inventory|lldp|lldp_summary|mac|ports|vlans,false,

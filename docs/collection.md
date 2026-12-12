@@ -9,8 +9,8 @@ The [IP Fabric discovery overview](https://docs.ipfabric.io/main/overview/How_Di
 1. Validate every device before opening a session. Reject duplicate names or addresses, unknown fields, unsupported platform and dataset pairs, nonliteral hosts and invalid ports. Print the plan with `relaymap plan INVENTORY`.
 2. Process seeds concurrently. One device’s commands run sequentially in inventory order. [Session controls](sessions.md) and [optional HTTPS adapters](vendor-api.md) have separate evidence contracts. Store received response body bytes after removing the matching prompt and exact leading command echo. No general terminal cleaning runs on the stored bytes.
 3. Apply the selected template and format checks. Preserve original lowercase template keys, lists and missing values. A parser refusal retains the response digest and leaves no parsed rows. A failed exchange without a complete response has no body digest. An unsuccessful session setup marks all commands skipped. A fatal exchange skips remaining work for that device.
-4. Start another round only for newly observed management IPs present in the inventory. Unobserved non-seeds are skipped. Empty, missing and rejected responses cannot identify eligible peers.
-5. Save one journal per completed device. Build a snapshot in inventory order, compute directed LLDP/CDP observations, render the offline report and publish the checksum last. The order in the progress display follows device completion time.
+4. Start another round only for previously unprocessed inventory IPs matching the selected [discovery criteria](discovery.md). Unobserved non-seeds are skipped. Empty, missing and rejected responses cannot identify eligible peers.
+5. Checkpoint completed command prefixes, then publish the [device journal](recovery.md). Build a snapshot in inventory order, compute directed LLDP/CDP observations, render the offline report and publish the checksum last. The order in the progress display follows device completion time.
 6. Before analysis, re-read the plan and journals, hash each saved response, reparse it and compare generated data. Report verification also checks the HTML bytes. Replay makes no device connections.
 
 | File | Use |
@@ -20,7 +20,8 @@ The [IP Fabric discovery overview](https://docs.ipfabric.io/main/overview/How_Di
 | `raw/<index>-<dataset>.json` | Validated vendor API response envelope, if applicable |
 | `raw/<index>-paging.bin` | Terminal setup response when requested and received |
 | `journal/<index>.json` | Completion record with command, status, time and digest per request |
-| `snapshot.json` | Materialized results, coverage, rows and directed observations |
+| `tables/*.json.gz` | Large parsed tables stored in verified [pages](large-tables.md) |
+| `snapshot.json` | Coverage, inline rows, page references, discovery and directed observations |
 | `snapshot.sha256` | SHA-256 of the materialized snapshot |
 | `report.html` | Self-contained view of the parsed snapshot |
 
@@ -72,5 +73,5 @@ An earlier stalled-PTY test exposed a timeout misclassified as a disconnect. The
 
 - Validate prompt framing, terminal dimensions, authorization, paging and timeouts on the exact target releases. Prompt recognition and table completeness are heuristic.
 - Compare sanitized raw responses with the rows and directional links, including inconsistent counts and duplicate identities. A result describes the supplied evidence only.
-- Measure memory and disk on representative inventories. The current implementation holds parsed rows in memory and caps the serialized snapshot at 128 MiB. Maximum worker and inventory settings are input limits, not measured capacity.
+- Measure memory and disk on representative inventories. The current implementation caps the serialized manifest at 128 MiB and moves large address and route tables to disk. See [memory and storage limits](large-tables.md). Maximum worker and inventory settings are input limits, not measured capacity.
 - Unimplemented areas include private appliance compatibility, non-CLI cloud API collectors, distributed workers, broader technology and vendor coverage, scheduled service operation and end-to-end forwarding simulation.

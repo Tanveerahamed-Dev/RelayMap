@@ -31,6 +31,14 @@ def exercise(browser, folder, width, height):
 
     assert page.locator("#snapshotId").inner_text() == receipt["current"]["id"]
     assert page.locator("#views button").count() == 16
+    page.locator("#table").get_by_text("border-01", exact=True).first.click()
+    proof = page.locator("#discoveryProof")
+    proof.wait_for()
+    assert "Round 2" in proof.inner_text() and "core-01" in proof.inner_text()
+    proof.get_by_role("button").first.click()
+    assert page.locator("#modalTitle").inner_text() == "core-01"
+    assert page.locator("#detail tbody tr").count() == 1
+    page.keyboard.press("Escape")
     for key, expected in {"inventory": 6, "connections": 6, "gaps": 2, "interfaces": 32,
                           "addresses": 8, "components": 6, "peers": 4, "neighbors": 9,
                           "review": 3, "checks": 6, "changes": 51, "search": 97}.items():

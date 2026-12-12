@@ -40,6 +40,8 @@ def _routes(device, result):
 def _project(snapshot, checks):
     data = legacy_report._project(snapshot)
     data.update(_select(snapshot, "schema original_source recovered_from"))
+    if snapshot.get("schema") == 3:
+        data["discovery"] = snapshot.get("discovery", [])
     if snapshot.get("continuation"):
         parent = snapshot["continuation"]
         data["continuation"] = {

@@ -8,9 +8,12 @@ from pathlib import Path
 from .catalog import COMMANDS, DEFAULT_DATASETS
 from .inventory import (
     API_PROFILES,
+    DEFAULT_VIA,
     DETECTABLE,
     PAGING,
     SHARED,
+    VIA,
+    draft_device,
     inventory,
     read_file,
     read_json,
@@ -18,7 +21,7 @@ from .inventory import (
 from .storage import local_folder
 
 REQUIRED = {"name", "host", "platform"}
-OPTIONAL = {"transport", "port", "seed", "disable_paging", "confirm_platform", "datasets"}
+OPTIONAL = {"transport", "port", "seed", "disable_paging", "confirm_platform", "datasets", "via"}
 
 
 def read_inventory(path):
@@ -44,8 +47,9 @@ def read_inventory(path):
                 if not record["port"].isascii() or not record["port"].isdecimal() or len(record["port"]) > 5:
                     raise ValueError(f"invalid TCP port in CSV row {index}")
                 record["port"] = int(record["port"])
-            if "datasets" in record:
-                record["datasets"] = [key.strip() for key in record["datasets"].split("|")]
+            for key in ("datasets", "via"):
+                if key in record:
+                    record[key] = [part.strip() for part in record[key].split("|")]
             output.append(record)
     except (UnicodeError, csv.Error):
         raise ValueError("invalid UTF-8 inventory CSV") from None
@@ -74,10 +78,7 @@ class InventoryBook:
 
     def apply(self, record, index=None):
         """Allow a draft without seeds, but enforce full inventory rules at save."""
-        entry = inventory({"devices": [{**record, "seed": True}]})[0]
-        draft = {**entry.record(), "seed": record.get("seed", True)}
-        if type(draft["seed"]) is not bool:
-            raise ValueError("invalid seed")
+        draft = draft_device(record).record()
         for position, other in enumerate(self.rows):
             if position != index and (other["name"].casefold() == draft["name"].casefold()
                                       or other["host"] == draft["host"]):
@@ -153,6 +154,19 @@ def edit_inventory(parent, current=None):
         control = tk.Checkbutton(form, text=text, variable=flag, fg=navy, bg="white", anchor="w")
         control.grid(row=i, columnspan=2, sticky="ew")
         toggles[key] = (flag, control)
+    toggles["seed"][1].grid_configure(columnspan=1)
+    evidence = {key: tk.BooleanVar(win, key in DEFAULT_VIA) for key in VIA}
+    via_button = ttk.Menubutton(form, text="Evidence sources")
+    via_menu = tk.Menu(via_button, tearoff=False)
+    via_button.configure(menu=via_menu)
+    via_button.grid(row=5, column=1, sticky="e")
+    for key in VIA:
+        via_menu.add_checkbutton(label=key.upper().replace("_", " "), variable=evidence[key])
+
+    def eligibility(*_):
+        via_button.configure(state="disabled" if toggles["seed"][0].get() else "normal")
+
+    toggles["seed"][0].trace_add("write", eligibility)
     top = tk.Frame(form, bg="white")
     top.grid(row=8, columnspan=2, sticky="ew", pady=(7, 5))
     tk.Label(top, text="Datasets", bg="white", fg=navy, font=("Segoe UI", 10, "bold")).pack(side="left")
@@ -220,6 +234,8 @@ def edit_inventory(parent, current=None):
         values["host"].set("")
         values["platform"].set("cisco_ios")
         toggles["seed"][0].set(True)
+        for key, flag in evidence.items():
+            flag.set(key in DEFAULT_VIA)
         profile()
         apply_button.configure(text="Add device")
         inputs["name"].focus_set()
@@ -238,6 +254,8 @@ def edit_inventory(parent, current=None):
             value.set(str(entry[key]))
         for key, (flag, _) in toggles.items():
             flag.set(entry[key])
+        for key, flag in evidence.items():
+            flag.set(key in entry.get("via", DEFAULT_VIA))
         select_tables(entry["datasets"])
         apply_button.configure(text="Apply changes")
 
@@ -258,6 +276,10 @@ def edit_inventory(parent, current=None):
         row["port"] = int(row["port"])
         row["datasets"] = [names[i] for i in choices.curselection()]
         row.update({k: v[0].get() for k, v in toggles.items()})
+        if not row["seed"]:
+            choices_via = [key for key, flag in evidence.items() if flag.get()]
+            if choices_via != list(DEFAULT_VIA):
+                row["via"] = choices_via
         try:
             book.apply(row, selected)
         except ValueError as exc:

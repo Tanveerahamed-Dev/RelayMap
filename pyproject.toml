@@ -22,7 +22,7 @@ package-dir = {relaymap_examples = "examples/demo", relaymap_lab = "examples/lab
 [tool.setuptools.package-data]
 relaymap = ["ui/*.css", "ui/*.js", "ui/*.html"]
 relaymap_examples = ["inventory.json", "responses/*/*.txt", "README.md"]
-relaymap_lab = ["inventory.json", "checks.json", "before/*/*.txt", "after/*/*.txt", "*.md"]
+relaymap_lab = ["inventory.json", "checks.json", "discovery.csv", "before/*/*.txt", "after/*/*.txt", "*.md"]
 
 [tool.setuptools.data-files]
 "share/relaymap/ntc-templates" = ["third_party/ntc-templates/LICENSE", "third_party/ntc-templates/NOTICE"]

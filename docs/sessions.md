@@ -1,6 +1,6 @@
 # Session evidence and identification
 
-Use `relaymap connections RUN` for the session outcome and the individual command gaps. The inventory is a list of explicitly scoped literal IPs, never a network range. `seed` defaults to true. A record with `seed` set to false is eligible only after a parsed neighbor advertises that address. Names and candidate aliases do not authorize connections.
+Use `relaymap connections RUN` for the session outcome and the individual command gaps. The inventory is a list of explicitly scoped literal IPs, never a network range. `seed` defaults to true. A non-seed is eligible only after an exact match from an [approved evidence source](discovery.md). Names and candidate aliases do not authorize connections.
 
 ## What happened on the device?
 
@@ -13,7 +13,7 @@ Use `relaymap connections RUN` for the session outcome and the individual comman
 | `elapsed_ms` | Monotonic elapsed time in milliseconds. Live command measurements include waiting for a response. Offline import values measure local work. |
 | `phase` | The collector separates a rejected CLI response, a parser refusal, a transport failure and a skipped selection. |
 
-A failed login skips **all** selected commands. The same error can explain multiple gaps but is counted once in the device list. A committed response can still fail parsing. Session setup is recorded separately from dataset commands. Version 0.1 snapshots lack delivery and timing evidence. Their attempt counts remain unknown.
+A failed login skips **all** selected commands. The same error can explain multiple gaps but is counted once in the device list. A committed response can still fail parsing. Session setup is recorded separately from dataset commands. Version 0.3 records incomplete handoffs separately. Carried transactions remain visible and are excluded from fresh connection totals. Version 0.1 snapshots lack delivery and timing evidence. Their attempt counts remain unknown.
 
 ## Optional platform identification
 

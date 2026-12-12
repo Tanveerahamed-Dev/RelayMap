@@ -13,12 +13,13 @@ from pathlib import Path
 from . import __version__
 from .acquire import acquire, digest, status, timestamp, uncollected
 from .catalog import parse
+from .discovery import Eligibility, trail
 from .inventory import Device, checked_subdir, inventory, read_file, read_json
 from .journal import OFFLINE, reconstruct
 from .pages import compact, manifest_value
 from .report import render
 from .storage import local_folder
-from .topology import links, neighbors
+from .topology import links
 from .transport import PINS_LIMIT, SSHSession
 from .vendor_api import APISession, tls_context
 
@@ -162,7 +163,11 @@ def _versions():
 
 
 def _build(plan, records, finished):
-    return {**plan, "finished": finished, "devices": records, "links": links(records)}
+    data = {**plan, "finished": finished, "devices": records, "links": links(records)}
+    if plan["schema"] == 3:
+        devices = inventory({"devices": plan["inventory"]})
+        data["discovery"] = trail(devices, records, recovery=plan["source"] == "recovery")
+    return data
 
 
 def _seal(out, snapshot):
@@ -215,12 +220,13 @@ def continuation(root, devices, *, expected=None, source=None, limit=None):
     # Every inherited non-seed must be justified by a prior complete device
     # transaction. Never allow an unsealed partial response to create scope.
     permitted = {d.host for d in devices if d.seed}
+    policy = Eligibility(devices)
     for level in sorted({r["depth"] for r in kept.values()}):
         batch = [r for r in kept.values() if r["depth"] == level]
         if any(r["host"] not in permitted for r in batch):
             raise ValueError("inherited discovery chain cannot be verified")
         for record in batch:
-            permitted.update(n["address"] for n in neighbors(record) if n["address"])
+            permitted.update(policy.accepted(record))
     info = {"parent_id": prior["id"], "parent_sha256": digest(encode(prior)),
             "original_source": prior["original_source"],
             "retained": {str(i): digest(encode(r)) for i, r in kept.items()}}
@@ -246,7 +252,7 @@ def _bounded_batch(pool, indices, workers, submit, stop):
 
 def run(devices: list[Device], source, out: Path, *, workers=4, limit=4 << 20, progress=None, stop=None,
         resume=None, expected=None):
-    """Process seeds first. Only a validated management IP may enable a non-seed."""
+    """Process seeds first. Evidence sources can select only listed non-seeds."""
     devices = inventory({"devices": [d.record() for d in devices]})
     if (type(workers) is not int or not 1 <= workers <= 32
             or type(limit) is not int or not 1 <= limit <= MAX_BODY):
@@ -281,6 +287,7 @@ def run(devices: list[Device], source, out: Path, *, workers=4, limit=4 << 20, p
     pending = set(range(len(devices)))
     records = [None] * len(devices)
     allowed = {d.host for d in devices if d.seed}
+    policy = Eligibility(devices)
     if stop is None:
         stop = threading.Event()
     depth = 0
@@ -308,7 +315,7 @@ def run(devices: list[Device], source, out: Path, *, workers=4, limit=4 << 20, p
                         estimated += len(encode(record))
                         if progress:
                             progress(index, record)
-                        allowed.update(n["address"] for n in neighbors(record) if n["address"])
+                        allowed.update(policy.accepted(record))
                 remaining = (i for i in batch if i not in kept)
                 for index, record in _bounded_batch(pool, remaining, workers, submit, stop):
                     records[index] = record
@@ -317,7 +324,7 @@ def run(devices: list[Device], source, out: Path, *, workers=4, limit=4 << 20, p
                         raise ValueError("snapshot exceeds manifest limit, split the inventory")
                     if progress:
                         progress(index, record)
-                    allowed.update(n["address"] for n in neighbors(record) if n["address"])
+                    allowed.update(policy.accepted(record))
                 if depth is not None:
                     depth += 1
         except BaseException:

@@ -122,8 +122,8 @@ def preview(plan):
         if index in plan.retained:
             lines.append(f"{device.name}   {device.host}   Retain previous transaction. No new session.")
             continue
-        label = "seed" if device.seed else "only if observed"
         plan_entry = device.preview()
+        label = "seed" if device.seed else "only via " + ", ".join(plan_entry["via"])
         lines.append(f"{device.name}   {device.host}   port {device.port}   {device.platform}   {label}   {device.transport}")
         if "https_post" in plan_entry:
             lines.append("    HTTPS POST " + plan_entry["https_post"] + " once per command")
