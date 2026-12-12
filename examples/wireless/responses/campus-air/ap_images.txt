@@ -1,0 +1,9 @@
+Total number of APs.............................. 4
+
+                                                 Predownload     Predownload                                  Flexconnect
+AP Name            Primary Image  Backup Image   Status          Version        Next Retry Time  Retry Count  Predownload
+------------------ -------------- -------------- --------------- -------------- ---------------- ------------ --------------
+atrium-01          8.5.161.0      0.0.0.0        None            None           NA               NA
+library-02         8.5.161.0      0.0.0.0        None            None           NA               NA
+theatre-03         8.5.161.0      0.0.0.0        None            None           NA               NA
+annex-05           8.5.161.0      0.0.0.0        None            None           NA               NA

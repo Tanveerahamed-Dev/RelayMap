@@ -11,6 +11,23 @@ def _ip(value):
         return None
 
 
+def _s300_cell(parts, width):
+    """Only join wrapped cells at the observed fixed-width boundary.
+
+    The pinned template returns lists for a single Port ID or System Name.
+    Its optional unmatched group can also become the literal string 'None'.
+    Retain the original list on the result row even when the join is unsafe.
+    """
+    if not isinstance(parts, list) or not parts:
+        return ""
+    if any(not isinstance(p, str) or p == "None" or not p.isascii() or
+           not p.isprintable() or not 0 < len(p) <= width or " " in p for p in parts):
+        return ""
+    if any(len(p) != width for p in parts[:-1]):
+        return ""
+    return "".join(parts)
+
+
 def neighbors(device):
     # Summary joins require exact reported system and remote port labels. A
     # truncated name, repeated row or different port is not sufficient evidence.
@@ -29,6 +46,9 @@ def neighbors(device):
             remote = row.get("neighbor_port_id") or row.get("neighbor_interface")
             address = _ip(row.get("mgmt_address")) or _ip(row.get("management_ip")) or _ip(row.get("management_ipv6"))
             reported = row.get("neighbor_name") or row.get("neighbor") or ""
+            if device.get("platform") == "cisco_s300" and result["dataset"] == "lldp":
+                remote = _s300_cell(remote, 13)
+                reported = _s300_cell(reported, 17)
             local = row.get("local_interface") or ""
             provenance = {}
             if "session" in device:

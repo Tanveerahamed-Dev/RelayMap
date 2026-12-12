@@ -1,0 +1,7 @@
+IP ARP table
+
+  IP Address      MAC Address       Type    Port
+  --------------- ----------------- ------- ----
+  192.0.2.31      020000-000031     dynamic 2
+  192.0.2.32      020000-000032     dynamic 3
+  192.0.2.33      020000-000033     dynamic 1

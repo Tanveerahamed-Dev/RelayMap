@@ -9,6 +9,10 @@ def prefix(platform, row):
     """A missing mask never implies /32. The XR profile has no per-prefix route table."""
     if platform == "cisco_asa":
         return ipaddress.IPv4Network((row["network"], row["netmask"]))
+    if platform == "hp_procurve":
+        if "/" not in row["destination"]:
+            raise ValueError("missing_prefix_length")
+        return ipaddress.IPv4Network(row["destination"])
     if platform in {"fortinet", "huawei_vrp"}:
         address = row["destination"]
         if "/" in address:
@@ -56,6 +60,8 @@ def terminal_route(platform, row):
         return {"direct": "connected_route", "local": "local_route"}.get(row["protocol"])
     if platform == "huawei_vrp" and row["protocol"] == "Direct":
         return "connected_route"
+    if platform == "hp_procurve" and row["type"].casefold()=="connected":
+        return "connected_route"
     if platform == "fortinet" and row["type"] == "C":
         return "connected_route"
     return None
@@ -69,6 +75,8 @@ def selectors(platform, row):
         return row["gateway"], row["interface"]
     if platform == "huawei_vrp":
         return row["next_hop"], row["interface"]
+    if platform == "hp_procurve":
+        return row.get("gateway"),None
     if platform == "aruba_aoscx":
         return None, row["interface"]
     if platform == "arista_eos":

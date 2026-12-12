@@ -14,6 +14,7 @@ from .meraki_contract import DATASETS, FIELDS, PROFILE
 from .refresh import context, retained_names
 from .scopes import name_of, route_command
 from .topology import circuits
+from .wireless import wireless_facts
 
 OPERATORS = {"equals", "not_equals", "contains", "one_of", "at_least", "at_most"}
 
@@ -145,7 +146,7 @@ def _ref(row):
     return {k: row[k] for k in ("device", "dataset", "row", "sha256")}
 
 
-def assurance(snapshot, facts=None):
+def assurance(snapshot, facts=None, *, wireless=None):
     """Review candidates. This is separate from explicit operator rules."""
     if facts is None:
         facts = inventory_facts(snapshot)
@@ -155,6 +156,8 @@ def assurance(snapshot, facts=None):
     for asset in facts["identity_review"]:
         issues.append({"check": asset["kind"], "devices": asset["devices"], "subject": asset["value"],
                        "detail": asset["scope"], "evidence": []})
+    wireless = wireless_facts(snapshot, wired=False) if wireless is None else wireless
+    issues.extend(wireless["review"])
     for d in snapshot["devices"]:
         for r in d["results"]:
             counts[r["status"]] += 1

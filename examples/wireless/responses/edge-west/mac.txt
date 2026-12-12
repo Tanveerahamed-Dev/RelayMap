@@ -1,0 +1,7 @@
+Flags: I - Internal usage VLAN
+Aging time is 300 sec
+
+    Vlan          Mac Address         Port       Type
+------------ --------------------- ---------- ----------
+    17         02:00:00:00:00:33      gi2      dynamic
+    17         02:00:00:00:00:34      gi3      dynamic

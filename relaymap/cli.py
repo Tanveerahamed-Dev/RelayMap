@@ -35,7 +35,14 @@ from .paths import adjacency, route_candidates
 from .preflight import inspect_local
 from .refresh import assert_lineage, context, coverage, freshness, previous
 from .refresh import prepare as refresh_selection
-from .workspace import build_lab, build_routing_demo, build_workspace
+from .wireless import TABLES as WIRELESS_TABLES
+from .wireless import wireless_facts
+from .workspace import (
+    build_lab,
+    build_routing_demo,
+    build_wireless_demo,
+    build_workspace,
+)
 
 
 def _parents(parser):
@@ -101,6 +108,11 @@ def _parser():
     routing = sub.add_parser("routing-demo", help="exercise two overlapping IPv4 routing scopes offline")
     routing.add_argument("--out", type=Path, required=True)
     routing.add_argument("--accounts",action="store_true",help="include example labels and login methods, still offline")
+    wifi = sub.add_parser("wireless-demo", help="replay a simulated AireOS and wired campus offline")
+    wifi.add_argument("--out", type=Path, required=True)
+    wifi = sub.add_parser("wireless", help="inspect captured AireOS access points, WLANs and controller ports")
+    wifi.add_argument("snapshot", type=Path)
+    wifi.add_argument("--table", choices=WIRELESS_TABLES)
     report = sub.add_parser("workspace", help="make an offline analysis workspace from verified inputs")
     report.add_argument("current", type=Path)
     report.add_argument("--before", type=Path, help="optional baseline snapshot folder")
@@ -328,6 +340,17 @@ def _execute(args):
                                                        if r["basis"]!="retained") else 0
     if args.action == "routing-demo":
         return _summary(args.out,build_routing_demo(args.out,accounts=args.accounts))
+    if args.action == "wireless-demo":
+        return _summary(args.out, build_wireless_demo(args.out))
+    if args.action == "wireless":
+        snap = verify(args.snapshot)
+        wireless = wireless_facts(snap)
+        payload = wireless if not args.table else {args.table: wireless[args.table]}
+        if args.table in {"wired", "access_points"}:
+            payload["wired_summary"] = wireless["wired_summary"]
+        _print({"snapshot": snap["id"], "source": snap["source"], **context(snap), **payload})
+        return 2 if (not wireless["controllers"] or connections(snap)["incomplete"]
+                     or payload.get("wired_summary", {}).get("truncated")) else 0
     if args.action == "discovery":
         snap = verify(args.snapshot)
         if "discovery" not in snap:

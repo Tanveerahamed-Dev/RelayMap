@@ -13,7 +13,7 @@ from contextlib import contextmanager, suppress
 from pathlib import Path
 
 from .catalog import COMMANDS, PAGER
-from .inventory import PAGING, read_file
+from .inventory import DETECTABLE, PAGING, SHARED, read_file
 from .scopes import route_command
 
 
@@ -26,8 +26,14 @@ class TransportError(Exception):
 
 
 # Interactive CLI framing is a heuristic. Require the same final, isolated prompt
-# as the login exchange, then wait for silence. No probing or pagination keys.
+# or the next ExtremeXOS line number, then wait for silence. No probes or keys.
 _PROMPT = re.compile(rb"(?:[A-Za-z0-9_][A-Za-z0-9_./:@-]{0,190} ?[#>]|<[A-Za-z0-9_.:/-]{1,190}>)")
+_EXOS = re.compile(rb"((?:\* )?[A-Za-z0-9_][A-Za-z0-9_.:-]{0,127})\.([1-9][0-9]{0,8}) ([#>=])")
+_PROFILE_PROMPTS = {
+    "cisco_wlc_ssh": re.compile(rb"\((?:Cisco Controller|[A-Za-z0-9_.-]{1,64})\) >"),
+    "aruba_os": re.compile(rb"\([A-Za-z0-9_.-]{1,64}\) \[[A-Za-z0-9_./:-]{1,128}\] #"),
+    "extreme_exos": _EXOS,
+}
 _QUIET = 0.1
 PINS_LIMIT = 8 << 20
 _APPROVED = frozenset(PAGING.values()).union(*(c.values() for c in COMMANDS.values()))
@@ -105,16 +111,25 @@ def _pins(ssh, filename, target):
     return pins
 
 
-def _read(channel, limit, deadline, expected=None):
+def _matches_prompt(prompt, expected, profile):
+    if expected is None:
+        extra = _PROFILE_PROMPTS.get(profile)
+        return bool(_PROMPT.fullmatch(prompt) or (extra and extra.fullmatch(prompt)))
+    if profile == "extreme_exos" and (previous := _EXOS.fullmatch(expected)):
+        current = _EXOS.fullmatch(prompt)
+        return bool(current and previous[1] == current[1] and previous[3] == current[3]
+                    and int(current[2]) == int(previous[2]) + 1)
+    return prompt == expected
+
+
+def _read(channel, limit, deadline, expected=None, profile=None):
     data = bytearray()
     while True:
         # Bound the prompt check even for a very long, unterminated line.
         tail = data[-512:].rstrip(b" \t\r\n")
         start = max(tail.rfind(b"\r"), tail.rfind(b"\n")) + 1
         prompt = bytes(tail[start:])
-        matched = (start or len(data) <= 512) and (
-            prompt == expected if expected is not None else _PROMPT.fullmatch(prompt)
-        )
+        matched = (start or len(data) <= 512) and _matches_prompt(prompt, expected, profile)
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             raise TransportError("timeout")
@@ -169,7 +184,17 @@ class SSHSession:
         self._identity=identity
         self._marker=password.encode("utf-8") if password else None
         self._timeout, self._limit = timeout, max_bytes
-        self._approved = _APPROVED.union(route_command(routing_profile,key) for key in route_keys)
+        self._profile = routing_profile
+        fixed = _APPROVED
+        if routing_profile == "auto":
+            fixed = frozenset(COMMANDS[p][key] for p in DETECTABLE for key in SHARED)
+        elif routing_profile is not None:
+            if routing_profile not in COMMANDS:
+                raise TransportError("invalid_settings")
+            fixed = frozenset(COMMANDS[routing_profile].values())
+            if routing_profile in PAGING:
+                fixed = fixed.union([PAGING[routing_profile]])
+        self._approved = fixed.union(route_command(routing_profile,key) for key in route_keys)
         self._login_timeout = self._timeout if login_timeout is None else login_timeout
         if type(self._login_timeout) not in (float, int) or not 0 < self._login_timeout <= 86400:
             raise TransportError("invalid_settings")
@@ -273,7 +298,7 @@ class SSHSession:
             channel.get_pty(width=256, height=1000)
             channel.invoke_shell()
             self.stage = "prompt"
-            self._prompt, _ = _read(channel, self._limit, deadline)
+            self._prompt, _ = _read(channel, self._limit, deadline, profile=self._profile)
         self.stage = "ready"
         return self
 
@@ -295,7 +320,7 @@ class SSHSession:
             self._channel.sendall(wire + b"\n")
             self.sent = "sent"
             self.stage = "response"
-            _, body = _read(self._channel, self._limit, deadline, self._prompt)
+            self._prompt, body = _read(self._channel, self._limit, deadline, self._prompt, self._profile)
             # Remove only an exact first-line echo. Preserve response spacing,
             # undecodable bytes, and line endings for independent replay.
             echo = re.match(rb"(?:\r\r?\n|\r|\n)", body[len(wire):len(wire) + 3])

@@ -1,0 +1,18 @@
+LLDP Remote Device Information Detail
+
+  Local Port   : 1
+  ChassisType  : mac-address
+  ChassisId    : 020000-000022
+  PortType     : local
+  PortId       : gi1
+  SysName      : edge-west
+  System Descr : 24-Port 10/100 PoE Managed Switch
+  PortDescr    : gi1
+  Pvid         : 0
+
+  System Capabilities Supported  : bridge, router
+  System Capabilities Enabled    : bridge
+
+  Remote Management Address
+     Type    : ipv4
+     Address : 192.0.2.22

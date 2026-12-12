@@ -8,6 +8,7 @@ from importlib.resources import files
 import textfsm
 from textfsm import clitable
 
+from . import expanded, s300
 from .routing import prefix
 
 EXTENDED = {
@@ -257,6 +258,12 @@ SIGNATURES = {
 }
 
 
+EXTENDED.update(expanded.COMMANDS)
+DEFAULTS.update(expanded.DEFAULTS)
+SPECIAL.update(expanded.SPECIAL)
+SIGNATURES.update(expanded.GATES)
+
+
 def resources(platform, key):
     stems = SPECIAL.get((platform, key), (EXTENDED[platform][key].replace(" ", "_"),))
     return tuple(f"{platform}_{stem}.textfsm" for stem in stems)
@@ -279,9 +286,9 @@ def _validate_values(platform, key, rows):
             ipaddress.IPv4Address(row["neighbor_id"])
             ipaddress.IPv4Address(row.get("ip_address") or row["address"])
         if key == "bgp":
-            peer = row.get("bgp_neighbor") or row.get("bgp_neigh") or row.get("peer_ip")
+            peer = row.get("bgp_neighbor") or row.get("bgp_neigh") or row.get("peer_ip") or row.get("peer")
             ipaddress.ip_address(peer)
-        if key == "mac":
+        if key == "mac" and platform not in expanded.COMMANDS:
             mac = row.get("mac_address") or row["destination_address"]
             if not re.fullmatch(r"(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}|(?:[0-9a-f]{4}[.-]){2}[0-9a-f]{4}",
                                 mac, re.IGNORECASE):
@@ -314,6 +321,11 @@ def parse_table(platform, key, text):
     text = text.strip("\n")
     if not re.search(pattern, text, re.IGNORECASE | re.MULTILINE):
         raise ValueError("unrecognized_output")
+    if platform in expanded.COMMANDS:
+        expanded.accept_shape(platform,key,text)
+    vlan_cells = None
+    if (platform,key)==("cisco_s300","vlans"):
+        text, vlan_cells = s300.primary_rows(text)
     try:
         # The table class joins multi-template datasets through their declared keys.
         # Always specify exact resources, never an external index or a user path.
@@ -327,10 +339,14 @@ def parse_table(platform, key, text):
         raise ValueError("unrecognized_output") from None
     if not rows:
         raise ValueError("unrecognized_output")
+    if vlan_cells is not None:
+        s300.restore(rows,vlan_cells)
     if any(not row.get(field) for row in rows for field in required.split()):
         raise ValueError("incomplete_output")
     if key in {"version", "hostname", "uptime"} and len(rows) != 1:
         raise ValueError("ambiguous_output")
+    if platform in expanded.COMMANDS:
+        expanded.validate(platform,key,text,rows)
     if (platform, key) == ("cisco_nxos", "ospf"):
         totals = re.findall(r"Total number of neighbors:\s*(\d+)", text, re.IGNORECASE)
         counts = Counter((r["vrf"], r["ospf_pid"]) for r in rows)

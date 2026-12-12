@@ -1,0 +1,11 @@
+Redundancy Mode = SSO ENABLED
+                Local State = ACTIVE
+                 Peer State = STANDBY HOT
+                       Unit = Primary
+                    Unit ID = 02:00:00:00:00:20
+           Redundancy State = SSO
+               Mobility MAC = 02:00:00:00:00:20
+            Redundancy Port = UP
+            BulkSync Status = Complete
+Average Redundancy Peer Reachability Latency = 160 Micro Seconds
+Average Management Gateway Reachability Latency = 250 Micro Seconds

@@ -1,0 +1,6 @@
+Status and Counters - General System Information
+
+  System Name        : access-east
+  System Location    : Training campus
+  Software revision  : K.15.06.0017         Base MAC Addr      : 020000-000021
+  ROM Version        : K.15.29              Serial Number      : SIM0000021

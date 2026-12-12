@@ -1,0 +1,8 @@
+ Status and Counters - Port Status
+
+                   | Intrusion                           MDI  Flow
+  Port  Type       | Alert     Enabled Status Mode       Mode Ctrl
+  ----- ---------- + --------- ------- ------ ---------- ---- ----
+  1     10/100TX   | No        Yes     Up     100FDx     MDIX off
+  2     10/100TX   | No        Yes     Up     100FDx     MDIX off
+  3     10/100TX   | No        Yes     Up     100FDx     MDIX off

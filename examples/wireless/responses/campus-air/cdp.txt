@@ -1,0 +1,13 @@
+-------------------------
+Device ID: training-nexus.example(SIM00000001)
+Entry address(es):
+  IP address: 192.0.2.1
+Platform: N77-C7706,  Capabilities: Router Switch IGMP
+Interface: GigabitEthernet0/0/2,  Port ID (outgoing port): Ethernet1/15
+Holdtime : 155 sec
+
+Version :
+Cisco Nexus Operating System (NX-OS) Software, Version 6.2(10)
+
+Advertisement version: 2
+Duplex: Full

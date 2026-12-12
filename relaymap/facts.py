@@ -18,6 +18,20 @@ VERSION_FIELDS = {
     "fortinet": ("hostname", "version", None, "serial_number"),
     "paloalto_panos": ("hostname", "os", "model", "serial"),
     "aruba_aoscx": ("hostname", "version", "product", "serial"),
+    "cisco_s300": (None,"sw_version",None,None),
+    "checkpoint_gaia":(None,"version",None,None),
+    "brocade_fastiron":(None,"sw_version","model","serial"),
+}
+
+IDENTITY_INPUTS = {
+    ("cisco_wlc_ssh","system"): ("system_name","product_version",None,None),
+    ("cisco_wlc_ssh","inventory"): (None,None,"pid","sn"),
+    ("hp_procurve","system"): ("name","software_version",None,"serial"),
+    ("aruba_os","inventory"): (None,None,None,"system_serial"),
+    ("checkpoint_gaia","inventory"): (None,None,"model","serial"),
+    ("cisco_s300","system"): ("hostname",None,None,None),
+    ("alcatel_aos","system"): ("name",None,None,None),
+    ("alcatel_aos","inventory"): (None,None,"model_name","serial_number"),
 }
 
 # Label, administrative indication, link, protocol, addresses. Preserve the
@@ -39,6 +53,21 @@ INTERFACE_FIELDS = {
     ("arista_eos", "interface_detail"): ("interface", None, "link_status", "protocol_status", ("ip_address",)),
     ("cisco_nxos", "interface_detail"): ("interface", "admin_state", "link_status", None, ("ip_address",)),
     ("cisco_nxos", "ip_interfaces"): ("interface", "status", "link", "proto", ("ip_address",)),
+    ("cisco_wlc_ssh","interfaces"):("name",None,None,None,("ip_address",)),
+    ("cisco_wlc_ssh","port_summary"):("port","admin_mode","link_status",None,()),
+    ("hp_comware","ip_interfaces"):("interface",None,"line_status","protocol_status",("ip_address",)),
+    ("hp_comware","interfaces"):("interface",None,"line_status","protocol_status",("ip_address",)),
+    ("hp_procurve","ip_interfaces"):("vlan_name",None,None,None,("ip_address",)),
+    ("hp_procurve","ports"):("port","enabled","status",None,()),
+    ("aruba_os","interfaces"):("interface","admin",None,"protocol",("ip_address",)),
+    ("checkpoint_gaia","interfaces"):("interface","state","link_state",None,("ipv4_address","ipv6_address")),
+    ("extreme_exos","interfaces"):("interface","admin_state","link_state",None,()),
+    ("cisco_s300","interfaces"):("port",None,"linkstate",None,()),
+    ("cisco_s300","ip_interfaces"):("interface",None,None,None,("ip",)),
+    ("alcatel_sros","interfaces"):("port_id","admin_state","link",None,()),
+    ("alcatel_aos","interfaces"):("port","admin_status","status",None,()),
+    ("alcatel_aos","port_states"):("port","admin_status","link_status",None,()),
+    ("brocade_fastiron","interfaces"):("interface",None,"intstate","protostate",()),
     **{(name, "ports"): ("port", None, "status", None, ())
        for name in ("cisco_ios", "cisco_nxos", "arista_eos")},
 }
@@ -54,6 +83,7 @@ BGP_FIELDS = {
     "cisco_asa": ("bgp_neigh", "neigh_as", "state_pfxrcd"),
     "fortinet": ("bgp_neigh", "neigh_as", "state_pfxrcd"),
     "paloalto_panos": ("bgp_neighbor", "neighbor_as", None),
+    "hp_comware":("peer","remote_asn","state"),
 }
 
 
@@ -92,14 +122,17 @@ def _serials(value):
 def identity(device):
     names, versions, models, serials, evidence = [], [], [], [], []
     profile = device["platform"]
-    for row, ref in observed(device, "version", "hostname", "inventory", "assigned"):
+    for row, ref in observed(device, "version", "hostname", "inventory", "assigned","system"):
         if profile == PROFILE and ref["dataset"] == "assigned":
             names.extend(_strings(row.get("name")))
             versions.extend(_strings(row.get("firmware")))
             models.extend(_strings(row.get("model")))
             serials.extend(_serials(row["serial"]))
-        elif ref["dataset"] == "version" and profile in VERSION_FIELDS:
-            name, version, model, serial = VERSION_FIELDS[profile]
+        elif (ref["dataset"] == "version" and profile in VERSION_FIELDS) or (profile,ref["dataset"]) in IDENTITY_INPUTS:
+            if (profile,ref["dataset"])==("checkpoint_gaia","inventory") and not row.get("platform"):
+                continue
+            name, version, model, serial = (VERSION_FIELDS[profile] if ref["dataset"]=="version"
+                                             else IDENTITY_INPUTS[profile,ref["dataset"]])
             names.extend(_strings(row.get(name)))
             versions.extend(_strings(row.get(version)))
             models.extend(_strings(row.get(model)))
@@ -120,6 +153,20 @@ def identity(device):
 def components(device):
     """Do not promote a module or transceiver serial to a unique chassis identifier."""
     for row, ref in observed(device, "inventory", "modules", "stack", "assigned"):
+        if device["platform"]=="hp_comware":
+            label=" ".join(_strings(row.get("slot_type"))+_strings(row.get("slot_id"))) or None
+            yield {**ref,"label":label,"part":_label(row.get("device_name")),"serials":_serials(row.get("device_serial_number"))}
+            continue
+        if device["platform"]=="aruba_os":
+            for label,part,key in (("System",None,"system_serial"),("CPU card","cpu_card_assembly","cpu_card_serial"),
+                                  ("Interface card","interface_card_assembly","interface_card_serial")):
+                if _serials(row.get(key)):
+                    yield {**ref,"label":label,"part":_label(row.get(part)),"serials":_serials(row.get(key))}
+            continue
+        if device["platform"]=="alcatel_aos":
+            yield {**ref,"label":_label(row.get("chassis_id")),"part":_label(row.get("model_name")),
+                   "serials":_serials(row.get("serial_number"))}
+            continue
         if ref["dataset"] == "assigned" and device["platform"] == PROFILE:
             yield {**ref,"label":row.get("name"),"part":row.get("model"),"serials":_serials(row["serial"])}
             continue
@@ -194,6 +241,10 @@ def peers(device):
             state = _label(row.get(state_key))
             if state_key in {"state_pfxrcd", "state_or_prefixes_received"} and state and state.isdecimal():
                 prefixes, state = state, None
+            elif device["platform"]=="hp_comware":
+                received=_label(row["prefixes_received"])
+                if received and received.isdecimal():
+                    prefixes=received
             elif device["platform"] == "arista_eos":
                 count = _label(row.get("state_pfxrcd"))
                 if count and count.isdecimal():

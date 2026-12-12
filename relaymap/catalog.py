@@ -326,6 +326,9 @@ def parse(platform: str, dataset: str, body: bytes) -> list[dict[str, object]]:
         diagnostic = re.sub(r"^ +Error-control: (?:on|off) *$", "", text, flags=re.MULTILINE)
     elif (platform, dataset) == ("huawei_vrp", "interfaces"):
         diagnostic = re.sub(r"^ +Error: \d+ *$", "", text, flags=re.MULTILINE)
+    elif (platform,dataset)==("alcatel_aos","interfaces"):
+        diagnostic = re.sub(r"^[ \t]+Error Frames[ \t]*:[ \t]*\d+(?:,[ \t]+Collisions[ \t]*:[ \t]*\d+,)?[ \t]*$",
+                            "",text,flags=re.MULTILINE)
     if _REJECTION.search(diagnostic):
         raise ValueError("command_rejected")
     if re.search(r"[\x00-\x08\x0b-\x1f\x7f]", text):

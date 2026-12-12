@@ -4,7 +4,7 @@ import ipaddress
 import re
 
 _MAC = re.compile(
-    r"[0-9a-f]{12}|(?:[0-9a-f]{4}\.){2}[0-9a-f]{4}|(?:[0-9a-f]{4}-){2}[0-9a-f]{4}|"
+    r"[0-9a-f]{12}|[0-9a-f]{6}-[0-9a-f]{6}|(?:[0-9a-f]{4}\.){2}[0-9a-f]{4}|(?:[0-9a-f]{4}-){2}[0-9a-f]{4}|"
     r"(?:[0-9a-f]{2}:){5}[0-9a-f]{2}|(?:[0-9a-f]{2}-){5}[0-9a-f]{2}",
     re.ASCII | re.IGNORECASE,
 )
@@ -67,7 +67,7 @@ def locate(snapshot, query: str) -> dict:
             continue
         arp.append({**source, "ip": row["ip_address"], "mac": address,
                     "vrf": row.get("vrf") or row.get("vpn_instance") or None,
-                    "interface": row.get("interface") or row.get("port_id") or None})
+                    "interface": row.get("interface") or row.get("port_id") or row.get("port") or None})
         if address:
             candidates.add(address)
         else:
@@ -75,8 +75,11 @@ def locate(snapshot, query: str) -> dict:
 
     port_keys = set()
     for source, row in _observations(snapshot, "mac", gaps):
-        address = _mac(row.get("destination_address") or row.get("mac_address"))
+        address = _mac(row.get("destination_address") or row.get("mac_address") or row.get("mac"))
         if address not in candidates:
+            continue
+        if row.get("address_not_valid"):
+            gaps.append({**source, "reason":"invalid_mac_observation"})
             continue
         ports = _ports(row)
         port_keys.update((source["device"], port) for port in ports)

@@ -1,10 +1,26 @@
 # RelayMap
 
-Collect a network snapshot from a defined inventory, inspect the evidence behind each table, and compare two runs offline. The collector supports 127 fixed platform and dataset combinations across ten device profiles, [named VRF routes](docs/routing-scopes.md) on three profiles and seven [Meraki Dashboard GET operations](docs/meraki.md). Device sessions use SSH or [Nexus NX-API and Arista eAPI over HTTPS](docs/vendor-api.md).
+Collect a network snapshot from a defined inventory, inspect the evidence behind each table, and compare two runs offline. The collector supports 196 fixed platform and dataset combinations across 20 device profiles, [named VRF routes](docs/routing-scopes.md) on three profiles and seven [Meraki Dashboard GET operations](docs/meraki.md). Device sessions use SSH or [Nexus NX-API and Arista eAPI over HTTPS](docs/vendor-api.md).
 
 **Status** — Independent implementation. Tested with local SSH and TLS simulators and pinned public parser fixtures. Physical-device compatibility, production scale and full IP Fabric parity remain unverified. The offline demo needs no appliance, credentials or production data.
 
-**New in 0.8** — [Review discovery history](docs/history.md) across multiple snapshots. Compare parsed rows, follow coverage gaps and recheck an original run before opening it. [Refresh selected devices](docs/refresh.md), assign read-only [account groups](docs/accounts.md), review the [discovery trail](docs/discovery.md), [recover interrupted work](docs/recovery.md) and [inspect large tables](docs/large-tables.md).
+**New in 0.9** — [Ten more collection profiles](docs/expanded.md) and a wireless inventory that links Cisco AireOS APs to image records, WLANs to logical interfaces and AP Ethernet addresses to captured switch observations.
+
+[Review history](docs/history.md) · [Refresh selected devices](docs/refresh.md) · [Assign account groups](docs/accounts.md) · [Follow discovery](docs/discovery.md) · [Recover interrupted work](docs/recovery.md) · [Inspect large tables](docs/large-tables.md)
+
+## Explore wireless and wired evidence
+
+In **Campus demo**, check **Explore wireless controllers and access points**, then click **Run wireless demo**. Open **Explore wireless** in the report and select `theatre-03`. Its Ethernet address appears in two switch tables. Inspect both records before making any claim about the physical connection.
+
+```powershell
+uv run --locked relaymap wireless-demo --out runs/wireless
+uv run --locked relaymap wireless runs/wireless --table review
+Invoke-Item -LiteralPath .\runs\wireless\report.html
+```
+
+The [simulated campus](examples/wireless/README.md) covers 24 responses, 55 parsed records and four wireless review items. A successful collection can still reveal inconsistent evidence.
+
+![Four AP summary rows and their image and switch evidence](docs/wireless.png)
 
 ## Explore five collection runs
 
@@ -90,6 +106,16 @@ A deliberate failed rule makes this lab return **exit code 3**. The [expected re
 | FortiGate | `fortinet` | 6 |
 | Palo Alto Networks PAN-OS | `paloalto_panos` | 6 |
 | Aruba AOS-CX | `aruba_aoscx` | 8 |
+| Cisco AireOS wireless controller | `cisco_wlc_ssh` | 11 |
+| HPE Comware | `hp_comware` | 10 |
+| HP ProCurve and ArubaOS-Switch | `hp_procurve` | 10 |
+| ArubaOS | `aruba_os` | 3 |
+| Check Point Gaia | `checkpoint_gaia` | 8 |
+| ExtremeXOS | `extreme_exos` | 3 |
+| Cisco S300 | `cisco_s300` | 8 |
+| Nokia SR OS | `alcatel_sros` | 3 |
+| Alcatel AOS | `alcatel_aos` | 8 |
+| Brocade FastIron | `brocade_fastiron` | 5 |
 
 Review the [base command references](docs/catalog.md), [extended commands and defaults](docs/profiles.md) and [session controls](docs/sessions.md). Defaults are intentionally smaller than the full set. For supported version transcripts the `auto` profile selects among the first four families. Review the [Nexus 9000 release caveat](docs/sessions.md#optional-platform-identification) before selecting a version command.
 
@@ -142,13 +168,14 @@ The `collect` command starts live collection. The default inventory uses one hid
 
 By default every listed device is a seed. With `"seed": false`, the default trigger is an observed LLDP or CDP management address equal to the listed IP. A target may explicitly opt into [routing or address-table evidence](docs/discovery.md). A name match alone cannot initiate a connection. Discovery never expands beyond the supplied IP list. A device that was never observed remains a visible gap.
 
-The SSH session expects a stable ASCII prompt ending in `#` or `>`. Prompt detection uses a brief quiet interval and can be fooled by prompt-like output. Pagination, a prompt change, a timeout or a disconnect can end the session. RelayMap only changes terminal paging if explicitly selected on a supported profile. It never enters enable mode, tries alternate accounts or sends guessed continuation keys. Inspect the [command coverage and parser limits](docs/catalog.md) before interpreting any absence.
+The SSH session expects a stable ASCII prompt or a [supported profile-specific prompt](docs/expanded.md#session-framing). Prompt detection uses a brief quiet interval and can be fooled by prompt-like output. Pagination, a prompt change, a timeout or a disconnect can end the session. RelayMap only changes terminal paging if explicitly selected on a supported profile. It never enters enable mode, tries alternate accounts or sends guessed continuation keys. Inspect the [command coverage and parser limits](docs/catalog.md) before interpreting any absence.
 
 ## Work with a snapshot
 
 | Task | CLI after `uv run --locked relaymap` |
 | --- | --- |
 | List supported platform and dataset names | `catalog` |
+| Inspect controller, AP, WLAN and switch observations | `wireless RUN [--table TABLE]` |
 | Build a local [discovery history](docs/history.md) | `history build FOLDER --out NEW` |
 | Verify the history and original data | `history verify HISTORY --source FOLDER` |
 | Find observations by exact name, serial or IP | `history trace HISTORY QUERY` |
@@ -189,7 +216,7 @@ Use a new output directory for each run. A plain import reads `FOLDER/<device na
 
 The raw response files, parsed values and generated HTML can contain sensitive network details. Restrict access to the output folder. RelayMap does not encrypt files at rest. The report embeds parsed data and hashes. Raw device text stays out of the HTML. Choose a matching local file to verify its SHA-256 before viewing a bounded preview.
 
-Device reports use a local plan, per-device journals, raw response bodies and SHA-256 digests. Dashboard runs retain selected native fields, request records and separate input and projection hashes. Replay checks the applicable version and parsing contract. Version 0.8 can verify earlier materials when their interpretation still matches exactly. Retain the reported snapshot digest separately when custody matters. Adjacent checksums alone cannot establish authenticity. Recovered journals lack a verified original seal.
+Device reports use a local plan, per-device journals, raw response bodies and SHA-256 digests. Dashboard runs retain selected native fields, request records and separate input and projection hashes. Replay checks the applicable version and parsing contract. Version 0.9 can verify earlier materials when their interpretation still matches exactly. Retain the reported snapshot digest separately when custody matters. Adjacent checksums alone cannot establish authenticity. Recovered journals lack a verified original seal.
 
 Comparison preserves duplicate rows and flags changed identity bindings and missing evidence separately. Volatile values such as ages and uptimes can appear as changes. A longest-prefix result describes captured routing information. It cannot prove packet delivery. A neighbor report describes one direction of observation.
 

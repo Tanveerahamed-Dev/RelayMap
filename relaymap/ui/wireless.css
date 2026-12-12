@@ -1,0 +1,27 @@
+.wifiBar,.wifiLaunch,.wifiSummary,.wifiProof {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.wifiBar {gap:5px;margin:0 0 15px;padding-bottom:7px;border-bottom:1px solid var(--line)}
+.wifiSection {background:transparent;border:1px solid transparent;border-radius:7px;font-size:13px;
+  padding:8px 12px;color:#365166;font-weight:620}
+.wifiSection:hover {background:#e8eff4}
+.wifiSection[aria-pressed=true] {border-color:#b0d8d1;background:#dff3ef;color:#075f54}
+.wifiLaunch {justify-content:space-between;border:1px solid #beddd9;padding:13px 18px;
+  background:linear-gradient(105deg,#e8f8f3,#f9fcfd);border-radius:12px;margin:0 0 20px}
+.wifiSummary {font-size:15px;font-weight:650;gap:14px}
+.wifiSummary svg {color:var(--sea)}
+.wifiSummary .sub {font-weight:450;color:#39586a}
+.wifiProof {padding:13px 0;gap:15px}
+.wifiProof .stack {padding-right:10px}
+#detail:has(.wifiProof) .localTable {padding:15px;margin:0}
+#detail:has(.wifiProof) .facts {margin-bottom:5px}
+@media(min-width:900px){
+  #detail:has(.wifiProof) .facts {grid-template-columns:18% 32% 18% 32%}
+  #detail:has(.wifiProof) .facts>* {padding:6px}
+}
+[data-view=wireless] .actions {flex-wrap:wrap}
+[data-view=wireless] .actions button {white-space:nowrap}
+@media(max-width:640px){
+  .wifiSection {padding:7px 8px;font-size:12px}
+  .wifiBar {gap:3px}
+  .wifiLaunch {padding:12px}
+  .wifiSummary {flex-wrap:nowrap}
+}

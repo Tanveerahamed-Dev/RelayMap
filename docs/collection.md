@@ -65,8 +65,9 @@ uv run --isolated --no-project --with playwright python tests/check_report_brows
 
 | Check | Evidence and remaining limits |
 | --- | --- |
-| Encrypted SSH loopback | Ten profiles returned 1,073 expected rows across 127 fixed selections. The same NX-OS and EOS fixtures were also delivered over loopback HTTPS. Neither establishes device compatibility. |
-| Parser corpus | 356 full examples matched pinned YAML, 21 were refused, and five separate excerpts passed. Wrong-dataset checks rejected 6,061 combinations. See the [original cases](catalog.md#reproduce-the-corpus-check) and [extended cases](profiles.md#what-was-checked). |
+| Encrypted SSH loopback | Twenty profiles returned 1,690 expected rows across 196 fixed selections. The same NX-OS and EOS fixtures were also delivered over loopback HTTPS. Neither establishes device compatibility. |
+| Parser corpus | 499 full examples matched pinned YAML directly. Two more S300 VLAN examples use [separately verified continuations](expanded.md#s300-vlan-continuations). Another 24 were refused and five separate excerpts passed. Wrong-dataset checks rejected 7,222 combinations. See the [original cases](catalog.md#reproduce-the-corpus-check) and [extended cases](profiles.md#what-was-checked). |
+| [Wireless and switching](expanded.md) | The 148 added full inputs were also replayed through the file collector. They produced 1,007 checked rows including nine S300 rows with restored suffixes, and three deliberate refusals. The separate campus demo includes a reciprocal wired link and eight wired matches for four APs. |
 | [Routing scopes](routing-scopes.md) | Each named request requires a matching inventory observation. Ten named route sections matched 105 rows. A section with no expected records remained unverified. |
 | [Selective refresh](refresh.md) | A 96-device synthetic file run replaced only two transactions, preserved 94 parent records and replayed 1,152,000 distinct MAC rows. A separate loopback test verified device and account selection. |
 | Recovery and evidence | A simulated interruption during the final checksum write is recoverable. Altered response bytes, parsed rows, journals and HTML are rejected by replay. |
@@ -79,4 +80,4 @@ An earlier stalled-PTY test exposed a timeout misclassified as a disconnect. The
 - Validate prompt framing, terminal dimensions, authorization, paging and timeouts on the exact target releases. Prompt recognition and table completeness are heuristic.
 - Compare sanitized raw responses with the rows and directional links, including inconsistent counts and duplicate identities. A result describes the supplied evidence only.
 - Measure memory and disk on representative inventories. The current implementation caps the serialized manifest at 128 MiB and moves large address and route tables to disk. See [memory and storage limits](large-tables.md). Maximum worker and inventory settings are input limits, not measured capacity.
-- Unimplemented areas include private appliance compatibility, non-CLI cloud API collectors, distributed workers, broader technology and vendor coverage, scheduled service operation and end-to-end forwarding simulation.
+- Unimplemented areas include private appliance compatibility, additional cloud API collectors beyond the selected Dashboard operations, distributed workers, broader technology and vendor coverage, scheduled service operation and end-to-end forwarding simulation.

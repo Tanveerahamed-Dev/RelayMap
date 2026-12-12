@@ -8,11 +8,13 @@ from . import legacy_report
 from .changes import changes
 from .checks import assurance, columns, evaluate, validate_rules
 from .connections import connections
+from .expanded import COMMANDS as EXPANDED
 from .facts import inventory_facts
 from .pages import PagedRows, route_index
 from .refresh import freshness
 from .scopes import decision, name_of
 from .topology import circuits
+from .wireless import wireless_facts
 
 # Keep the source of the immutable 0.1 report available for verification.
 _GRAPH = legacy_report._GRAPH
@@ -85,7 +87,10 @@ def _project(snapshot, checks):
         if raw.get("support"):
             link["support"] = _select(raw["support"], "dataset row sha256")
     facts = inventory_facts(snapshot)
-    report = assurance(snapshot, facts)
+    wireless = wireless_facts(snapshot)
+    if wireless["controllers"]:
+        data["wireless"] = wireless
+    report = assurance(snapshot, facts, wireless=wireless)
     sessions = connections(snapshot)
     for item in sessions["devices"]:
         if item["setup"] is not None:
@@ -145,6 +150,23 @@ def workspace(snapshot, baseline=None, *, checks=None):
             script += "\n"+_asset("receipts.js").replace("if (d.name!==name ||","if (snapshot.controller || d.name!==name ||")
         script += "\n"+_asset("refresh.js")
         style += "\n"+_asset("refresh.css")
+    if any(d["platform"] in EXPANDED for item in snapshots for d in item["devices"]):
+        # Preserve the original bytes for earlier releases' snapshot verifiers.
+        for old, replacement, expected in (
+            ("[a-f0-9]{12}|", "[a-f0-9]{12}|[a-f0-9]{6}-[a-f0-9]{6}|", 2),
+            ("mac(r.mac_address||r.destination_address)", "mac(r.mac_address||r.destination_address||r.mac)", 1),
+            ("port:r.interface||r.port_id}", "port:r.interface||r.port_id||r.port}", 1),
+            ("const ports=r.destination_port||r.ports", ("if (r.address_not_valid) {"
+             "gaps.push({...base,reason:'invalid_mac_observation'});return;}"
+             "const ports=r.destination_port||r.ports"), 1),
+        ):
+            if script.count(old) != expected:
+                raise RuntimeError("workspace endpoint binding changed")
+            script = script.replace(old, replacement)
+        script += "\n" + _asset("expanded.js")
+    if any("wireless" in item for item in payload["runs"]):
+        script += "\n" + _asset("wireless.js")
+        style += "\n" + _asset("wireless.css")
     if packed_size:
         initializer = "const payload = JSON.parse($('snapshot').textContent);"
         if script.count(initializer) != 1:

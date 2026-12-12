@@ -1,0 +1,8 @@
+Number of APs.................................... 4
+
+AP Name                         Slots  AP Model              Ethernet MAC       Location              Country     IP Address       Clients  DSE Location
+------------------------------  -----  --------------------  -----------------  --------------------  ----------  ---------------  -------  --------------
+atrium-01                       3      AIR-AP2802I-E-K9       02:00:00:00:00:31  Main atrium           IT          192.0.2.31       18       [0 ,0 ,0 ]
+library-02                      3      AIR-AP2802I-E-K9       02:00:00:00:00:32  West library          IT          192.0.2.32       7        [0 ,0 ,0 ]
+theatre-03                      2      AIR-CAP2702E-E-K9      02:00:00:00:00:33  Lecture theatre       IT          192.0.2.33       21       [0 ,0 ,0 ]
+garden-04                       2      AIR-CAP2702E-E-K9      02:00:00:00:00:34  Garden entrance       IT          192.0.2.34       0        [0 ,0 ,0 ]

@@ -1,0 +1,7 @@
+Number of WLANs.................................. 3
+
+WLAN ID  WLAN Profile Name / SSID                                                 Status    Interface Name        PMIPv6 Mobility
+-------  -----------------------------------------------------------------------  --------  --------------------  ---------------
+17       Campus_staff / Staff                                                     Enabled   staff_net             none
+18       Campus_public / Visitor                                                  Enabled   visitor_net           none
+19       Campus_events / Events                                                   Disabled  management            none

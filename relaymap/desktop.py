@@ -39,6 +39,7 @@ from .transport import PINS_LIMIT
 from .workspace import (
     build_lab,
     build_routing_demo,
+    build_wireless_demo,
     build_workspace,
     controller_assets,
     copy_wheel_resources,
@@ -55,6 +56,7 @@ except ImportError:
 DEMO, RAW, TOOLKIT, LIVE = "Campus demo", "Response files", "Cisco toolkit", "Live collection"
 LAB, ANALYZE = "Change lab", "Compare snapshots"
 ROUTING_DEMO = "Routing demo"
+WIRELESS_DEMO = "Wireless campus"
 RECOVER = "Recover collection"
 MERAKI_DEMO, MERAKI_FILES, MERAKI_LIVE = "Meraki demo", "Dashboard files", "Live Dashboard"
 CONTROLLER_MODES = {MERAKI_DEMO, MERAKI_FILES, MERAKI_LIVE}
@@ -331,13 +333,16 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
                 raise InterruptedError
             events.put(("refresh_review",baseline))
             return
-        if existing is None and plan is None and request[0] == ROUTING_DEMO:
+        if existing is None and plan is None and request[0] in (ROUTING_DEMO, WIRELESS_DEMO):
             if stop.is_set():
                 raise InterruptedError
-            error = "Check the installed routing demo and local destination."
+            error = "Check the installed demonstration and local destination."
             folder = _output(request[3])
             events.put(("starting",folder))
-            data = build_routing_demo(folder,stop=stop,accounts=request[1] is True)
+            if request[0] == WIRELESS_DEMO:
+                data = build_wireless_demo(folder, stop=stop)
+            else:
+                data = build_routing_demo(folder,stop=stop,accounts=request[1] is True)
             rows = [r for d in data["devices"] for r in d["results"]]
             events.put(("verified",(folder,sum(r["status"]=="ok" for r in rows),len(rows))))
             return
@@ -597,6 +602,10 @@ class Desktop:
         self.account_toggle=tk.Checkbutton(frame,text="Include example account groups (offline)",
                                            variable=self.account_example,anchor="w",bg="white",fg=NAVY)
         self.account_toggle.grid(row=4,columnspan=3,sticky="w")
+        self.wireless_example = tk.BooleanVar(root,False)
+        self.wireless_toggle = tk.Checkbutton(frame,text="Explore wireless controllers and access points",
+                          variable=self.wireless_example,anchor="w",bg="white",fg=NAVY,command=lambda:self.select(DEMO))
+        self.wireless_toggle.grid(row=4,columnspan=3,sticky="w")
         self.partial_lab=tk.BooleanVar(root,False)
         self.partial_toggle=tk.Checkbutton(frame,text="Refresh only the core and border in the second run",
                                            variable=self.partial_lab,anchor="w",bg="white",fg=NAVY)
@@ -664,6 +673,14 @@ class Desktop:
         self.status.configure(text="Ready for review" if mode in (LIVE, MERAKI_LIVE) else "Offline  ·  Ready")
         self.gauge.configure(value=0)
         self.action.configure(text=MODES[mode][1])
+        if mode == DEMO:
+            self.wireless_toggle.grid()
+            if self.wireless_example.get():
+                self.headline.configure(text=WIRELESS_DEMO)
+                self.info.configure(text="Simulated AireOS controller and two switches. Choose Explore wireless in the report to inspect four APs. No network access.")
+                self.action.configure(text="Run wireless demo")
+        else:
+            self.wireless_toggle.grid_remove()
         entries = [("inventory", "Inventory JSON / CSV"), (mode, "SSH known hosts" if mode == LIVE else "Input folder"),
                    ("ca", "HTTPS CA (optional)"), ("resume", "Recovery (optional)"), ("out", "Save under")]
         if mode == ANALYZE:
@@ -769,7 +786,7 @@ class Desktop:
         self.busy, self.stop, self.running_path = True, threading.Event(), None
         self.controller_summary = None
         self.refresh_summary=None
-        for widget in [self.open,self.edit,self.refresh_button,self.partial_toggle,self.account_toggle,
+        for widget in [self.open,self.edit,self.refresh_button,self.partial_toggle,self.account_toggle,self.wireless_toggle,
                        self.history_button,self.history_toggle,
                        *self.tabs.values(), *(row[2] for row in self.fields)]:
             widget.configure(state="disabled")
@@ -781,6 +798,8 @@ class Desktop:
                    self.values["resume"].get() if self.mode in REFRESH_MODES else "",self.selections.get(self.mode))
         if history_request:
             request=history_request
+        elif self.mode == DEMO and self.wireless_example.get():
+            request=(WIRELESS_DEMO,True,"",self.values["out"].get())
         elif self.mode==HISTORY:
             request=(HISTORY,self.values[HISTORY].get(),self.history_example.get(),self.values["out"].get())
         elif refresh_parent:
@@ -887,7 +906,7 @@ class Desktop:
 
     def finish(self, message):
         self.busy = False
-        for widget in [self.open,self.edit,self.refresh_button,self.partial_toggle,self.account_toggle,
+        for widget in [self.open,self.edit,self.refresh_button,self.partial_toggle,self.account_toggle,self.wireless_toggle,
                        self.history_button,self.history_toggle,
                        *self.tabs.values(), *(row[2] for row in self.fields)]:
             widget.configure(state="normal")

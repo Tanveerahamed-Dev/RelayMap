@@ -12,6 +12,7 @@ import tempfile
 import unittest
 from importlib.resources import files
 from pathlib import Path
+from unittest.mock import patch
 
 import textfsm
 
@@ -27,7 +28,7 @@ from relaymap.engine import SSH, Network, run, verify
 from relaymap.inventory import Device, inventory
 from relaymap.profiles import EXTENDED, SIGNATURES
 from tests.test_catalog import _REFUSALS, COMMIT
-from tests.test_transport import LocalShell
+from tests.test_transport import PROMPT, LocalShell
 from tests.test_vendor_api import (
     PASSWORD,
     USER,
@@ -42,6 +43,9 @@ from tests.test_vendor_api import (
 ROOT = Path(__file__).resolve().parents[1]
 REFUSED = {
     **_REFUSALS,
+    "cisco_wlc_ssh_show_ap_summary_2500.raw":"ambiguous_ap_columns",
+    "cisco_wlc_ssh_show_ap_summary_C9800.raw":"unsupported_controller_format",
+    "alcatel_aos_show_mac-address-table_R6.raw":"incomplete_output",
     "cisco_ios_show_power_inline_6807-XL.raw": "feature_unavailable",
     "cisco_ios_show_power_inline_6880-X.raw": "unrecognized_output",
     "arista_eos_show_port-channel_summary_none.raw": "unrecognized_output",
@@ -62,13 +66,52 @@ EXCERPTS = {
     "paloalto_panos_show_arp_all.raw": (7, 10),
     "paloalto_panos_show_routing_route.raw": (0, 8),
 }
+# Unmodified public fixtures, one-based source line, VLAN ID, and literal
+# continuation of the two observed columns. The original YAML stops at each
+# first line. Keep the direct upstream check and independently verify suffixes.
+CONTINUATIONS = {
+    "cisco_s300_show_vlan_1.raw": [
+        (4, "1", "", "gi1,gi4,Po1-8"), (7, "223", "", "gi1-4"),
+        (9, "402", "me1", ""), (12, "3131", "me2", "gi1-4"), (15, "3133", "me3", ""),
+    ],
+    "cisco_s300_show_vlan_2.raw": [
+        (6, "1", "", "fa17-18,fa20"), (9, "402", "me1", ""),
+        (12, "3131", "me2", "gi1-4"), (15, "3133", "me3", ""),
+    ],
+}
+
+
+def complete_s300(name, raw, expected):
+    """Test-only comparator for the two pinned S300 outputs, never a live parser."""
+    check = unittest.TestCase()
+    library = files("ntc_templates") / "templates"
+    resource, = template_files("cisco_s300", "vlans")
+    rule = textfsm.TextFSM(io.StringIO((library / resource).read_text(encoding="utf-8")))
+    text = raw.decode("ascii")
+    observed = [{k.lower(): v for k, v in row.items()} for row in rule.ParseTextToDicts(text)]
+    check.assertEqual(observed, expected, name)
+    lines = text.splitlines()
+    full = [row.copy() for row in expected]
+    check.assertEqual([i for i, line in enumerate(lines, 1) if line.startswith("     ")],
+                      [i for i, *_ in CONTINUATIONS[name]])
+    for line, ident, suffix, ports in CONTINUATIONS[name]:
+        check.assertEqual(lines[line-2].split()[0], ident)
+        check.assertEqual(lines[line-1], ("     " + suffix.ljust(18) + ports).rstrip())
+        record, = [r for r in full if r["vlan_id"] == ident]
+        if suffix:
+            check.assertEqual(len(record["vlan_name"]), 17)
+            record["vlan_name"] += suffix
+        if ports:
+            check.assertTrue(record["interfaces"].endswith(","))
+            record["interfaces"] += ports
+    return full
 
 
 class Profiles(unittest.TestCase):
     def test_default_scope_and_no_catalog_collisions(self):
-        self.assertEqual(len(COMMANDS), 10)
-        self.assertEqual(sum(map(len, COMMANDS.values())), 127)
-        self.assertEqual(len(all_templates()), 132)
+        self.assertEqual(len(COMMANDS), 20)
+        self.assertEqual(sum(map(len, COMMANDS.values())), 196)
+        self.assertEqual(len(all_templates()), 201)
         for p, choices in COMMANDS.items():
             with self.subTest(platform=p):
                 self.assertEqual(len(choices), len(set(choices.values())))
@@ -153,6 +196,7 @@ def verify_all(repo, wire=False):
 
     checks = unittest.TestCase()
     accepted = refused = crossed = excerpts = 0
+    wrapped = set()
     selected = {}
     rejections = set()
     for pair, path, raw, expected_yaml in _objects(repo):
@@ -182,13 +226,19 @@ def verify_all(repo, wire=False):
                 continue
             raw, expected = b"\n".join(lines[start:stop]), expected[:1]
             excerpts += 1
+        elif name in CONTINUATIONS:
+            checks.assertEqual(pair, ("cisco_s300", "vlans"))
+            expected = complete_s300(name, raw, expected)
+            wrapped.add(name)
         else:
             accepted += 1
         checks.assertEqual(parse(platform, key, raw), expected, path)
         selected.setdefault(pair, (raw, expected))
     checks.assertEqual(rejections, set(REFUSED))
-    checks.assertEqual((accepted, refused, excerpts, crossed, len(selected)), (356, 21, 5, 6061, 127))
-    print(f"{accepted} full matches, {refused} expected refusals, {excerpts} separate excerpt checks.")
+    checks.assertEqual(wrapped, set(CONTINUATIONS))
+    checks.assertEqual((accepted, len(wrapped), refused, excerpts, crossed, len(selected)), (499, 2, 24, 5, 7222, 196))
+    print(f"{accepted} full YAML matches, {len(wrapped)} full wrapped tables with verified suffixes, "
+          f"{refused} expected refusals, {excerpts} separate excerpt checks.")
     print(f"{crossed} wrong dataset selections refused. {len(selected)} combinations. {len(all_templates())} templates.")
     if wire:
         verify_transport(selected)
@@ -229,13 +279,26 @@ def verify_transport(selected):
         base = Path(directory)
         for platform, commands in COMMANDS.items():
             replies = {cmd: selected[platform, key][0] for key, cmd in commands.items()}
-            with LocalShell(replies) as server:
+            prompt = {"cisco_wlc_ssh": b"(Cisco Controller) > ", "aruba_os": b"(host) [mynode] # ",
+                      "extreme_exos": b"* laboratory.1 > "}.get(platform, PROMPT)
+            if platform == "extreme_exos":
+                def numbered(raw, number):
+                    def send(channel):
+                        channel.sendall(raw + b"\r\n* laboratory.%d > " % number)
+                    return send
+                replies = {cmd: numbered(raw, number) for number, (cmd, raw) in enumerate(replies.items(), 2)}
+            with patch("tests.test_transport.PROMPT", prompt), LocalShell(replies) as server:
                 server.write_pins(base / "pins")
                 device = Device("synthetic", "127.0.0.1", platform, tuple(commands), server.port)
                 source = SSH(server.username, server.password, base / "pins", 8)
                 snap = run([device], source, base / platform)
-                checks.assertEqual(server.auth_attempts, ["password"])
-                checks.assertEqual(server.commands, list(replies))
+                record = snap["devices"][0]
+                # A session failure can prevent the final command from being
+                # sent. Keep structured diagnostics after temp cleanup.
+                diagnostics = [(r["dataset"], r["delivery"], r["error"], r["elapsed_ms"])
+                               for r in record["results"]]
+                checks.assertEqual(server.auth_attempts, ["password"], f"{platform} {diagnostics}")
+                checks.assertEqual(server.commands, list(replies), f"{platform} {diagnostics}")
             checks.assertEqual(snap, verify(base / platform))
             rows = 0
             for result in snap["devices"][0]["results"]:

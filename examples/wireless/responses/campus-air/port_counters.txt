@@ -1,0 +1,9 @@
+   Link                     Pkts In  Pkts In  Pkts Out
+Pr Status Pkts In  Pkts Out Bcast    Errors   Errors   Collisions
+-- ------ -------  -------  -------  -------  -------  ----------
+1  Up       12000    18000      170        0        0        0
+2  Down         0        0        0        0        0        0
+3  Down         0        0        0        0        0        0
+4  Up        3800     7400       17        4        0        0
+5  Down         0        0        0        0        0        0
+   Total    15800    25400      187        4        0        0

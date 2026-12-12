@@ -12,6 +12,7 @@ assets = [
     (str(base / "examples" / "lab"), "examples/lab"),
     (str(base / "examples" / "controller"), "examples/controller"),
     (str(base / "examples" / "routing"), "examples/routing"),
+    (str(base / "examples" / "wireless"), "examples/wireless"),
     (str(base / "examples" / "accounts" / "inventory.json"), "examples/accounts"),
     (str(base / "third_party" / "ntc-templates"), "licenses/ntc-templates"),
 ]

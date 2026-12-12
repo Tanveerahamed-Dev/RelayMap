@@ -3,6 +3,7 @@
 Unpack the whole folder. Keep `RelayMap.exe`, `RelayMap-CLI.exe` and `_internal` together.
 
 - **RelayMap.exe** starts the operator window in offline demo mode. Pick a local output directory and click **Run demo**. The app creates a new subfolder, verifies the results, and opens the local HTML in your default browser. The simulated campus deliberately has one missing file.
+- **Explore wireless controllers and access points** under **Campus demo** loads [one simulated AireOS controller and two switches](../examples/wireless/README.md). In the report choose **Explore wireless**. Click an AP to see its image and matching wired records.
 - **Change lab** replays two six-device snapshots, opens the paired report and includes an intentional rule failure. No live device is involved.
 - **Discovery history** groups [verified local snapshots](../docs/history.md) in one offline timeline. The checked example option creates five simulated runs. With the example option cleared, select a folder of related device snapshots and a private output location.
 - **Refresh only the core and border** limits the change lab's second pass to two devices. Open **Evidence age** to inspect the original transaction times. For your own captures choose **Selective refresh** in a device import or collection view. See the [refresh guide](../docs/refresh.md).
@@ -28,6 +29,6 @@ uv pip install --python $python pyinstaller==6.22.3
 .\dist\RelayMap\RelayMap-CLI.exe --check-desktop
 ```
 
-The spec takes public examples from `examples/demo`, `examples/lab`, `examples/controller`, `examples/routing` and `examples/accounts`. Keep these folders free of private files. The unsigned executables share a runtime and 132 selected template resources. This build does not imply code signing, hardware qualification or validation on another Windows host.
+The spec takes public examples from `examples/demo`, `examples/lab`, `examples/controller`, `examples/routing`, `examples/accounts` and `examples/wireless`. Keep these folders free of private files. The unsigned executables share a runtime and 201 selected template resources. This build does not imply code signing, hardware qualification or validation on another Windows host.
 
 The source launcher can also run with `uv run --locked python -m relaymap.desktop` if the selected interpreter has Tk. The CLI works without Tk.

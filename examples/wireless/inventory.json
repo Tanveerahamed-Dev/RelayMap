@@ -1,0 +1,53 @@
+{
+  "devices": [
+    {
+      "name": "campus-air",
+      "host": "192.0.2.20",
+      "platform": "cisco_wlc_ssh",
+      "datasets": [
+        "system",
+        "inventory",
+        "redundancy",
+        "interfaces",
+        "port_summary",
+        "port_counters",
+        "cdp",
+        "time",
+        "access_points",
+        "ap_images",
+        "wlans"
+      ]
+    },
+    {
+      "name": "access-east",
+      "host": "192.0.2.21",
+      "platform": "hp_procurve",
+      "datasets": [
+        "system",
+        "ports",
+        "lldp",
+        "lldp_summary",
+        "arp",
+        "mac",
+        "routes"
+      ]
+    },
+    {
+      "name": "edge-west",
+      "host": "192.0.2.22",
+      "platform": "cisco_s300",
+      "seed": false,
+      "via": [
+        "lldp"
+      ],
+      "datasets": [
+        "version",
+        "system",
+        "interfaces",
+        "ip_interfaces",
+        "lldp",
+        "mac"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+Time............................................. Tue Dec 22 11:02:42 2020
+
+Timezone delta................................... 0:0
+Timezone location................................ (GMT -5:00) Eastern Time (US and Canada)
+
+NTP Servers
+    NTP Version..................................     3
+    NTP Polling Interval.........................     72000
+
+     Index     NTP Key Index                  NTP Server                Status          NTP Msg Auth Status
+    -------  ---------------------------------------------------------------------
+       1              0                               192.0.2.100     In Sync              AUTH DISABLED

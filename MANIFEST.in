@@ -8,4 +8,5 @@ recursive-include examples/lab *.json *.md *.txt *.csv
 recursive-include examples/controller *.json *.md
 recursive-include examples/routing *.txt *.json *.md
 recursive-include examples/accounts *.json *.md
+recursive-include examples/wireless *.json *.md *.txt
 recursive-include third_party/ntc-templates LICENSE NOTICE

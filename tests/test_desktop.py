@@ -58,6 +58,34 @@ class OperatorTests(unittest.TestCase):
         self.assertEqual(self.events(existing=folder)[-1][0], "error")
         self.browser.assert_not_called()
 
+    def test_wireless_demo_uses_the_normal_verifier(self):
+        run=self.events(request=(desktop.WIRELESS_DEMO, True, "", self.out))
+        self.assertEqual(run[-1][0],"verified")
+        folder,parsed,total=run[-1][1]
+        self.assertEqual((parsed,total),(24,24))
+        self.assertEqual(self.events(existing=folder)[-1],run[-1])
+        self.browser.assert_not_called()
+
+    @unittest.skipIf(desktop.tk is None, "optional desktop requires Tk")
+    def test_wireless_variant_is_offline_and_exclusive(self):
+        root = desktop.tk.Tk()
+        root.withdraw()
+        self.addCleanup(gc.collect)
+        self.addCleanup(root.destroy)
+        app=desktop.Desktop(root)
+        app.values["out"].set(str(self.out))
+        self.assertFalse(app.wireless_example.get())
+        app.wireless_toggle.invoke()
+        self.assertEqual(app.headline.cget("text"),desktop.WIRELESS_DEMO)
+        app.select(desktop.LIVE)
+        self.assertFalse(app.wireless_toggle.grid_info())
+        app.select(desktop.DEMO)
+        with patch.object(app,"launch") as launch:
+            app.start()
+            self.assertEqual(launch.call_args.kwargs["request"],(desktop.WIRELESS_DEMO,True,"",str(self.out)))
+        self.assertEqual(app.wireless_toggle.cget("state"),"disabled")
+        self.browser.assert_not_called()
+
     def test_wheel_demo_validates_installer_hardlinks_and_rejects_changed_bytes(self):
         # Simulate an installed wheel. The fixture bytes can be shared with the
         # installer cache, but files passed to the ordinary importer cannot be.

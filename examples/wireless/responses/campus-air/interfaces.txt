@@ -1,0 +1,8 @@
+Number of Interfaces.......................... 4
+
+Interface Name                   Port Vlan Id  IP Address      Type    Ap Mgr Guest
+-------------------------------- ---- -------- --------------- ------- ------ -----
+management                       1    untagged 192.0.2.20      Static  Yes    N/A
+staff_net                        1    171      198.51.100.30   Dynamic No     No
+service-port                     N/A  N/A      198.51.100.20   Static  No     N/A
+virtual                          N/A  N/A      203.0.113.20    Static  No     N/A

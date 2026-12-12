@@ -24,9 +24,11 @@ def check_desktop():
     from relaymap.meraki_contract import parse_scope
     from relaymap.meraki_input import Responses
     from relaymap.paths import route_candidates
+    from relaymap.wireless import wireless_facts
     from relaymap.workspace import (
         build_lab,
         build_routing_demo,
+        build_wireless_demo,
         controller_assets,
         verify_lab,
     )
@@ -75,6 +77,13 @@ def check_desktop():
             if (len(model["devices"]), len(evidence["requests"]), len(evidence["issues"])) != (4, 18, 3):
                 raise RuntimeError("Unexpected bundled controller results")
             scoped=build_routing_demo(Path(destination)/"routing")
+            campus=build_wireless_demo(Path(destination)/"wireless")
+            wifi=wireless_facts(campus)
+            captures=[r for d in campus["devices"] for r in d["results"]]
+            if (len(captures)!=24 or any(r["status"]!="ok" for r in captures)
+                    or sum(len(r["rows"]) for r in captures)!=55
+                    or [len(wifi[key]) for key in ("access_points","wlans","wired","review")]!=[4,3,8,4]):
+                raise RuntimeError("Unexpected wireless observations")
             groups=connections(build_routing_demo(Path(destination)/"accounts",accounts=True))
             if len(groups.get("accounts",[]))!=3 or groups["attempted"]!=0 or groups["authenticated"]!=0:
                 raise RuntimeError("Unexpected offline account assignments")
