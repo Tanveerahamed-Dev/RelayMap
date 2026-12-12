@@ -75,9 +75,10 @@ def neighbors(device):
             }
 
 
-def links(devices):
+def links(devices, *, reserved=None):
     """Only unique, consistent exact matches. Names never authorize connections."""
     by_ip = {d["host"]: d["name"] for d in devices}
+    blocked=set((reserved or {}).values())
     by_name = defaultdict(set)
     for d in devices:
         by_name[d["name"].casefold()].add(d["name"])
@@ -92,7 +93,11 @@ def links(devices):
         for obs in neighbors(device):
             names = by_name[obs["reported_name"].casefold()]
             ip_match = by_ip.get(obs["address"])
-            if ip_match and names and ip_match not in names:
+            masked=(reserved or {}).get(obs["reported_name"].casefold())
+            if masked or obs["address"] in blocked:
+                conflict=bool(masked and obs["address"] and obs["address"]!=masked or names)
+                target, reason = None, "conflict" if conflict else "excluded"
+            elif ip_match and names and ip_match not in names:
                 target, reason = None, "conflict"
             elif ip_match:
                 target, reason = ip_match, "management_ip"

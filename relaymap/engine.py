@@ -12,10 +12,12 @@ from pathlib import Path
 
 from . import (
     BRANCHED,
+    FILTERED,
     SWITCHING,
     TIMED,
     TREE_QUERIES,
     __version__,
+    collection_scope,
     scheduling,
     switch_tables,
     tree_scopes,
@@ -135,6 +137,7 @@ class SSH:
                           self._trusted, self.timeout, limit, login_timeout=self.login_timeout,
                           identity=identity,
                           routing_profile=device.platform,
+                          reviewed=device,
                           branches=device.branches,
                           vlan_keys=tree_scopes.selections(device.datasets),
                           route_keys=tuple(k for k in device.datasets if name_of(k)))
@@ -223,7 +226,9 @@ def _versions():
 
 
 def _build(plan, records, finished, *, schedule=None, folder=None):
-    data = {**plan, "finished": finished, "devices": records, "links": links(records)}
+    selected=collection_scope.bind(plan) if "collection_scope" in plan else None
+    data = {**plan, "finished": finished, "devices": records,
+            "links": links(records,reserved=selected.reserved()) if selected else links(records)}
     if plan["schema"] == 3:
         if plan["versions"]["relaymap"] in SWITCHING:
             headers = {}
@@ -248,7 +253,7 @@ def _build(plan, records, finished, *, schedule=None, folder=None):
                         header["observed"].extend(section["observed"])
             if headers:
                 data["tree_headers"] = headers
-        devices = inventory({"devices": plan["inventory"]})
+        devices = selected or inventory({"devices": plan["inventory"]})
         if "limits" in plan["settings"] and plan["source"] != "recovery":
             scheduling.audit(devices,plan,records,schedule)
             data["schedule"]=schedule
@@ -294,7 +299,7 @@ def continuation(root, devices, *, expected=None, source=None, limit=None, paren
     prior = verify(root, expected=expected)
     if prior["schema"] != 3 or prior["source"] != "recovery":
         raise ValueError("continuation requires a verified version 3 recovery")
-    if prior["inventory"] != [d.record() for d in devices]:
+    if prior["inventory"] != [d.record() for d in devices] or not collection_scope.same_receipt(prior,devices):
         raise ValueError("inventory differs from the recovered plan")
     if source is not None and prior["original_source"] != source:
         raise ValueError("collection source differs from the recovered plan")
@@ -356,7 +361,7 @@ def run(devices: list[Device], source, out: Path, *, workers=None, limit=4 << 20
 
 
 def _run(devices,source,out,workers,limit,progress,stop,resume,expected,refresh,selected,allow_retained,limits):
-    devices = inventory({"devices": [d.record() for d in devices]})
+    devices = collection_scope.validated(devices)
     if (workers is not None and (type(workers) is not int or not 1 <= workers <= 32)
             or type(limit) is not int or not 1 <= limit <= MAX_BODY):
         raise ValueError("workers must be 1..32 and bytes must be 1..16777216")
@@ -367,6 +372,8 @@ def _run(devices,source,out,workers,limit,progress,stop,resume,expected,refresh,
     plan = {"schema": 3, "id": uuid.uuid4().hex, "started": timestamp(),
             "source": source.mode, "versions": _versions(), "max_bytes": limit,
             "inventory": [d.record() for d in devices]}
+    if isinstance(devices,collection_scope.Selection):
+        plan["collection_scope"]=devices.receipt()
     plan["settings"] = {}
     if source.mode not in OFFLINE:
         plan["settings"].update(exchange_seconds=source.timeout, ssh_login_seconds=source.login_timeout)
@@ -399,6 +406,8 @@ def _run(devices,source,out,workers,limit,progress,stop,resume,expected,refresh,
     elif source.mode not in OFFLINE and uses_accounts(devices):
         raise ValueError("this inventory requires explicit account bindings")
     _validate_plan(plan)
+    if len(encode(plan))>8<<20:
+        raise ValueError("collection plan exceeds 8 MiB. Split the inventory")
     out.mkdir(parents=True, exist_ok=False, mode=0o700)
     (out / "raw").mkdir()
     (out / "journal").mkdir()
@@ -533,6 +542,10 @@ def _validate_plan(plan):
                 or not re.fullmatch("[0-9a-f]{32}", plan["recovered_from"])):
             raise ValueError("invalid recovery origin")
     schema = plan["schema"]
+    if schema==3 and "collection_scope" in plan:
+        if plan["versions"].get("relaymap") not in FILTERED:
+            raise ValueError("collection filters require a compatible collector")
+        fields.add("collection_scope")
     if schema==3 and "refresh" in plan:
         fields.add("refresh")
     if schema == 3 and "continuation" in plan:
@@ -560,7 +573,7 @@ def _validate_plan(plan):
     if (set(plan) != fields or plan["source"] not in {"recovery", "files", "toolkit", "ssh", "network"}
             or not re.fullmatch("[0-9a-f]{32}", plan["id"])):
         raise ValueError("invalid snapshot plan")
-    devices = inventory({"devices": plan["inventory"]})
+    devices = collection_scope.bind(plan)
     if any(tree_scopes.selections(d.datasets) for d in devices):
         if schema!=3 or versions["relaymap"] not in TREE_QUERIES:
             raise ValueError("per-VLAN selections require a compatible collector")
@@ -673,7 +686,7 @@ def recover(root: Path, out: Path):
             from .meraki_capture import recover_controller
             return recover_controller(root,original,out)
         records = _reconstruct(root, original, False)
-        devices = inventory({"devices": original["inventory"]})
+        devices = collection_scope.bind(original)
         if not any(records):
             raise ValueError("no completed device journals or command checkpoints")
         plan = {**original, "id": uuid.uuid4().hex, "recovered_from": original["id"],

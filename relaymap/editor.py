@@ -5,6 +5,7 @@ import io
 import json
 from pathlib import Path
 
+from . import collection_scope
 from .accounts import DEFAULT, METHODS, PASSWORD
 from .catalog import COMMANDS, DEFAULT_DATASETS
 from .identification import VERSION_PROFILES
@@ -31,10 +32,17 @@ OPTIONAL = {"transport", "port", "seed", "disable_paging", "confirm_platform", "
             "account","auth_method","branches"}
 
 
-def read_inventory(path):
+def read_inventory(path, *, scope_sha256=None):
     path = Path(path)
     if path.suffix.lower() != ".csv":
-        return inventory(read_json(path, 8 << 20))
+        data=read_json(path,8<<20)
+        if isinstance(data,dict) and "scope_format" in data:
+            return collection_scope.verify_document(data,scope_sha256)
+        if scope_sha256 is not None:
+            raise ValueError("expected a saved RelayMap collection scope")
+        return inventory(data)
+    if scope_sha256 is not None:
+        raise ValueError("expected a saved RelayMap collection scope")
     try:
         reader = csv.DictReader(io.StringIO(read_file(path, 8 << 20).decode("utf-8-sig")), strict=True)
         header = reader.fieldnames or []
@@ -415,6 +423,9 @@ def edit_inventory(parent, current=None):
             return
         try:
             rows = read_inventory(path)
+            if isinstance(rows,collection_scope.Selection):
+                notify("This is a filtered plan. Choose the original inventory to edit devices.",True)
+                return
         except (OSError, ValueError, TypeError):
             notify("Cannot load this inventory. Check its IP addresses, column names and selected datasets.", True)
             return

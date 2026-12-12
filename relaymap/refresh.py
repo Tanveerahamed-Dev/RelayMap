@@ -3,6 +3,7 @@
 import re
 from datetime import datetime
 
+from . import collection_scope
 from .storage import local_folder
 
 
@@ -151,7 +152,8 @@ def baseline_for(root, devices, *, expected=None, source=None, limit=None):
         raise ValueError(
             "refresh requires a sealed device snapshot, use continuation for a recovery"
         )
-    if baseline["inventory"] != [device.record() for device in devices]:
+    if (baseline["inventory"] != [device.record() for device in devices]
+            or not collection_scope.same_receipt(baseline,devices)):
         raise ValueError("refresh inventory differs from the verified parent")
     if source is not None and source != baseline["source"]:
         raise ValueError("refresh collection source differs from the verified parent")
@@ -210,6 +212,7 @@ def assert_lineage(parent, child):
         or parent["source"] != info["original_source"]
         or parent["finished"] != info["parent_finished"]
         or parent.get("inventory") != child.get("inventory")
+        or parent.get("collection_scope") != child.get("collection_scope")
     ):
         raise ValueError("refresh does not match the supplied parent")
     for key, expected in info["retained"].items():

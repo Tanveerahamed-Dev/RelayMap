@@ -11,7 +11,7 @@ from datetime import datetime
 from importlib.metadata import files
 from pathlib import Path
 
-from . import history, history_dialog, limits_dialog, scheduling
+from . import collection_scope, history, history_dialog, limits_dialog, scheduling
 from .accounts import close_logins, groups, uses_accounts
 from .editor import edit_inventory, read_inventory
 from .engine import (
@@ -40,6 +40,7 @@ from .workspace import (
     build_identification_demo,
     build_lab,
     build_routing_demo,
+    build_scope_demo,
     build_switching_demo,
     build_wireless_demo,
     build_workspace,
@@ -62,6 +63,7 @@ ROUTING_DEMO = "Routing demo"
 WIRELESS_DEMO = "Wireless campus"
 IDENTIFICATION_DEMO = "Profile selection"
 SWITCHING_DEMO = "VLAN evidence"
+SCOPE = "Collection scope"
 RECOVER = "Recover collection"
 MERAKI_DEMO, MERAKI_FILES, MERAKI_LIVE = "Meraki demo", "Dashboard files", "Live Dashboard"
 CONTROLLER_MODES = {MERAKI_DEMO, MERAKI_FILES, MERAKI_LIVE}
@@ -70,6 +72,7 @@ REVIEW_REFRESH = "Verify refresh parent"
 HISTORY="Discovery history"
 HISTORY_PICK="Use verified snapshots"
 MODES = {
+    SCOPE: ("Review exclusions before loading credentials. The example filters six simulated devices offline.", "Run scope demo"),
     HISTORY: ("Review local collection history. Choose one snapshot to inspect or two to compare. No network access.", "Build history"),
     DEMO: ("Four simulated switches. One deliberately missing capture. No network access.", "Run demo"),
     ROUTING_DEMO: ("Open Routing tables. Choose BLUE or RED on edge and trace 198.51.100.55. AMBER is deliberately missing.", "Run demo"),
@@ -159,7 +162,7 @@ def prepare(mode, config, source, destination, ca_file=None, resume=None, select
         config, source = demo / "inventory.json", demo / "responses"
     if not config or not source and mode != LIVE:
         raise ValueError
-    devices = tuple(read_inventory(config))
+    devices = collection_scope.frozen(read_inventory(config))
     folder=anchor=history=None
     kept={}
     parent_settings={}
@@ -224,6 +227,17 @@ def preview(plan):
             *review["conditional_requests"],
         ])
     lines = [f"Overall limit  ·  {plan.workers} concurrent device transactions"]
+    if isinstance(plan.devices,collection_scope.Selection):
+        review=plan.devices.review()
+        lines.extend([f"Filtered inventory  ·  {review['active_devices']} active  ·  {review['excluded_devices']} excluded",
+                      f"{review['removed_selections']} selections removed across all profiles",
+                      f"Scope SHA-256  {review['sha256']}"])
+        for item in review["entries"]:
+            if item["state"]=="excluded":
+                lines.append("    Excluded  "+item["device"]+"  ·  "+", ".join(item["reasons"]))
+            elif item["state"]=="reduced":
+                lines.append("    Reduced  "+item["device"]+"  ·  "+", ".join(
+                    r["profile"]+"/"+r["dataset"] for r in item["omitted"]))
     if plan.limits:
         if plan.limits.per_account is not None:
             lines.append(f"Per account  ·  {plan.limits.per_account} across all sites")
@@ -358,21 +372,23 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
         if existing is None and plan is None and request[0]==REVIEW_REFRESH:
             error="Choose a sealed device snapshot with the same inventory and collection method."
             mode,config,folder=request[1:]
-            devices=tuple(read_inventory(config))
+            devices=collection_scope.frozen(read_inventory(config))
             baseline=review(local_folder(folder,strict=True),devices,_source_kind(mode,devices))
             if stop.is_set():
                 raise InterruptedError
             events.put(("refresh_review",baseline))
             return
         if existing is None and plan is None and request[0] in (
-            ROUTING_DEMO, WIRELESS_DEMO, IDENTIFICATION_DEMO, SWITCHING_DEMO
+            ROUTING_DEMO, WIRELESS_DEMO, IDENTIFICATION_DEMO, SWITCHING_DEMO, SCOPE
         ):
             if stop.is_set():
                 raise InterruptedError
             error = "Check the installed demonstration and local destination."
             folder = _output(request[3])
             events.put(("starting",folder))
-            if request[0] == SWITCHING_DEMO:
+            if request[0] == SCOPE:
+                data = build_scope_demo(folder,stop=stop)
+            elif request[0] == SWITCHING_DEMO:
                 data = build_switching_demo(folder, stop=stop, per_vlan=request[1]=="scoped")
             elif request[0] == IDENTIFICATION_DEMO:
                 data=build_identification_demo(folder,stop=stop)
@@ -604,7 +620,7 @@ class Desktop:
         tk.Label(rail, text="RelayMap", font=("Segoe UI", 20, "bold"), fg="white",
                  bg=NAVY, padx=9).pack(anchor="w", pady=(0, 6))
         self.tabs = {}
-        for label, actions in (("EXPLORE", (DEMO, LAB, ROUTING_DEMO, MERAKI_DEMO)), ("DEVICES", (LIVE, RAW, TOOLKIT)),
+        for label, actions in (("EXPLORE", (DEMO, LAB, ROUTING_DEMO, MERAKI_DEMO)), ("DEVICES", (LIVE, RAW, TOOLKIT,SCOPE)),
                                ("MERAKI", (MERAKI_LIVE, MERAKI_FILES)),
                                ("ANALYZE", (HISTORY, ANALYZE, RECOVER))):
             tk.Label(rail, text=label, bg=NAVY, fg="#aec7d1", padx=10,
@@ -641,6 +657,11 @@ class Desktop:
                                                          "current", "before", "rules", "resume", "interrupted",
                                                          "scope", MERAKI_FILES,HISTORY)}
         self.values["out"].set(str(Path.home()))
+        self.scope_example=tk.BooleanVar(root,True)
+        self.scope_toggle=tk.Checkbutton(frame,text="Use six simulated devices and example filters",
+                          variable=self.scope_example,anchor="w",bg="white",fg=NAVY,
+                          command=lambda:self.select(SCOPE))
+        self.scope_toggle.grid(row=3,columnspan=3,sticky="w")
         self.account_example=tk.BooleanVar(root,False)
         self.account_toggle=tk.Checkbutton(frame,text="Include example account groups (offline)",
                                            variable=self.account_example,anchor="w",bg="white",fg=NAVY)
@@ -786,6 +807,17 @@ class Desktop:
             self.query_toggle.grid_remove()
         entries = [("inventory", "Inventory JSON / CSV"), (mode, "SSH known hosts" if mode == LIVE else "Input folder"),
                    ("ca", "HTTPS CA (optional)"), ("resume", "Recovery (optional)"), ("out", "Save under")]
+        if mode==SCOPE:
+            self.scope_toggle.grid()
+            example=self.scope_example.get()
+            entries=[(None,""),(None if example else "inventory","Original inventory"),
+                     (None,""),(None,""),("out" if example else None,"Save under")]
+            if not example:
+                self.action.configure(text="Edit filters…")
+                self.info.configure(text="Limit an existing inventory by IP, device or dataset. Review the reduced plan and save a separate local file. No connections are made.")
+                self.tip.configure(text="The saved plan includes the original inventory. Keep it private. Use the new JSON in Response files or Live collection.")
+        else:
+            self.scope_toggle.grid_remove()
         if mode == ANALYZE:
             entries = [("current", "Current snapshot"), ("before", "Baseline (optional)"),
                        ("rules", "Checks (optional)"), (None, ""), ("out", "Save under")]
@@ -829,7 +861,7 @@ class Desktop:
         path = edit_inventory(self.root, self.values["inventory"].get())
         if path:
             self.values["inventory"].set(str(path))
-            if self.mode not in (LIVE, RAW, TOOLKIT):
+            if self.mode not in (LIVE, RAW, TOOLKIT, SCOPE):
                 self.select(LIVE)
             self.status.configure(text="Inventory saved. No connections opened.")
 
@@ -841,6 +873,23 @@ class Desktop:
         if path:
             self.values[key].set(path)
 
+    def edit_filters(self):
+        from .scope_dialog import choose
+        if not self.values["inventory"].get():
+            self.pick("inventory")
+        path=self.values["inventory"].get()
+        if not path:
+            return
+        try:
+            result=choose(self.root,Path(path))
+        except (TypeError,ValueError,OSError) as exc:
+            self.status.configure(text=str(exc) if isinstance(exc,ValueError) else "Check the original inventory.")
+            return
+        if result:
+            self.values["inventory"].set(str(result))
+            self.select(RAW)
+            self.status.configure(text="Scope saved. Choose a response folder or review the plan in Live collection.")
+
     def choose_limits(self):
         if self.mode not in REFRESH_MODES or self.busy:
             return
@@ -850,7 +899,7 @@ class Desktop:
         if not config:
             return
         try:
-            devices=tuple(read_inventory(Path(config)))
+            devices=collection_scope.frozen(read_inventory(Path(config)))
             options=limits_dialog.choose(self.root,devices,self.limits.get(self.mode))
         except (OSError,ValueError,TypeError):
             self.status.configure(text="Check the local inventory before assigning limits.")
@@ -911,11 +960,14 @@ class Desktop:
         if self.busy:
             self.cancel()
             return
+        if self.mode==SCOPE and not self.scope_example.get() and existing is None and history_request is None:
+            self.edit_filters()
+            return
         self.busy, self.stop, self.running_path = True, threading.Event(), None
         self.controller_summary = None
         self.refresh_summary=None
         for widget in [self.open,self.edit,self.refresh_button,self.partial_toggle,self.account_toggle,self.wireless_toggle,self.query_toggle,
-                       self.history_button,self.history_toggle,self.limits_button,self.limit_toggle,self.network_toggle,self.profile_toggle,self.switching_toggle,
+                       self.history_button,self.history_toggle,self.limits_button,self.limit_toggle,self.network_toggle,self.profile_toggle,self.switching_toggle,self.scope_toggle,
                        *self.tabs.values(), *(row[2] for row in self.fields)]:
             widget.configure(state="disabled")
         self.action.configure(text="Stop")
@@ -928,6 +980,8 @@ class Desktop:
             request=(*request,self.limits[self.mode])
         if history_request:
             request=history_request
+        elif self.mode==SCOPE:
+            request=(SCOPE,True,"",self.values["out"].get())
         elif self.mode == DEMO and self.query_example.get():
             request=(SWITCHING_DEMO,"scoped","",self.values["out"].get())
         elif self.mode == DEMO and self.switching_example.get():
@@ -1047,10 +1101,12 @@ class Desktop:
     def finish(self, message):
         self.busy = False
         for widget in [self.open,self.edit,self.refresh_button,self.partial_toggle,self.account_toggle,self.wireless_toggle,self.query_toggle,
-                       self.history_button,self.history_toggle,self.limits_button,self.limit_toggle,self.network_toggle,self.profile_toggle,self.switching_toggle,
+                       self.history_button,self.history_toggle,self.limits_button,self.limit_toggle,self.network_toggle,self.profile_toggle,self.switching_toggle,self.scope_toggle,
                        *self.tabs.values(), *(row[2] for row in self.fields)]:
             widget.configure(state="normal")
         self.action.configure(text=MODES[self.mode][1], state="normal")
+        if self.mode==SCOPE and not self.scope_example.get():
+            self.action.configure(text="Edit filters…")
         if self.mode==DEMO and self.wireless_example.get():
             self.action.configure(text="Run wireless demo")
         if self.mode==DEMO and self.profile_example.get():

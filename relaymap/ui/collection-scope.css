@@ -1,0 +1,17 @@
+.scopeTabs,.scopeDecision,.scopeReview{display:flex;align-items:center;flex-wrap:wrap;gap:9px}
+.scopeTabs{padding:0 0 12px;gap:5px}
+.scopeTab{padding:8px 13px;border-radius:7px;font-size:13px;color:#38536b;border:1px solid transparent}
+.scopeTab[aria-pressed=true]{color:#095e54;background:#def3ef;border-color:#b3d7d2}
+.scopeTab:hover,.scopeReview:hover{border-color:#b1c8d7}
+.scopeReview{margin-left:auto;padding:7px 12px;border-radius:7px;color:#126558;border:1px solid #c8ded8;font-size:13px;background:#fff}
+.scopeReview .mono{font-size:11px;color:var(--dim)}
+.scopeDecision{gap:18px;margin:0 0 14px}
+#detail:has(.scopeDecision) .localTable{margin:15px 0;padding:12px}
+#detail .scopeDecision:not(:first-child){margin-top:16px}
+[data-view=filters] .badge{white-space:nowrap}
+[data-view=filters] .stack{min-width:108px}
+@media(max-width:720px){
+ .scopeTab{font-size:12px;padding:7px}
+ .scopeReview{margin:5px 0 0;width:100%;justify-content:space-between}
+ .scopeDecision{gap:9px}
+}

@@ -2,7 +2,7 @@
 
 This page describes the direct-device pipeline. The [Dashboard adapter](meraki.md) has its own organization and network scope, GET scheduler and receipt format. Both pipelines support offline review, verification and recovery.
 
-RelayMap starts with a reviewed list of literal IP addresses. A seed can supply neighbor evidence that activates another listed device in a later round. Each listed address gets at most one session. No address range, external discovery service, shell fragment or credential is accepted in the inventory.
+RelayMap starts with a reviewed list of literal IP addresses. A seed can supply neighbor evidence that activates another listed device in a later round. Each listed address gets at most one session. Optional [collection filters](collection-scope.md) can remove original devices or tasks before credential selection. A network prefix only filters existing addresses. Inventory rows cannot include address ranges, external discovery services, shell fragments or credentials.
 
 The [IP Fabric discovery overview](https://docs.ipfabric.io/main/overview/How_Discovery_Works/CLI_discovery/) describes a broader scope, including discovery beyond a seed and per-device failures. The reference software separates scheduling, worker execution and platform-specific parsing. RelayMap implements those responsibilities independently using a bounded local thread pool, pinned SSH, a sourced command catalog and pinned public TextFSM templates. Its JSON fields, storage and CLI are local designs. There is no compatibility claim for an IP Fabric endpoint, database or payload.
 
@@ -66,6 +66,7 @@ uv run --isolated --no-project --with playwright python tests/check_report_brows
 
 | Check | Evidence and remaining limits |
 | --- | --- |
+| [Collection scope](collection-scope.md) | A synthetic inventory of 4,096 entries retained 128 requests and verified 128 response files. The original 20,480 selections included 20,352 deliberate omissions. A separate loopback test confirmed that removed commands did not reach SSH or HTTPS. |
 | Encrypted SSH loopback | Twenty profiles returned 1,705 expected rows across 200 fixed selections. The same NX-OS and EOS fixtures were also delivered over loopback HTTPS. Neither establishes device compatibility. |
 | Parser corpus | 510 full examples matched pinned YAML directly. Two more S300 VLAN examples use [separately verified continuations](expanded.md#s300-vlan-continuations). Another 24 were refused and five separate excerpts passed. Wrong-dataset checks rejected 7,757 combinations. See the [original cases](catalog.md#reproduce-the-corpus-check) and [extended cases](profiles.md#what-was-checked). |
 | [VLAN paths](switching.md) | Five loopback switches completed 27 requests in three discovery rounds. The 66 rows support two different chains, with one intentionally blocked alternative, one native VLAN conflict and an endpoint without port-level STP evidence. |

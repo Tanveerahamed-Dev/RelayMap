@@ -156,6 +156,7 @@ class Bindings:
 
     def __init__(self, devices, logins, retained=()):
         self.devices = tuple(devices)
+        self._scope = getattr(devices,"document",None)
         self.retained = frozenset(retained)
         required = groups(self.devices, self.retained)
         if (
@@ -172,7 +173,8 @@ class Bindings:
             self.resolve(device)
 
     def check(self, devices, retained=()):
-        if tuple(devices) != self.devices or frozenset(retained) != self.retained:
+        if (tuple(devices) != self.devices or frozenset(retained) != self.retained
+                or getattr(devices,"document",None) != self._scope):
             raise ValueError("account selection differs from the reviewed inventory")
         for device in self._targets:
             self.resolve(device)

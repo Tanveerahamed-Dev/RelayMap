@@ -7,7 +7,7 @@ import sys
 import warnings
 from pathlib import Path
 
-from . import __version__, decisions, scheduling, switching, timings
+from . import __version__, collection_scope, decisions, scheduling, switching, timings
 from .accounts import KEY, Login, close_logins, groups, uses_accounts
 from .analysis import compare, find, lookup
 from .catalog import COMMANDS
@@ -44,6 +44,7 @@ from .workspace import (
     build_identification_demo,
     build_lab,
     build_routing_demo,
+    build_scope_demo,
     build_switching_demo,
     build_wireless_demo,
     build_workspace,
@@ -51,6 +52,7 @@ from .workspace import (
 
 
 def _parents(parser):
+    parser.add_argument("--scope-sha256",help="expected digest of a saved filtered inventory")
     parser.add_argument("--limits",type=Path,help="local per-account and site limits JSON")
     parser.add_argument("--workers",type=int,help="overall concurrent device limit (1 to 32, normally 4)")
     original=parser.add_mutually_exclusive_group()
@@ -66,6 +68,18 @@ def _parser():
     parser = argparse.ArgumentParser(prog="relaymap", description="Collect and replay network snapshots")
     parser.add_argument("--version", action="version", version=__version__)
     sub = parser.add_subparsers(dest="action", required=True)
+    mode=sub.add_parser("scope",help="reduce device and dataset selections without opening a connection")
+    stages=mode.add_subparsers(dest="operation",required=True)
+    for operation in ("preview","save","review","evidence","demo"):
+        stage=stages.add_parser(operation)
+        if operation in ("preview","save"):
+            stage.add_argument("inventory",type=Path)
+            stage.add_argument("filters",type=Path)
+        if operation in ("review","evidence"):
+            stage.add_argument("source",type=Path)
+            stage.add_argument("--expected",help="scope digest for review or snapshot digest for evidence")
+        if operation in ("save","demo"):
+            stage.add_argument("--out",type=Path,required=True)
     history=sub.add_parser("history",help="review verified local snapshots together without device access")
     tasks=history.add_subparsers(dest="operation",required=True)
     for name in ("build","demo","verify","trace"):
@@ -254,6 +268,8 @@ def _summary(path, snapshot):
             "requested": len(results), "parsed": ok, "rows": sum(len(r["rows"]) for r in results),
             "observations": len(snapshot["links"]), "gaps": len(results) - ok,
             "sha256": digest(encode(snapshot)), "directory": str(path.resolve())}
+    if "collection_scope" in snapshot:
+        info.update(collection_scope.summary(collection_scope.bind(snapshot)))
     if "continuation" in snapshot:
         info["parent"] = snapshot["continuation"]["parent_id"]
         info["retained"] = len(snapshot["continuation"]["retained"])
@@ -367,6 +383,25 @@ def _bound_source(devices,args,retained):
 
 
 def _execute(args):
+    if args.action=="scope":
+        if args.operation=="demo":
+            return _summary(args.out,build_scope_demo(args.out))
+        if args.operation=="evidence":
+            record=verify(args.source,expected=args.expected)
+            _print(collection_scope.decisions(record))
+            return 0
+        if args.operation=="review":
+            devices=collection_scope.verify_document(read_json(args.source,collection_scope.FILE_LIMIT),
+                                                     args.expected)
+        else:
+            original=read_inventory(args.inventory)
+            if isinstance(original,collection_scope.Selection):
+                raise ValueError("start from the original inventory when changing a saved scope")
+            devices=collection_scope.prepare(original,read_json(args.filters))
+            if args.operation=="save":
+                devices=collection_scope.save(devices,args.out)
+        _print({**preview(devices),"filters":devices.receipt()["filters"]})
+        return 0
     if args.action=="timings":
         snap=verify(args.run,expected=args.expected)
         result=timings.summarize(snap,args.device,args.dataset)
@@ -567,7 +602,7 @@ def _execute(args):
         recover(args.snapshot, args.out)
         return _summary(args.out, verify(args.out))
 
-    devices = read_inventory(args.inventory)
+    devices = read_inventory(args.inventory,scope_sha256=args.scope_sha256)
     limits=scheduling.parse_limits(read_json(args.limits),devices) if args.limits else None
     prior_settings={}
     if args.parent_sha256 and not (args.continue_from or args.refresh_from):
@@ -590,6 +625,7 @@ def _execute(args):
         retained=_retained(devices,args,kind,parent_settings=prior_settings)
         workers,limits=scheduling.effective(devices,args.workers,limits,prior_settings)
         assessment=inspect_local(devices,known_hosts=args.known_hosts,ca_file=args.ca_file,retained=retained)
+        assessment.update(collection_scope.summary(devices))
         if limits or args.workers is not None:
             assessment["schedule"]=scheduling.describe(devices,workers,limits)
         _print(assessment)

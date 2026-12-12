@@ -1,0 +1,37 @@
+{
+  "include": [
+    "192.0.2.0/24"
+  ],
+  "exclude": [
+    "192.0.2.13"
+  ],
+  "rules": [
+    {
+      "name": "Lab offline",
+      "devices": [
+        "lab-01"
+      ],
+      "omit_device": true
+    },
+    {
+      "name": "Access privacy",
+      "platforms": [
+        "cisco_ios"
+      ],
+      "omit": [
+        "arp",
+        "mac"
+      ]
+    },
+    {
+      "name": "Border maintenance",
+      "devices": [
+        "border-01"
+      ],
+      "omit": [
+        "bgp",
+        "ospf"
+      ]
+    }
+  ]
+}

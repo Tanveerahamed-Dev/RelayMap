@@ -8,6 +8,7 @@ from . import (
     BRANCHED,
     SWITCHING,
     TIMED,
+    collection_scope,
     decisions,
     legacy_report,
     scheduling,
@@ -55,6 +56,8 @@ def _routes(device, result):
 def _project(snapshot, checks):
     data = legacy_report._project(snapshot)
     data.update(_select(snapshot, "schema original_source recovered_from"))
+    if "collection_scope" in snapshot:
+        data["collection_scope"]=collection_scope.decisions(snapshot)
     if snapshot.get("schema") == 3:
         data["discovery"] = snapshot.get("discovery", [])
     if "limits" in snapshot.get("settings",{}):
@@ -206,6 +209,9 @@ def workspace(snapshot, baseline=None, *, checks=None):
         style += "\n" + _asset("switching.css")
         if any(item.get("switching",{}).get("queries") for item in payload["runs"]):
             script += "\n" + _asset("vlan-queries.js")
+    if any("collection_scope" in item for item in payload["runs"]):
+        script += "\n" + _asset("collection-scope.js")
+        style += "\n" + _asset("collection-scope.css")
     if packed_size:
         initializer = "const payload = JSON.parse($('snapshot').textContent);"
         if script.count(initializer) != 1:

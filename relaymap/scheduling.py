@@ -49,6 +49,28 @@ def _cap(value):
 
 def parse_limits(document, devices):
     """RelayMap-local input. Exact inventory labels only. Never accept credentials or hosts here."""
+    from .collection_scope import Selection
+    from .inventory import inventory
+
+    if isinstance(devices, Selection):
+        try:
+            return parse_limits(document, devices.effective)
+        except ValueError as problem:
+            # An operator may already have complete assignments for the
+            # source inventory. Validate every member before projecting it.
+            try:
+                original=inventory({"devices":devices.receipt()["source"]})
+                full=parse_limits(document,original)
+            except ValueError:
+                raise problem from None
+            names={d.name for d in devices}
+            groups=[]
+            for site in full.sites:
+                members=tuple(name for name in site.devices if name in names)
+                if members:
+                    groups.append(Site(site.name,site.limit,members))
+            reduced=Limits(full.per_account,tuple(groups))
+            return parse_limits(reduced.record(),devices.effective)
     if (
         not isinstance(document, dict)
         or not document

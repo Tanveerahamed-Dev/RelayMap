@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from pathlib import Path
 
+from .collection_scope import Selection
 from .inventory import Device, read_json
 from .scheduling import Limits, effective, parse_limits
 
@@ -14,9 +15,14 @@ class Options:
     limits: Limits | None
 
     def bind(self, devices, inherited):
-        if tuple(devices) != self.devices:
+        if not self.matches(devices):
             raise ValueError("inventory changed, review the session limits again")
         return effective(devices, self.workers, self.limits, inherited)
+
+    def matches(self, devices):
+        return tuple(devices)==self.devices or (
+            isinstance(devices,Selection) and [d.record() for d in self.devices]==devices.receipt()["source"]
+        )
 
 
 def _count(value):
@@ -33,16 +39,17 @@ def _count(value):
 class Draft:
     def __init__(self, devices, selection=None):
         self.devices = tuple(devices)
+        self.validated = devices if isinstance(devices,Selection) else self.devices
         self.assigned = {}
         self.account = ""
         self.workers = ""
-        if selection is not None and selection.devices == self.devices:
+        if selection is not None and selection.matches(self.validated):
             self.workers = str(selection.workers or "")
             if selection.limits:
                 self.load(selection.limits.record())
 
     def load(self, document):
-        limits = parse_limits(document, self.devices)
+        limits = parse_limits(document, self.validated)
         self.assigned = {d: (s.name, s.limit) for s in limits.sites for d in s.devices}
         self.account = str(limits.per_account or "")
 
@@ -286,7 +293,7 @@ def choose(parent, devices, selection=None):
     ttk.Button(buttons, text="Apply limits", command=accept).pack(side="right")
     ttk.Button(buttons, text="Cancel", command=win.destroy).pack(side="right", padx=7)
     populate()
-    if selection and selection.devices != draft.devices:
+    if selection and not selection.matches(draft.validated):
         status.set(
             "Inventory changed. Review the new device list and apply a fresh selection."
         )

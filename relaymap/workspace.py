@@ -50,7 +50,7 @@ def lab_assets():
         return
     with tempfile.TemporaryDirectory() as tmp:
         copy_wheel_resources(Path(tmp), "relaymap_lab",
-                             r"(?:(?:inventory|checks|session-limits)\.json|(?:before|after)/[\w-]+/[a-z_]+\.txt)")
+                             r"(?:(?:inventory|checks|session-limits|filters)\.json|(?:before|after)/[\w-]+/[a-z_]+\.txt)")
         yield Path(tmp)
 
 
@@ -223,6 +223,14 @@ def build_workspace(current, out, *, before=None, rules=None):
         validate_rules(conditions)
     out.mkdir(parents=True, exist_ok=False, mode=0o700)
     return _save(out, after_record, prior, conditions)
+
+
+def build_scope_demo(out, *, stop=None, progress=None):
+    from .collection_scope import prepare
+    with lab_assets() as assets:
+        selected=prepare(inventory(read_json(assets/"inventory.json")),read_json(assets/"filters.json"))
+        run(selected,Files(assets/"before"),out,stop=stop,progress=progress)
+    return verify(out)
 
 
 def build_lab(out, *, stop=None, progress=None, refresh=False, site_limits=False):

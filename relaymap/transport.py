@@ -170,7 +170,7 @@ class SSHSession:
 
     def __init__(self, host, port, username, password, known_hosts, timeout, max_bytes,
                  *, login_timeout=None, routing_profile=None, route_keys=(), identity=None, branches=(),
-                 vlan_keys=()):
+                 vlan_keys=(), reviewed=None):
         try:
             addr = ipaddress.ip_address(host)
         except ValueError:
@@ -224,6 +224,20 @@ class SSHSession:
         except (KeyError, TypeError, ValueError):
             raise TransportError("invalid_settings") from None
         self._approved = fixed.union(self._trees.requests).union(route_command(routing_profile,key) for key in route_keys)
+        if reviewed is not None:
+            # A catalog entry can exist without being selected for this
+            # transaction. Intersect with the frozen device plan before login.
+            if (reviewed.host!=host or reviewed.port!=port or reviewed.platform!=routing_profile
+                    or reviewed.transport!="ssh" or reviewed.branches!=branches):
+                raise TransportError("invalid_settings")
+            planned=set(reviewed.commands.values())
+            if reviewed.disable_paging:
+                planned.add(PAGING[routing_profile])
+            if reviewed.platform=="auto" and not branches:
+                planned.update(COMMANDS[p][key] for p in reviewed.candidates for key in reviewed.datasets)
+            if not planned<=self._approved:
+                raise TransportError("invalid_settings")
+            self._approved=frozenset(planned)
         self._login_timeout = self._timeout if login_timeout is None else login_timeout
         if type(self._login_timeout) not in (float, int) or not 0 < self._login_timeout <= 86400:
             raise TransportError("invalid_settings")

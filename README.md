@@ -4,7 +4,9 @@ Collect a network snapshot from a defined inventory, inspect the evidence behind
 
 **Status** — Independent implementation. Tested with local SSH and TLS simulators and pinned public parser fixtures. Physical-device compatibility, production scale and full IP Fabric parity remain unverified. The offline demo needs no appliance, credentials or production data.
 
-**New in 0.14** — [Select individual spanning-tree VLANs](docs/vlan-queries.md) for Cisco IOS and NX-OS. Each request requires one active row in the device's VLAN list. Review the reason for every withheld query.
+**New in 0.15** — [Filter an inventory](docs/collection-scope.md) before choosing credentials. Reduce the device list and selected datasets, inspect removed commands, and save a separate plan. Existing site and account limits still apply.
+
+[Select individual spanning-tree VLANs](docs/vlan-queries.md) for Cisco IOS and NX-OS. Each request requires one active row in the device's VLAN list. Review the reason for every withheld query.
 
 [Compare VLAN paths](docs/switching.md) using switchport membership, reciprocal neighbors and spanning-tree evidence. Open a link to see the inputs, contradictions and missing observations at both ends.
 
@@ -13,6 +15,20 @@ Collect a network snapshot from a defined inventory, inspect the evidence behind
 **Automatic identification** rejects known mixed or duplicated version sections before follow-up commands. Use the [identification guide](docs/sessions.md#optional-platform-identification) to review the default scope and limitations. Builds before 0.11 can accept some joined version responses.
 
 [Review history](docs/history.md) · [Refresh selected devices](docs/refresh.md) · [Assign account groups](docs/accounts.md) · [Follow discovery](docs/discovery.md) · [Recover interrupted work](docs/recovery.md) · [Inspect large tables](docs/large-tables.md)
+
+## Review collection scope
+
+Choose **Collection scope** in the Windows launcher and run the six-device example offline. Two devices are excluded and three have fewer tasks. Inspect the 20 removed selections and compare them with 31 retained datasets. To filter your own list, clear the example checkbox, choose the original inventory and select **Edit filters**.
+
+```powershell
+uv run --locked relaymap scope demo --out runs/scope
+uv run --locked relaymap scope evidence runs/scope
+Invoke-Item -LiteralPath .\runs\scope\report.html
+```
+
+Scope files and snapshots include the original inventory. Keep them private. The [guide](docs/collection-scope.md) explains how to verify a saved plan and use the [example filters](examples/lab/filters.json).
+
+![Six device decisions with two exclusions and three reduced selections](docs/collection-scope.png)
 
 ## Collect only the VLANs you select
 

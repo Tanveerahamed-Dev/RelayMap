@@ -2,7 +2,7 @@
 
 from collections import Counter
 
-from . import tree_scopes
+from . import collection_scope, tree_scopes
 from .engine import (
     _progress,
     _validate_plan,
@@ -34,13 +34,16 @@ def preview(devices, recovery=None, *, expected=None,refresh=None,selected=(),al
                               "origin":info["origins"][str(i)]["id"]})
             else:
                 items.append({**d.preview(),"action":"refresh_device" if d.seed else "if_observed"})
-        return {"refresh":info,"devices":items}
+        return {"refresh":info,"devices":items,**collection_scope.summary(devices)}
     if selected or allow_retained:
         raise ValueError("a selection or prior evidence permission requires a refresh parent")
     if not recovery:
         if expected:
             raise ValueError("a parent digest requires a continuation")
-        return [device.preview() for device in devices]
+        items=[device.preview() for device in devices]
+        if isinstance(devices,collection_scope.Selection):
+            return {"collection_scope":devices.review(),"devices":items}
+        return items
     info, retained = continuation(recovery, devices, expected=expected, parent_settings=parent_settings)
     items = []
     for i, device in enumerate(devices):
@@ -50,7 +53,7 @@ def preview(devices, recovery=None, *, expected=None,refresh=None,selected=(),al
         else:
             entry = {**device.preview(), "action": "restart_device" if device.seed else "if_observed"}
         items.append(entry)
-    return {"parent": info, "devices": items}
+    return {"parent": info, "devices": items,**collection_scope.summary(devices)}
 
 
 def _entry(journal, index, plan_hash):
@@ -122,6 +125,7 @@ def job_status(root):
         row["state"] = state
         items.append(row)
     return {"id": metadata["id"], "source": metadata["source"],
+            **collection_scope.summary(devices),
             "state": "verified" if sealed else "unsealed", "receipts": dict(states),
             "scope": ("Snapshot and report replayed." if sealed else
                       "Point-in-time receipt counts only. Process status and raw evidence are unverified."),

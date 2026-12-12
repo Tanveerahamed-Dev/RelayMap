@@ -77,6 +77,11 @@ class Eligibility:
     def __init__(self, devices):
         self.by_host = {d.host: d for d in devices if not d.seed}
         self.names = {d.name.casefold(): d.host for d in devices}
+        # A name reserved by a filtered device can still contradict a peer
+        # claim. It must never authorize an excluded address.
+        from .collection_scope import Selection
+        if isinstance(devices,Selection):
+            self.names.update(devices.reserved())
         self.rules = {d.host: frozenset(d.via or DEFAULT_VIA) for d in self.by_host.values()}
         self.enabled = {key for choices in self.rules.values() for key in choices}
 

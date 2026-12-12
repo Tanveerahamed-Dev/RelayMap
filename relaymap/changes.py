@@ -3,6 +3,7 @@
 import json
 from collections import Counter
 
+from . import collection_scope
 from .accounts import assignment
 from .analysis import _state
 from .facts import identity
@@ -62,6 +63,7 @@ def _examples(delta, count=4):
 def changes(before, after):
     """Correlate the same declared endpoint. Never infer removals from lost coverage."""
     old, new = _index(before), _index(after)
+    selection=collection_scope.Difference(before,after)
     summary = Counter()
     inventory, comparisons = [], []
     retained=retained_names(after)
@@ -69,7 +71,7 @@ def changes(before, after):
     for address in sorted(old.keys() | new.keys()):
         first, second = old.get(address), new.get(address)
         if first is None or second is None:
-            inventory.append({"kind": ("scope_unverified" if limited else
+            inventory.append({"kind": selection.device(first,second) or ("scope_unverified" if limited else
                                        "added_to_inventory" if second else "removed_from_inventory"),
                               "before": _summary(first) if first else None,
                               "after": _summary(second) if second else None})
@@ -99,8 +101,11 @@ def changes(before, after):
                       "dataset": key, "before": prior, "after": current,
                       "before_sha256": left["sha256"] if left else None,
                       "after_sha256": right["sha256"] if right else None}
+            filtered=selection.dataset(first,second,key,left,right)
             if second["name"] in retained:
                 result["kind"]="not_refreshed"
+            elif filtered:
+                result["kind"]=filtered
             elif prior != "ok" or current != "ok":
                 if prior == "ok":
                     result["kind"] = "coverage_lost"
@@ -143,6 +148,8 @@ def changes(before, after):
         comparisons.append(item)
         summary[item["kind"]]+=1
     caveats = []
+    if before.get("collection_scope") != after.get("collection_scope"):
+        caveats.append("collection_filters_changed")
     if summary["stack_membership_changed"]:
         caveats.append("stack_membership_changed")
     if retained:

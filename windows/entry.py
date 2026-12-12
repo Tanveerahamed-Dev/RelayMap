@@ -34,6 +34,7 @@ def check_desktop():
         build_identification_demo,
         build_lab,
         build_routing_demo,
+        build_scope_demo,
         build_switching_demo,
         build_wireless_demo,
         controller_assets,
@@ -101,6 +102,13 @@ def check_desktop():
                     or sum(r["relation"]=="subnet_candidate" for r in tables["static_routes"])!=3):
                 raise RuntimeError("Unexpected network and stack observations")
             scoped=build_routing_demo(Path(destination)/"routing")
+            limited=build_scope_demo(Path(destination)/"filtered")
+            from relaymap.collection_scope import decisions as scope_decisions
+            report=scope_decisions(limited)
+            if (report["original_selections"]!=51 or report["active_selections"]!=31
+                    or report["excluded_devices"]!=2 or report["active_devices"]!=4
+                    or sum(x["parsed"] for x in report["entries"])!=31):
+                raise RuntimeError("Unexpected collection filter outcome")
             switched=Switching(build_switching_demo(Path(destination)/"switching"))
             per_vlan=Switching(build_switching_demo(Path(destination)/"query",per_vlan=True))
             if (len(per_vlan.queries)!=6 or sum(q["status"]=="ok" for q in per_vlan.queries)!=4

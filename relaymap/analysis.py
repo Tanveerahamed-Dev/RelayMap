@@ -5,6 +5,7 @@ import json
 import re
 from collections import Counter
 
+from . import collection_scope
 from .accounts import assignment
 from .endpoint import _mac
 from .meraki_shared import shared_pairs, shared_tables
@@ -29,6 +30,7 @@ def compare(before, after):
     old = {d["name"]: d for d in before["devices"]}
     new = {d["name"]: d for d in after["devices"]}
     changes, gaps, same = [], [], 0
+    selection=collection_scope.Difference(before,after)
     retained=retained_names(after)
     limited = any(s.get("controller", {}).get("incomplete") for s in (before, after))
     if limited:
@@ -39,8 +41,9 @@ def compare(before, after):
             gaps.append({"device":name,"reason":"not_refreshed"})
             continue
         if not left or not right:
-            gaps.append({"device": name, "reason": "scope_unverified" if limited else
-                         "inventory_added" if right else "inventory_removed"})
+            cause=selection.device(left,right)
+            gaps.append({"device": name, "reason": cause or ("scope_unverified" if limited else
+                         "inventory_added" if right else "inventory_removed")})
             continue
         bindings = ("organizationId", "networkId", "platform") if left.get("transport") == "meraki" else (
             "host", "port", "platform")
@@ -55,6 +58,9 @@ def compare(before, after):
             a, b = first.get(key), second.get(key)
             item = {"device": name, "dataset": key}
             if _state(a) != "ok" or _state(b) != "ok":
+                cause=selection.dataset(left,right,key,a,b)
+                if cause:
+                    item["reason"]=cause
                 gaps.append({**item, "before": _state(a), "after": _state(b)})
                 continue
             x, y = _rows(a), _rows(b)

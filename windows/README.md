@@ -2,6 +2,8 @@
 
 Unpack the whole folder. Keep `RelayMap.exe`, `RelayMap-CLI.exe` and `_internal` together.
 
+Choose **Collection scope** to run the [filter example](../docs/collection-scope.md) offline. To prepare a new filtered inventory, clear **Use six simulated devices and example filters**, browse to your original inventory, and select **Edit filters**. Review the remaining requests and save a separate JSON file. The original list is included in that file and the resulting snapshot. Keep both private.
+
 - **RelayMap.exe** starts the operator window in offline demo mode. Pick a local output directory and click **Run demo**. The app creates a new subfolder, verifies the results, and opens the local HTML in your default browser. The simulated campus deliberately has one missing file.
 - **Explore wireless controllers and access points** under **Campus demo** loads [one simulated AireOS controller and two switches](../examples/wireless/README.md). In the report choose **Explore wireless**. Click an AP to see its image and matching wired records.
 - **Review automatic profile selection** under **Campus demo** loads [nine simulated targets](../examples/identification/README.md). Open **Identification** to compare strong and conflicting version evidence. Under **Build inventory**, choose `auto` and **Profiles** to prepare your own [reviewed follow-ups](../docs/profile-branches.md).
