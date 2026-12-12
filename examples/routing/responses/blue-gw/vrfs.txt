@@ -1,0 +1,3 @@
+VRF-Name                           VRF-ID State   Reason
+default                                 1 Up      --
+BLUE                                    3 Up      --

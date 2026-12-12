@@ -10,6 +10,7 @@ from .checks import assurance, columns, evaluate, validate_rules
 from .connections import connections
 from .facts import inventory_facts
 from .pages import PagedRows, route_index
+from .scopes import decision, name_of
 from .topology import circuits
 
 # Keep the source of the immutable 0.1 report available for verification.
@@ -27,7 +28,8 @@ def _select(row, keys):
 
 
 def _routes(device, result):
-    if result["status"] != "ok" or result["dataset"] not in {"routes", "route_detail"}:
+    if result["status"] != "ok" or (result["dataset"] not in {"routes", "route_detail"}
+                                    and not name_of(result["dataset"])):
         return []
     entries = []
     for i, row in enumerate(result["rows"], 1):
@@ -57,6 +59,8 @@ def _project(snapshot, checks):
             device.update(_select(original, "networkId organizationId"))
         for raw, result in zip(original["results"], device["results"], strict=True):
             result.update(_select(raw, "captured phase delivery elapsed_ms http_status"))
+            if name_of(raw["dataset"]):
+                result["routing_scope"]=decision(original["platform"],raw["dataset"],original["results"])
             if "controller" in data:
                 result.update(_select(raw, "operation request source_rows"))
             if raw.get("api"):
@@ -112,6 +116,24 @@ def workspace(snapshot, baseline=None, *, checks=None):
     elif any(record["schema"] >= 3 for record in snapshots):
         script += "\n" + _asset("receipts.js")
         style += "\n" + _asset("receipts.css")
+    if any("routing_scope" in r for s in payload["runs"] for d in s["devices"] for r in d["results"]):
+        # Older reports are compared byte-for-byte during replay. Substitute
+        # the selector only in workspaces that actually include named queries.
+        old = "const table=byName.get(name).results.find(r=>r.dataset==='routes'||r.dataset==='route_detail');"
+        choice = "routeBranches(source.value,value,vrf.value.trim()||null)"
+        owners = "const matches=reason?[]:addresses.get(via)||[];"
+        owner_links = "...step.matches.slice(0,4).map("
+        if any(script.count(line)!=1 for line in (old,choice,owners,owner_links)):
+            raise RuntimeError("workspace route selector changed")
+        script = script.replace(old,"const table=scopedTable(byName.get(name),scope);")
+        script = script.replace(owners,"const matches=scopedOwners(table,instance,reason?[]:addresses.get(via)||[]);")
+        script = script.replace(owner_links,"...otherOwnerLinks(step.matches),"+owner_links)
+        script = script.replace(choice,"routeBranches(source.value,value,vrf.value.trim()==='@unnamed'?'':vrf.value.trim()||null)")
+        if any(record.get("provider")=="meraki" for record in snapshots):
+            # A comparison with a controller includes two distinct receipt types.
+            script += "\n"+_asset("receipts.js").replace("if (d.name!==name ||","if (snapshot.controller || d.name!==name ||")
+        script += "\n" + _asset("scopes.js")
+        style += "\n" + _asset("scopes.css")
     if packed_size:
         initializer = "const payload = JSON.parse($('snapshot').textContent);"
         if script.count(initializer) != 1:

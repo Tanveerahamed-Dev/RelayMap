@@ -19,7 +19,7 @@ from .facts import inventory_facts
 from .inventory import identify, read_file, read_json
 from .jobs import inspect_result, job_status, preview
 from .paths import adjacency, route_candidates
-from .workspace import build_lab, build_workspace
+from .workspace import build_lab, build_routing_demo, build_workspace
 
 
 def _parser():
@@ -47,6 +47,8 @@ def _parser():
     reason.add_argument("snapshot", type=Path)
     lab = sub.add_parser("lab", help="replay two simulated multi-vendor runs offline")
     lab.add_argument("--out", type=Path, required=True)
+    routing = sub.add_parser("routing-demo", help="exercise two overlapping IPv4 routing scopes offline")
+    routing.add_argument("--out", type=Path, required=True)
     report = sub.add_parser("workspace", help="make an offline analysis workspace from verified inputs")
     report.add_argument("current", type=Path)
     report.add_argument("--before", type=Path, help="optional baseline snapshot folder")
@@ -197,6 +199,8 @@ def _meraki(args):
 def _execute(args):
     if args.action == "meraki":
         return _meraki(args)
+    if args.action == "routing-demo":
+        return _summary(args.out,build_routing_demo(args.out))
     if args.action == "discovery":
         snap = verify(args.snapshot)
         if "discovery" not in snap:

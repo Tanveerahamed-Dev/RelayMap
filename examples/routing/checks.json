@@ -1,0 +1,37 @@
+{
+  "checks": [
+    {
+      "name": "Edge BLUE next hop",
+      "platform": "cisco_ios",
+      "dataset": "routes.BLUE",
+      "column": "nexthop_ip",
+      "test": "equals",
+      "expect": "192.0.2.2",
+      "where": {
+        "network": "198.51.100.0"
+      }
+    },
+    {
+      "name": "Edge RED next hop",
+      "platform": "cisco_ios",
+      "dataset": "routes.RED",
+      "column": "nexthop_ip",
+      "test": "equals",
+      "expect": "192.0.2.3",
+      "where": {
+        "network": "198.51.100.0"
+      }
+    },
+    {
+      "name": "Edge AMBER next hop",
+      "platform": "cisco_ios",
+      "dataset": "routes.AMBER",
+      "column": "nexthop_ip",
+      "test": "equals",
+      "expect": "192.0.2.4",
+      "where": {
+        "network": "198.51.100.0"
+      }
+    }
+  ]
+}

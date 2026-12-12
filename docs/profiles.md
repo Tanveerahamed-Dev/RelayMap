@@ -1,6 +1,6 @@
 # Extended CLI coverage
 
-The [original four profiles](catalog.md) keep their previous defaults. This catalog adds 88 selections, including six more families. The table below is an explicit allowlist for SSH or offline import. An inventory can also select the fixed NX-OS and EOS commands through the [documented HTTPS transports](vendor-api.md). Device release, model, enabled features and account privileges determine actual availability. The live compatibility of these selections remains unverified.
+The [original four profiles](catalog.md) keep their previous defaults. This catalog adds 89 fixed selections, including six more families. The table below is an explicit allowlist for SSH or offline import. The [named VRF operation](routing-scopes.md) has a separate grammar and prerequisite. An inventory can also select NX-OS and EOS commands through the [documented HTTPS transports](vendor-api.md). Device release, model, enabled features and account privileges determine actual availability. The live compatibility of these selections remains unverified.
 
 Use `relaymap catalog` for the whole command set and `relaymap plan INVENTORY` for the actual choices. The left column contains RelayMap dataset names. Specify them in the device's `datasets` list. Omission selects these defaults on new profiles.
 
@@ -42,6 +42,7 @@ Additional families require an explicit platform. The first four retain their do
 | `bgp` | `show ip bgp summary` | [Vendor command reference](https://www.cisco.com/c/en/us/support/docs/ip/border-gateway-protocol-bgp/221029-configure-bgp-confederations-on-nexus-90.pdf#page=9) |
 | `ospf` | `show ip ospf neighbor` | [Vendor command reference](https://www.cisco.com/c/en/us/td/docs/switches/datacenter/nexus9000/sw/92x/unicast/configuration/guide/b-cisco-nexus-9000-series-nx-os-unicast-routing-configuration-guide-92x.pdf#page=130) |
 | `features` | `show feature` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121758) |
+| `vrfs` | `show vrf` | [Cisco Nexus 9000 NX-OS 10.6(x), VRF list](https://www.cisco.com/c/en/us/td/docs/dcn/nx-os/nexus9000/106x/programmability/cisco-nexus-9000-series-nx-os-programmability-guide-106x.pdf#page=82) |
 | `hostname` | `show hostname` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121758) |
 | `bundles` | `show port-channel summary` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121758) |
 | `vpc` | `show vpc` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121758) |

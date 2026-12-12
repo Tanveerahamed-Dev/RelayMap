@@ -65,6 +65,26 @@ def controller_assets():
         yield Path(tmp)
 
 
+@contextmanager
+def routing_assets():
+    source = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1])) / "examples" / "routing"
+    if source.is_dir():
+        yield source
+        return
+    with tempfile.TemporaryDirectory() as tmp:
+        copy_wheel_resources(Path(tmp), "relaymap_routing",
+                             r"(?:inventory|checks)\.json|responses/[\w-]+/(?:vrfs|ip_interfaces|routes\.(?:BLUE|RED))\.txt")
+        yield Path(tmp)
+
+
+def build_routing_demo(out, *, stop=None, progress=None):
+    """The two named tables reach the same prefix through different listed devices."""
+    with routing_assets() as assets:
+        devices=inventory(read_json(assets/"inventory.json"))
+        run(devices,Files(assets/"responses"),out,stop=stop,progress=progress)
+    return verify(out)
+
+
 def _receipt(snapshot):
     return {"id": snapshot["id"], "source": snapshot["source"], "finished": snapshot["finished"],
             "sha256": digest(encode(snapshot))}

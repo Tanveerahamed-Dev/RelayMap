@@ -24,6 +24,8 @@ def _outcome(device, session):
         return "command_rejected"
     if any(r["phase"] == "parse" for r in device["results"]):
         return "parse_gap"
+    if any(r["phase"]=="dependency" for r in device["results"]):
+        return "dependency_gap"
     return "completed"
 
 

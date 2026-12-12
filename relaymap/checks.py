@@ -11,6 +11,7 @@ import textfsm
 from .catalog import COMMANDS, template_files
 from .facts import inventory_facts, observed
 from .meraki_contract import DATASETS, FIELDS, PROFILE
+from .scopes import name_of, route_command
 from .topology import circuits
 
 OPERATORS = {"equals", "not_equals", "contains", "one_of", "at_least", "at_most"}
@@ -18,6 +19,9 @@ OPERATORS = {"equals", "not_equals", "contains", "one_of", "at_least", "at_most"
 
 @lru_cache(maxsize=256)
 def columns(platform, dataset):
+    if name_of(dataset):
+        route_command(platform, dataset)
+        return columns(platform, "routes")
     if platform == PROFILE:
         op=next((key for key, value in DATASETS.items() if value==dataset),None)
         if not op:

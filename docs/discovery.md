@@ -15,7 +15,8 @@ Select **Build inventory** in the desktop launcher. Clear **Start with this devi
 | --- | --- |
 | `lldp`, `cdp` | An observed management IP. If a reported name identifies a different inventory address, the conflicting observation cannot trigger this target. |
 | `bgp`, `ospf`, `eigrp` | The captured peer address. A router ID and a neighbor IP are different concepts. A peer can be observed while its protocol session is down. |
-| `route_next_hop` | An explicit next-hop address in a parsed routing table. Connected and local rows are excluded. |
+| `route_next_hop` | An explicit next-hop address in a regular route table. Connected and local rows are excluded. This generic choice excludes the separate `routes.NAME` datasets. |
+| `route_next_hop.NAME` | An explicit next-hop IP from an accepted [named table](routing-scopes.md). The target must opt in to this exact scope. Connected, local and known cross-VRF next hops are excluded. |
 | `arp`, `ipv6_neighbors` | An exact observed IP with an individually addressed, nonzero MAC. An incomplete ARP entry or multicast adjacency cannot trigger a connection. |
 
 Addresses from these sources are required to be literal IPs. The decision ignores self-references, link-local addresses, loopback, multicast, unspecified values and untrusted names. Address matching is limited to the supplied inventory. It does not establish identity or global routing-instance equivalence. Do not use the same management IP across tenants in one run. A switch's operational table must contain the relevant data. The collector does not add extra source commands to the plan.

@@ -7,6 +7,7 @@ from .endpoint import _mac
 from .facts import observed, peers
 from .inventory import DEFAULT_VIA
 from .routing import selectors, terminal_route
+from .scopes import ROUTE_PREFIX, VIA_PREFIX, name_of
 
 MAX_REASONS = 8
 
@@ -56,6 +57,18 @@ def _evidence(device, enabled):
             hops, _ = selectors(device["platform"], row)
             for via in _values(hops):
                 yield "route_next_hop", via, ref, None, None
+    for result in device["results"]:
+        scope=name_of(result["dataset"])
+        if not scope or VIA_PREFIX+scope not in enabled:
+            continue
+        rule=VIA_PREFIX+scope
+        for row,ref in observed(device, ROUTE_PREFIX+scope):
+            if (row.get("vrf")!=scope or row.get("nexthop_vrf") not in (None,"",scope)
+                    or terminal_route(device["platform"],row)):
+                continue
+            hops,_=selectors(device["platform"],row)
+            for via in _values(hops):
+                yield rule,via,ref,None,"next_hop" if device["platform"]=="arista_eos" else "nexthop_ip"
 
 
 class Eligibility:

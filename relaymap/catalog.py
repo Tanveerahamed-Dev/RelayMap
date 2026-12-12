@@ -10,6 +10,7 @@ from importlib.resources import files
 import textfsm
 
 from .profiles import DEFAULTS, EXTENDED, parse_table, resources
+from .scopes import name_of, route_command, validate_table
 
 # Only literal operational commands. Never interpolate device or inventory data.
 _CISCO = {
@@ -55,6 +56,13 @@ CATALOG: dict[str, dict[str, str]] = {
 COMMANDS = {name: {**CATALOG.get(name, {}), **extra} for name, extra in EXTENDED.items()}
 DEFAULT_DATASETS = {**{name: tuple(commands) for name, commands in CATALOG.items()}, **DEFAULTS}
 
+
+def command_for(platform, key):
+    """Fixed catalog or the single validated and documented named-VRF operation."""
+    if name_of(key):
+        return route_command(platform, key)
+    return COMMANDS[platform][key]
+
 # NTC filenames do not always match the CLI spelling. Bind directly to packaged
 # resources, bypassing prefix matching, cwd searches and environment overrides.
 _TEMPLATE = {
@@ -65,6 +73,9 @@ _TEMPLATE = {
 
 
 def template_files(platform, dataset):
+    if name_of(dataset):
+        route_command(platform, dataset)
+        dataset = "routes"
     if dataset in EXTENDED[platform]:
         return resources(platform, dataset)
     stem = _TEMPLATE.get((platform, dataset), CATALOG[platform][dataset].replace(" ", "_"))
@@ -291,6 +302,9 @@ def parse(platform: str, dataset: str, body: bytes) -> list[dict[str, object]]:
     """Return original lower-case NTC keys. Errors are log-safe fixed codes."""
     if not isinstance(platform, str) or platform not in COMMANDS:
         raise ValueError("unsupported_platform")
+    if name_of(dataset):
+        route_command(platform, dataset)
+        return validate_table(platform, dataset, body, parse(platform, "routes", body))
     if not isinstance(dataset, str) or dataset not in COMMANDS[platform]:
         raise ValueError("unsupported_dataset")
     if not isinstance(body, bytes) or not body.strip():

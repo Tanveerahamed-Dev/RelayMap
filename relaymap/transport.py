@@ -14,6 +14,7 @@ from pathlib import Path
 
 from .catalog import COMMANDS, PAGER
 from .inventory import PAGING, read_file
+from .scopes import route_command
 
 
 class TransportError(Exception):
@@ -111,7 +112,7 @@ class SSHSession:
     """Single-use, single-threaded. Timeout and wire byte limit apply per exchange."""
 
     def __init__(self, host, port, username, password, known_hosts, timeout, max_bytes,
-                 *, login_timeout=None):
+                 *, login_timeout=None, routing_profile=None, route_keys=()):
         try:
             addr = ipaddress.ip_address(host)
         except ValueError:
@@ -128,6 +129,7 @@ class SSHSession:
         self.host, self.port, self.username = str(addr), port, username
         self._password, self._known_hosts = password, known_hosts
         self._timeout, self._limit = timeout, max_bytes
+        self._approved = _APPROVED.union(route_command(routing_profile,key) for key in route_keys)
         self._login_timeout = self._timeout if login_timeout is None else login_timeout
         if type(self._login_timeout) not in (float, int) or not 0 < self._login_timeout <= 86400:
             raise TransportError("invalid_settings")
@@ -238,7 +240,7 @@ class SSHSession:
             raise TransportError("session_closed")
         self.stage = "dispatch"
         with self._bounded() as deadline:
-            if (not isinstance(command, str) or command not in _APPROVED
+            if (not isinstance(command, str) or command not in self._approved
                     or not re.fullmatch(r"[!-~][ -~]{0,249}", command)):
                 raise TransportError("invalid_command")
             wire = command.encode("ascii")

@@ -12,6 +12,7 @@ from .engine import (
     write,
 )
 from .inventory import checked_subdir, read_file, read_json
+from .scopes import decision
 from .storage import local_folder
 
 
@@ -118,7 +119,9 @@ def inspect_result(root, name, key, *, offset=0, limit=100, raw_out=None):
             write(raw_out, data)
         total = len(result["rows"])
         end = min(offset+limit, total)
+        routing_scope = decision(device["platform"],key,device["results"])
         return {"snapshot": snap["id"], "device": name,
+                **({"routing_scope":routing_scope} if routing_scope else {}),
                 **{k: v for k, v in result.items() if k != "rows"},
                 "total": total, "offset": offset, "next_offset": end if end < total else None,
                 "rows": result["rows"][offset:end]}

@@ -15,7 +15,7 @@ import uuid
 from contextlib import suppress
 from dataclasses import dataclass
 
-from .catalog import COMMANDS
+from .catalog import command_for
 from .inventory import API_PROFILES, read_file, validate_host
 from .transport import TransportError
 
@@ -28,7 +28,7 @@ ENDPOINTS = {
 
 def _command(transport, dataset):
     try:
-        return COMMANDS[API_PROFILES[transport]][dataset]
+        return command_for(API_PROFILES[transport],dataset)
     except (KeyError, TypeError):
         raise ValueError("unsupported API transport or dataset") from None
 

@@ -22,6 +22,7 @@ from .storage import local_folder
 from .transport import PINS_LIMIT
 from .workspace import (
     build_lab,
+    build_routing_demo,
     build_workspace,
     controller_assets,
     copy_wheel_resources,
@@ -37,11 +38,13 @@ except ImportError:
 
 DEMO, RAW, TOOLKIT, LIVE = "Campus demo", "Response files", "Cisco toolkit", "Live collection"
 LAB, ANALYZE = "Change lab", "Compare snapshots"
+ROUTING_DEMO = "Routing demo"
 RECOVER = "Recover collection"
 MERAKI_DEMO, MERAKI_FILES, MERAKI_LIVE = "Meraki demo", "Dashboard files", "Live Dashboard"
 CONTROLLER_MODES = {MERAKI_DEMO, MERAKI_FILES, MERAKI_LIVE}
 MODES = {
     DEMO: ("Four simulated switches. One deliberately missing capture. No network access.", "Run demo"),
+    ROUTING_DEMO: ("Open Routing tables. Choose BLUE or RED on edge and trace 198.51.100.55. AMBER is deliberately missing.", "Run demo"),
     LAB: ("Compare two six-device snapshots. Trace the routing change and inspect a missing LLDP capture.", "Run change lab"),
     LIVE: ("Review commands before connecting. SSH requires known hosts. HTTPS uses system trust unless you select a CA.", "Review plan"),
     RAW: ("Choose the parent of the device folders containing dataset text files.", "Import files"),
@@ -184,7 +187,10 @@ def preview(plan):
                 lines.append("    Junos also disables restart-on-upgrade for this session.")
         if device.confirm_platform:
             lines.append("    Stop after the first command unless the profile is confirmed.")
-        lines.extend("    " + command for command in device.commands.values())
+        conditions=plan_entry.get("requires_observed_vrf",{})
+        for key,command in device.commands.items():
+            suffix = "   ·   Only if VRF "+conditions[key]+" is confirmed" if key in conditions else ""
+            lines.append("    " + command + suffix)
         for profile, branch in plan_entry.get("after_identification", {}).items():
             if branch:
                 lines.append("    Only for " + profile)
@@ -198,6 +204,16 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
     error = "Check the inventory, input files and local destination folder."
     temp = None
     try:
+        if existing is None and plan is None and request[0] == ROUTING_DEMO:
+            if stop.is_set():
+                raise InterruptedError
+            error = "Check the installed routing demo and local destination."
+            folder = _output(request[3])
+            events.put(("starting",folder))
+            data = build_routing_demo(folder,stop=stop)
+            rows = [r for d in data["devices"] for r in d["results"]]
+            events.put(("verified",(folder,sum(r["status"]=="ok" for r in rows),len(rows))))
+            return
         if existing is None and (isinstance(plan, ControllerPlan) or
                                  plan is None and request[0] in CONTROLLER_MODES):
             if stop.is_set():
@@ -391,7 +407,7 @@ class Desktop:
         tk.Label(rail, text="RelayMap", font=("Segoe UI", 20, "bold"), fg="white",
                  bg=NAVY, padx=9).pack(anchor="w", pady=(0, 6))
         self.tabs = {}
-        for label, actions in (("EXPLORE", (DEMO, LAB, MERAKI_DEMO)), ("DEVICES", (LIVE, RAW, TOOLKIT)),
+        for label, actions in (("EXPLORE", (DEMO, LAB, ROUTING_DEMO, MERAKI_DEMO)), ("DEVICES", (LIVE, RAW, TOOLKIT)),
                                ("MERAKI", (MERAKI_LIVE, MERAKI_FILES)),
                                ("ANALYZE", (ANALYZE, RECOVER))):
             tk.Label(rail, text=label, bg=NAVY, fg="#aec7d1", padx=10,
@@ -462,7 +478,7 @@ class Desktop:
             entries = [("scope", "Dashboard scope JSON"), (MERAKI_FILES if mode == MERAKI_FILES else None, "Responses"),
                        (None, ""), (None, ""), ("out", "Save under")]
         for (key, title), widgets in zip(entries, self.fields, strict=True):
-            if key is None or (mode in (DEMO, LAB, MERAKI_DEMO) and key != "out") or (mode != LIVE and key == "ca"):
+            if key is None or (mode in (DEMO, LAB, ROUTING_DEMO, MERAKI_DEMO) and key != "out") or (mode != LIVE and key == "ca"):
                 for widget in widgets:
                     widget.grid_remove()
                 continue

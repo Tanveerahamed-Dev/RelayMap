@@ -11,6 +11,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
+from relaymap import __version__
 from relaymap.analysis import compare, find
 from relaymap.changes import changes
 from relaymap.checks import assurance, evaluate
@@ -105,6 +106,7 @@ class ControllerCollectionTests(unittest.TestCase):
     def test_demo_replayed_with_scope_and_exact_request_and_row_references(self):
         data = self.capture()
         self.assertEqual(data["scope"], scope().record())
+        self.assertEqual(data["collector"],__version__)
         ctrl = data["controller"]
         self.assertEqual(len(ctrl["requests"]), 18)
         self.assertEqual(

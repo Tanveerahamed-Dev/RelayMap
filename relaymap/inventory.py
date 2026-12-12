@@ -6,7 +6,8 @@ import re
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from .catalog import COMMANDS, DEFAULT_DATASETS
+from .catalog import COMMANDS, DEFAULT_DATASETS, command_for
+from .scopes import VIA_PREFIX, name_of, validate_scopes
 from .storage import local_folder, local_read
 
 # The auto profile is an explicit request for a common, sourced version probe.
@@ -81,7 +82,7 @@ class Device:
     def commands(self):
         if self.platform == "auto":
             return {"version": version_command()}
-        return {key: COMMANDS[self.platform][key] for key in self.datasets}
+        return {key: command_for(self.platform,key) for key in self.datasets}
 
     def record(self):
         record = {**asdict(self), "datasets": list(self.datasets)}
@@ -93,6 +94,9 @@ class Device:
 
     def preview(self):
         result = {**self.record(), "commands": self.commands}
+        named = {key: name_of(key) for key in self.datasets if name_of(key)}
+        if named:
+            result["requires_observed_vrf"] = named
         if not self.seed:
             result["via"] = list(self.via or DEFAULT_VIA)
         if self.disable_paging:
@@ -174,9 +178,10 @@ def _rows(data) -> list[Device]:
         options = SHARED if platform == "auto" else COMMANDS[platform]
         datasets = row.get("datasets", list(SHARED if platform == "auto" else DEFAULT_DATASETS[platform]))
         if (not isinstance(datasets, list) or not datasets
-                or any(not isinstance(k, str) or k not in options for k in datasets)
+                or any(not isinstance(k, str) or k not in options and not name_of(k) for k in datasets)
                 or len(set(datasets)) != len(datasets)):
             raise ValueError("invalid dataset selection")
+        validate_scopes(datasets,platform)
         if (platform == "auto" or confirm) and datasets[0] != "version":
             raise ValueError("platform identification requires version first")
         port, seed = row.get("port", 22 if transport == "ssh" else 443), row.get("seed", True)
@@ -184,8 +189,10 @@ def _rows(data) -> list[Device]:
             raise ValueError("invalid port or seed")
         via = row.get("via", [])
         if "via" in row and (seed or not isinstance(via, list) or not via or
-                             any(not isinstance(v, str) or v not in VIA for v in via) or len(set(via)) != len(via)):
+                             any(not isinstance(v, str) or v not in VIA and not name_of(v,VIA_PREFIX) for v in via)
+                             or len(set(via)) != len(via)):
             raise ValueError("choose distinct evidence sources only for a non-seed")
+        validate_scopes(via,prefix=VIA_PREFIX)
         devices.append(Device(name, host, platform, tuple(datasets), port, seed, transport, paging, confirm, tuple(via)))
     return devices
 

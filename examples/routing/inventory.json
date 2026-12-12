@@ -1,0 +1,53 @@
+{
+  "devices": [
+    {
+      "name": "edge",
+      "platform": "cisco_ios",
+      "host": "192.0.2.1",
+      "datasets": [
+        "vrfs",
+        "routes.BLUE",
+        "routes.AMBER",
+        "routes.RED"
+      ]
+    },
+    {
+      "name": "blue-gw",
+      "platform": "cisco_nxos",
+      "host": "192.0.2.2",
+      "datasets": [
+        "vrfs",
+        "ip_interfaces",
+        "routes.BLUE"
+      ],
+      "seed": false,
+      "via": [
+        "route_next_hop.BLUE"
+      ]
+    },
+    {
+      "name": "red-gw",
+      "platform": "cisco_nxos",
+      "host": "192.0.2.3",
+      "datasets": [
+        "vrfs",
+        "ip_interfaces",
+        "routes.RED"
+      ],
+      "seed": false,
+      "via": [
+        "route_next_hop.RED"
+      ]
+    },
+    {
+      "name": "branch",
+      "platform": "arista_eos",
+      "host": "192.0.2.4",
+      "datasets": [
+        "vrfs",
+        "routes.BLUE",
+        "routes.RED"
+      ]
+    }
+  ]
+}

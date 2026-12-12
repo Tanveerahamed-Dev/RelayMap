@@ -1,0 +1,7 @@
+Routing Table: RED
+Codes: L - local, C - connected, S - static, R - RIP, M - mobile, B - BGP
+
+Gateway of last resort is 192.0.2.3 to network 0.0.0.0
+
+B*    0.0.0.0/0 [200/0] via 192.0.2.3, 1d05h
+B        198.51.100.0/24 [200/0] via 192.0.2.3, 1d05h

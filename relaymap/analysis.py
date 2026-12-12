@@ -6,7 +6,7 @@ import re
 from collections import Counter
 
 from .endpoint import _mac
-from .routing import prefix, route_table
+from .routing import prefix, select_route_table
 
 
 def _rows(result):
@@ -67,8 +67,12 @@ def lookup(snapshot, device_name, address, vrf=None):
     device = next((d for d in snapshot["devices"] if d["name"] == device_name), None)
     if device is None:
         raise ValueError("unknown device")
-    routes = route_table(device)
+    routes, vrf, failure = select_route_table(device,vrf)
     result = {"device": device_name, "address": str(target), "snapshot": snapshot["id"]}
+    if failure:
+        return {**result, "status":"unknown", **failure}
+    if routes:
+        result["dataset"]=routes["dataset"]
     if _state(routes) != "ok":
         return {**result, "status": "unknown", "reason": _state(routes)}
     scopes = {row.get("vrf") for row in routes["rows"]}

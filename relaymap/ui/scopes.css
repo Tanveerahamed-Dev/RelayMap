@@ -1,0 +1,12 @@
+#scopeOptions {gap:7px;margin-top:12px}
+#scopeOptions:empty {display:none}
+.scopeChoice {border:1px solid #cddce5;background:#fff;border-radius:8px;padding:6px 11px;
+              color:#183e50;font:600 12px/1.4 var(--mono);cursor:pointer;overflow-wrap:anywhere}
+.scopeChoice[aria-pressed=true] {background:#087869;color:#fff;border-color:#087869}
+.scopeChoice:hover {border-color:#087869}
+@media (max-width:660px) {
+  #custom .toolForm {display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch}
+  #custom .toolForm .field {max-width:100%}
+  #custom .toolForm input,#custom .toolForm select {min-width:0;width:100%}
+  #scopeOptions {flex-wrap:wrap}
+}

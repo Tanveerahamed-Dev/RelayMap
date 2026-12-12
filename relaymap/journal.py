@@ -5,6 +5,7 @@ from datetime import datetime
 
 from .acquire import digest, interpret, selected, setup_error, status
 from .inventory import API_PROFILES, PAGING, read_file
+from .scopes import withheld
 from .transport import TransportError
 from .vendor_api import Reply, decode, receipt
 
@@ -121,13 +122,23 @@ def reconstruct(raw, i, device, plan, record):
         require(record["results"][-1]["phase"] in {"interrupted", "skipped"})
     effective = device.platform
     gap = audit["error"] if audit["stage"] == "skipped" else None
-    for row in record["results"]:
+    for pos,row in enumerate(record["results"]):
         key = row["dataset"]
         require(set(row) == {"dataset", "command", "status", "error", "captured", "sha256",
                              "delivery", "phase", "api", "http_status", "elapsed_ms"})
         require(row["command"] == selected(effective, key), "command does not match catalog")
         how, phase = row["delivery"], row["phase"]
-        require(how in DELIVERY and phase in STAGES | {"parsed", "rejected", "parse", "file"})
+        require(how in DELIVERY and phase in STAGES | {"parsed", "rejected", "parse", "file","dependency"})
+        reason=withheld(effective,key,record["results"][:pos])
+        if phase=="dependency":
+            require(not gap and reason and row["error"]==reason and how=="not_sent"
+                    and row["status"]=="skipped" and row["captured"] is None and row["elapsed_ms"] is None
+                    and row["http_status"] is None and row["api"] is None and row["sha256"] is None,
+                    "invalid routing scope decision")
+            row["rows"]=[]
+            continue
+        if reason and phase!="skipped":
+            raise ValueError("routing request lacks observed scope")
         api = not offline and device.transport in API_PROFILES
         if row["http_status"] is not None:
             require(api and type(row["http_status"]) is int and 100 <= row["http_status"] < 1000)

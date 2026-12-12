@@ -5,7 +5,8 @@ from collections import defaultdict, deque
 
 from .analysis import lookup
 from .facts import addresses, interfaces
-from .routing import prefix, route_table, selectors, terminal_route
+from .routing import prefix, selectors, terminal_route
+from .scopes import name_of
 from .topology import circuits
 
 LIMIT = 256
@@ -63,7 +64,7 @@ def _items(value):
 
 def _choices(device, address, result):
     """Return equivalent longest prefixes. Neither RIB preference nor ECMP is inferred."""
-    table = route_table(device)
+    table = next(r for r in device["results"] if r["dataset"]==result["dataset"])
     for number, row in enumerate(table["rows"], 1):
         if row.get("vrf") != result["vrf"]:
             continue
@@ -132,6 +133,14 @@ def route_candidates(snapshot, source, destination, vrf=None, *, max_hops=16):
                 except ValueError:
                     stop = "no_ip_next_hop"
             matches = owners.get(ip, []) if not stop else []
+            other_scopes = []
+            if name_of(choice["dataset"]) and matches and all(m["vrf"] for m in matches):
+                # A reused address may belong to a different routing instance.
+                # Do not discard unscoped evidence or silently collapse duplicates.
+                local = [owner for owner in matches if owner["vrf"] == found["vrf"]]
+                if local:
+                    other_scopes = [owner for owner in matches if owner["vrf"] != found["vrf"]]
+                    matches = local
             if not stop:
                 if not matches:
                     stop = "next_hop_unobserved"
@@ -142,6 +151,8 @@ def route_candidates(snapshot, source, destination, vrf=None, *, max_hops=16):
                 elif (found["vrf"] or None) != matches[0]["vrf"]:
                     stop = "scope_unconfirmed"
             step = {**choice, "owners": matches}
+            if other_scopes:
+                step["owners_in_other_scopes"] = other_scopes
             steps = [*history, step]
             if stop:
                 branches.append({"stop": stop, "device": name, "steps": steps})

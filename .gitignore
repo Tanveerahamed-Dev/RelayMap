@@ -18,6 +18,7 @@ captures/
 inventory*.json
 !examples/demo/inventory.json
 !examples/lab/inventory.json
+!examples/routing/inventory.json
 **/raw/
 **/snapshot.json
 **/snapshot.sha256

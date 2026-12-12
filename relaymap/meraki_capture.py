@@ -7,6 +7,7 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
 
+from . import __version__
 from .acquire import digest, elapsed, timestamp
 from .engine import _seal, encode, write
 from .inventory import checked_subdir, read_file, read_json
@@ -138,7 +139,7 @@ def _validate_plan(plan):
         and type(plan["schema"]) is int
         and plan["schema"] == 4
         and plan["provider"] == "meraki"
-        and plan["collector"] == "0.4.0"
+        and plan["collector"] in ("0.4.0",__version__)
         and plan["contract"] == CONTRACT
         and re.fullmatch("[a-f0-9]{32}", plan["id"])
     )
@@ -473,7 +474,7 @@ def collect(scope, source, out, *, stop=None, progress=None):
         plan = {
             "schema": 4,
             "provider": "meraki",
-            "collector": "0.4.0",
+            "collector": __version__,
             "contract": CONTRACT,
             "id": uuid.uuid4().hex,
             "scope": scope.record(),

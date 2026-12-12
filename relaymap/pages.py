@@ -19,6 +19,7 @@ from pathlib import Path
 
 from .inventory import read_file
 from .routing import prefix, selectors, terminal_route
+from .scopes import name_of
 
 PAGED = frozenset({"arp", "mac", "routes", "route_detail", "ipv6_neighbors"})
 INLINE_ROWS = 512
@@ -155,7 +156,7 @@ def compact(directory: Path, index: int, record, *, create: bool):
     for result in record["results"]:
         rows = result["rows"]
         key = result["dataset"]
-        if key not in PAGED or len(rows) <= INLINE_ROWS:
+        if (key not in PAGED and not name_of(key)) or len(rows) <= INLINE_ROWS:
             continue
         if result["status"] != "ok":
             raise ValueError("cannot page a failed result")
@@ -169,7 +170,7 @@ def compact(directory: Path, index: int, record, *, create: bool):
         for offset in range(0, len(rows), PAGE_ROWS):
             part = list(islice(iterator, PAGE_ROWS))
             contents = {"rows": part}
-            if key in {"routes", "route_detail"}:
+            if key in {"routes", "route_detail"} or name_of(key):
                 contents["route_index"] = [entry for pos, row in enumerate(part, offset + 1)
                                            if (entry := route_index(record["platform"], row, pos)) is not None]
             raw = _serialize(contents)

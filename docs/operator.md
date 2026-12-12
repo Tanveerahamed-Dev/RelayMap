@@ -6,6 +6,8 @@ For an offline introduction, open **Change lab** in the desktop launcher. It run
 
 ## Create an inventory
 
+For [named IPv4 routing tables](routing-scopes.md), select Cisco IOS, NX-OS or Arista EOS and enter exact, comma-separated VRF names in **Route VRFs**. For a non-seed, **Next-hop VRFs** adds discovery sources to the selected evidence rules. Read the conditional requests in the preview.
+
 Choose **Build inventory**. Add a name, individual IP, platform and optional transport for each target. Select whether to start with that device. Datasets are selectable and their [default scope](profiles.md) varies by profile. Applying a change edits the draft. **Save new inventory** writes a separate JSON file and selects it in the launcher. No device is contacted by the editor.
 
 You can also load an existing local JSON or UTF-8 CSV. The following is the RelayMap CSV schema. Example IPs are reserved for documentation.

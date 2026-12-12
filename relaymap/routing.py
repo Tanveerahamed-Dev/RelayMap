@@ -2,6 +2,8 @@
 
 import ipaddress
 
+from .scopes import name_of
+
 
 def prefix(platform, row):
     """A missing mask never implies /32. The XR profile has no per-prefix route table."""
@@ -19,6 +21,31 @@ def prefix(platform, row):
 def route_table(device):
     key = "route_detail" if device["platform"] == "huawei_vrp" else "routes"
     return next((r for r in device["results"] if r["dataset"] == key), None)
+
+
+def select_route_table(device, requested):
+    """Choose one evidence source before the longest-prefix lookup. Never union scopes."""
+    base = route_table(device)
+    named = {name_of(r["dataset"]):r for r in device["results"] if name_of(r["dataset"])}
+    if not named:
+        return base, requested, None
+    native = set()
+    if base is not None:
+        if base["status"]=="ok":
+            native.update(row.get("vrf") for row in base["rows"])
+        else:
+            native.add("")
+    choices = native|set(named)
+    if requested is None and len(choices) > 1:
+        return None, None, {"reason":"select_vrf","choices":sorted(value or "@unnamed" for value in choices)}
+    scope = next(iter(choices)) if requested is None else "" if requested=="@unnamed" else requested
+    if scope in named and scope in native:
+        return None, None, {"reason":"overlapping_route_tables","choices":[scope]}
+    if scope in named:
+        return named[scope], scope, None
+    if scope in native:
+        return base, scope, None
+    return None, None, {"reason":"vrf_not_captured","choices":sorted(value or "@unnamed" for value in choices)}
 
 
 def terminal_route(platform, row):

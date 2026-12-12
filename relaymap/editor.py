@@ -18,6 +18,7 @@ from .inventory import (
     read_file,
     read_json,
 )
+from .scopes import PROFILES, ROUTE_PREFIX, VIA_PREFIX, name_of
 from .storage import local_folder
 
 REQUIRED = {"name", "host", "platform"}
@@ -165,6 +166,7 @@ def edit_inventory(parent, current=None):
 
     def eligibility(*_):
         via_button.configure(state="disabled" if toggles["seed"][0].get() else "normal")
+        next_scope_input.configure(state="disabled" if toggles["seed"][0].get() else "normal")
 
     toggles["seed"][0].trace_add("write", eligibility)
     top = tk.Frame(form, bg="white")
@@ -182,6 +184,18 @@ def edit_inventory(parent, current=None):
     choices.configure(yscrollcommand=choice_scroll.set)
     choices.grid(row=0, column=0, sticky="nsew")
     choice_scroll.grid(row=0, column=1, sticky="ns")
+    route_scopes = tk.StringVar(win)
+    next_scopes = tk.StringVar(win)
+    for number,(scope_label,variable) in enumerate((("Route VRFs",route_scopes),("Next-hop VRFs",next_scopes)),10):
+        tk.Label(form,text=scope_label,bg="white",fg=navy).grid(row=number,column=0,sticky="w",pady=3)
+        field=ttk.Entry(form,textvariable=variable)
+        field.grid(row=number,column=1,sticky="ew",pady=3)
+        if variable is route_scopes:
+            route_scope_input=field
+        else:
+            next_scope_input=field
+    tk.Label(form,text="Comma-separated names. Route VRFs add the VRF list.",fg=muted,
+             font=("Segoe UI",9),bg="white").grid(row=12,columnspan=2,sticky="w",pady=3)
     names = []
     status = tk.Label(wrapper, fg=muted, bg="white", justify="left", wraplength=630,
                       text="Select a row to edit it. Save creates a new JSON file with no credentials.")
@@ -209,10 +223,12 @@ def edit_inventory(parent, current=None):
 
     def defaults():
         p = values["platform"].get()
+        route_scopes.set("")
         select_tables(SHARED if p == "auto" else DEFAULT_DATASETS[p])
 
     def profile(*_):
         p = values["platform"].get()
+        route_scope_input.configure(state="normal" if p in PROFILES else "disabled")
         api = [kind for kind, platform in API_PROFILES.items() if platform == p]
         inputs["transport"].configure(values=["ssh", *api])
         values["transport"].set("ssh")
@@ -233,6 +249,7 @@ def edit_inventory(parent, current=None):
         values["name"].set("")
         values["host"].set("")
         values["platform"].set("cisco_ios")
+        next_scopes.set("")
         toggles["seed"][0].set(True)
         for key, flag in evidence.items():
             flag.set(key in DEFAULT_VIA)
@@ -257,6 +274,8 @@ def edit_inventory(parent, current=None):
         for key, flag in evidence.items():
             flag.set(key in entry.get("via", DEFAULT_VIA))
         select_tables(entry["datasets"])
+        route_scopes.set(", ".join(name_of(k) for k in entry["datasets"] if name_of(k)))
+        next_scopes.set(", ".join(name_of(k,VIA_PREFIX) for k in entry.get("via",[]) if name_of(k,VIA_PREFIX)))
         apply_button.configure(text="Apply changes")
 
     def repaint():
@@ -275,9 +294,15 @@ def edit_inventory(parent, current=None):
             return False
         row["port"] = int(row["port"])
         row["datasets"] = [names[i] for i in choices.curselection()]
+        if route_scopes.get().strip():
+            if "vrfs" not in row["datasets"]:
+                row["datasets"].append("vrfs")
+            row["datasets"].extend(ROUTE_PREFIX+v.strip() for v in route_scopes.get().split(","))
         row.update({k: v[0].get() for k, v in toggles.items()})
         if not row["seed"]:
             choices_via = [key for key, flag in evidence.items() if flag.get()]
+            if next_scopes.get().strip():
+                choices_via.extend(VIA_PREFIX+v.strip() for v in next_scopes.get().split(","))
             if choices_via != list(DEFAULT_VIA):
                 row["via"] = choices_via
         try:

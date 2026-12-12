@@ -1,0 +1,7 @@
+VRF: BLUE
+Codes: C - connected, S - static, K - kernel,
+
+Gateway of last resort:
+ S        0.0.0.0/0 [1/0] via 192.0.2.5, Management0
+
+ C        192.0.2.0/24 is directly connected, Management0

@@ -1,0 +1,7 @@
+IP Interface Status for VRF "RED"
+Ethernet1/1, Interface status: protocol-up/link-up/admin-up, iod: 5,
+  IP address: 192.0.2.3, IP subnet: 192.0.2.0/24 route-preference: 0, tag: 0
+  IP MTU: 1500 bytes (using link MTU)
+Ethernet2/2, Interface status: protocol-up/link-up/admin-up, iod: 6,
+  IP address: 198.51.100.2, IP subnet: 198.51.100.0/24 route-preference: 0, tag: 0
+  IP MTU: 1500 bytes (using link MTU)

@@ -67,8 +67,8 @@ EXCERPTS = {
 class Profiles(unittest.TestCase):
     def test_default_scope_and_no_catalog_collisions(self):
         self.assertEqual(len(COMMANDS), 10)
-        self.assertEqual(sum(map(len, COMMANDS.values())), 126)
-        self.assertEqual(len(all_templates()), 131)
+        self.assertEqual(sum(map(len, COMMANDS.values())), 127)
+        self.assertEqual(len(all_templates()), 132)
         for p, choices in COMMANDS.items():
             with self.subTest(platform=p):
                 self.assertEqual(len(choices), len(set(choices.values())))
@@ -187,7 +187,7 @@ def verify_all(repo, wire=False):
         checks.assertEqual(parse(platform, key, raw), expected, path)
         selected.setdefault(pair, (raw, expected))
     checks.assertEqual(rejections, set(REFUSED))
-    checks.assertEqual((accepted, refused, excerpts, crossed, len(selected)), (355, 21, 5, 5960, 126))
+    checks.assertEqual((accepted, refused, excerpts, crossed, len(selected)), (356, 21, 5, 6061, 127))
     print(f"{accepted} full matches, {refused} expected refusals, {excerpts} separate excerpt checks.")
     print(f"{crossed} wrong dataset selections refused. {len(selected)} combinations. {len(all_templates())} templates.")
     if wire:

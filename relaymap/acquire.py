@@ -3,10 +3,12 @@
 import hashlib
 import re
 import time
+from dataclasses import replace
 from datetime import UTC, datetime
 
-from .catalog import COMMANDS, parse
+from .catalog import command_for, parse
 from .inventory import PAGING, identify, version_command
+from .scopes import name_of, withheld
 from .transport import TransportError
 from .vendor_api import Reply, receipt
 
@@ -58,7 +60,7 @@ def interpret(device, platform, key, body):
 def selected(platform, key):
     if platform == "auto":
         return version_command() if key == "version" else None
-    return COMMANDS[platform][key]
+    return command_for(platform,key)
 
 
 def _gap(platform, key, code):
@@ -79,10 +81,30 @@ def uncollected(device, mode, reason):
             "results": [_gap(device.platform, key, reason) for key in device.datasets]}
 
 
-def _commands(device, source, session, limit, stop, audit, save, progress):
+def _commands(device, source, session, limit, stop, audit, save, progress, results):
     """Return timed responses from exactly one session or explicit file source."""
     if session is None:
         audit["stage"] = "offline"
+        if any(name_of(k) for k in device.datasets):
+            if source.mode!="files":
+                raise ValueError("named routing tables require individual response files")
+            for key in device.datasets:
+                if stop.is_set():
+                    raise InterruptedError
+                reason=withheld(device.platform,key,results)
+                if reason:
+                    yield key,reason,"not_sent","dependency",None,None
+                    continue
+                start=time.monotonic_ns()
+                # Do not read a file that was excluded by an earlier dependency.
+                one=replace(device,datasets=(key,))
+                ((returned,value),)=source.collect(one,limit,stop)
+                if returned!=key:
+                    raise ValueError("source departed from plan")
+                if stop.is_set():
+                    raise InterruptedError
+                yield key,value,"offline","file",elapsed(start),None
+            return
         start = time.monotonic_ns()
         for key, value in source.collect(device, limit, stop):
             if stop.is_set():
@@ -119,6 +141,10 @@ def _commands(device, source, session, limit, stop, audit, save, progress):
                 if stop.is_set():
                     progress("stopped")
                     raise InterruptedError
+                reason=withheld(device.platform,key,results)
+                if reason:
+                    yield key,reason,"not_sent","dependency",None,None
+                    continue
                 progress("command_pending")
                 current, start = key, time.monotonic_ns()
                 command = selected(audit.get("effective", device.platform), key)
@@ -189,13 +215,13 @@ def acquire(device, source, depth, limit, stop, save, checkpoint=None, store_row
         audit.update(error=exc.code, stage="initialize")
         skip = exc.code
     if not skip:
-        stream = _commands(device, source, session, limit, stop, audit, save, progress)
+        stream = _commands(device, source, session, limit, stop, audit, save, progress, results)
         try:
             for key, response, delivery, phase, ms, http_status in stream:
                 if len(results) >= len(device.datasets) or key != device.datasets[len(results)]:
                     raise ValueError("source departed from plan")
                 command = selected(platform, key)
-                captured = timestamp()
+                captured = None if phase=="dependency" else timestamp()
                 meta = sha = None
                 rows = []
                 if isinstance(response, Reply):

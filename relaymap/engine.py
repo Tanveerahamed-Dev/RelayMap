@@ -18,6 +18,7 @@ from .inventory import Device, checked_subdir, inventory, read_file, read_json
 from .journal import OFFLINE, reconstruct
 from .pages import compact, manifest_value
 from .report import render
+from .scopes import VIA_PREFIX, name_of
 from .storage import local_folder
 from .topology import links
 from .transport import PINS_LIMIT, SSHSession
@@ -106,7 +107,9 @@ class SSH:
         if device.transport != "ssh":
             raise ValueError("HTTPS device requires a verified HTTPS source")
         return SSHSession(device.host, device.port, self.username, self._password,
-                          self.pin_bytes, self.timeout, limit, login_timeout=self.login_timeout)
+                          self.pin_bytes, self.timeout, limit, login_timeout=self.login_timeout,
+                          routing_profile=device.platform,
+                          route_keys=tuple(k for k in device.datasets if name_of(k)))
 
 
 class Network(SSH):
@@ -387,14 +390,22 @@ def _validate_plan(plan):
         _check_settings(plan)
         if schema == 2:
             versions["relaymap"] = "0.2.0"
-        elif plan["versions"].get("relaymap") == "0.3.0":
-            versions["relaymap"] = "0.3.0"
+        elif plan["versions"].get("relaymap") in ("0.3.0","0.4.0"):
+            versions["relaymap"] = plan["versions"]["relaymap"]
     elif schema == 1:
         versions["relaymap"] = "0.1.0"
     if (set(plan) != fields or plan["source"] not in {"recovery", "files", "toolkit", "ssh", "network"}
             or not re.fullmatch("[0-9a-f]{32}", plan["id"])):
         raise ValueError("invalid snapshot plan")
     devices = inventory({"devices": plan["inventory"]})
+    scoped = any(any(name_of(k) for k in d.datasets) or
+                 any(name_of(v, VIA_PREFIX) for v in d.via) or
+                 d.platform=="cisco_nxos" and "vrfs" in d.datasets for d in devices)
+    if scoped and (schema!=3 or versions["relaymap"] in ("0.3.0","0.4.0")):
+        raise ValueError("routing scope requires the current collector")
+    if plan.get("original_source",plan["source"])=="toolkit" and any(
+            name_of(k) for d in devices for k in d.datasets):
+        raise ValueError("named routing tables require plain responses or a reviewed device session")
     if (type(schema) is not int or schema not in {1, 2, 3} or plan["versions"] != versions
             or type(plan["max_bytes"]) is not int or not 1 <= plan["max_bytes"] <= MAX_BODY):
         raise ValueError("snapshot requires its original engine and parser versions")

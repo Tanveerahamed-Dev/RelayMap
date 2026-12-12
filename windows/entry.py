@@ -20,7 +20,13 @@ def check_desktop():
     from relaymap.meraki_capture import collect
     from relaymap.meraki_contract import parse_scope
     from relaymap.meraki_input import Responses
-    from relaymap.workspace import build_lab, controller_assets, verify_lab
+    from relaymap.paths import route_candidates
+    from relaymap.workspace import (
+        build_lab,
+        build_routing_demo,
+        controller_assets,
+        verify_lab,
+    )
 
     if not paramiko.Transport:
         raise RuntimeError("Missing SSH transport")
@@ -54,6 +60,11 @@ def check_desktop():
             evidence = model["controller"]
             if (len(model["devices"]), len(evidence["requests"]), len(evidence["issues"])) != (4, 18, 3):
                 raise RuntimeError("Unexpected bundled controller results")
+            scoped=build_routing_demo(Path(destination)/"routing")
+            for vrf,owner in (("BLUE","blue-gw"),("RED","red-gw")):
+                branch,=route_candidates(scoped,"edge","198.51.100.55",vrf)["branches"]
+                if (branch["device"],branch["stop"])!=(owner,"connected_route"):
+                    raise RuntimeError("Unexpected scoped routing chain")
     finally:
         root.destroy()
 
