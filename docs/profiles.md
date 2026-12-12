@@ -1,6 +1,6 @@
 # Extended CLI coverage
 
-The [original four profiles](catalog.md) keep their previous defaults. This catalog adds 181 fixed selections, including 18 more families. The table below is an explicit allowlist for SSH or offline import. The [named VRF operation](routing-scopes.md) has a separate grammar and prerequisite. An inventory can also select NX-OS and EOS commands through the [documented HTTPS transports](vendor-api.md). Device release, model, enabled features and account privileges determine actual availability. The live compatibility of these selections remains unverified.
+The [original four profiles](catalog.md) keep their previous defaults. This catalog adds 196 fixed selections, including 18 more families. The table below is an explicit allowlist for SSH or offline import. The [named VRF operation](routing-scopes.md) has a separate grammar and prerequisite. An inventory can also select NX-OS and EOS commands through the [documented HTTPS transports](vendor-api.md). Device release, model, enabled features and account privileges determine actual availability. The live compatibility of these selections remains unverified.
 
 Use `relaymap catalog` for the whole command set and `relaymap plan INVENTORY` for the actual choices. The left column contains RelayMap dataset names. Specify them in the device's `datasets` list. Omission selects these defaults on new profiles.
 
@@ -105,6 +105,21 @@ Additional families require an explicit platform or inclusion in a [supported co
 | `vrfs` | `show vrf all detail` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121761) |
 | `bgp_neighbors` | `show bgp neighbors` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121761) |
 | `eigrp` | `show eigrp neighbors` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121761) |
+| `arp` | `show arp` | [Cisco XR](https://www.cisco.com/c/en/us/td/docs/iosxr/ncs5500/ip-addresses/b-ip-addresses-cr-ncs5500/b-ncs5500-ip-addresses-cli-reference_chapter_010.html) · [NTC index](https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/ntc_templates/templates/index#L595) |
+| `routes` | `show route` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121761) · [NTC index](https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/ntc_templates/templates/index#L592) |
+| `ipv4_details` | `show ipv4 vrf all interface` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121761) · [NTC index](https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/ntc_templates/templates/index#L577) |
+| `ip_interfaces` | `show ipv4 vrf all interface brief` | [Cisco XR](https://www.cisco.com/c/en/us/td/docs/iosxr/cisco8000/ip-addresses/b-ip-addresses-cr-8k/network-stack-commands.pdf#page=94) · [NTC index](https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/ntc_templates/templates/index#L547) |
+| `interface_descriptions` | `show interfaces description` | [Cisco XR](https://www.cisco.com/c/en/us/support/docs/ios-nx-os-software/ios-xr-software/215365-quick-reference-guide-to-collect-tac-req.pdf#page=3) · [NTC index](https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/ntc_templates/templates/index#L558) |
+| `ospf` | `show ospf neighbor` | [Cisco XR](https://www.cisco.com/c/en/us/td/docs/iosxr/ncs5500/routing/b-ncs5500-routing-cli-reference/b-ncs5500-routing-cli-reference_chapter_010.html) · [NTC index](https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/ntc_templates/templates/index#L584) |
+| `ospf_vrf_neighbors` | `show ospf vrf all neighbor` | [Cisco XR](https://www.cisco.com/c/en/us/td/docs/iosxr/ncs5500/routing/b-ncs5500-routing-cli-reference/b-ncs5500-routing-cli-reference_chapter_010.html) · [NTC index](https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/ntc_templates/templates/index#L561) |
+| `ospf_vrf_interfaces` | `show ospf vrf all interface brief` | [Cisco XR](https://www.cisco.com/c/en/us/td/docs/ios_xr_sw/iosxr_r3-7/routing/command/reference/rr37ospf.html) · [NTC index](https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/ntc_templates/templates/index#L548) |
+| `bgp_vrf_summary` | `show bgp vrf all ipv4 unicast summary` | [Cisco XR](https://www.cisco.com/c/en/us/td/docs/ios_xr_sw/iosxr_r3-7/routing/command/reference/rr37bgp.html) · [NTC index](https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/ntc_templates/templates/index#L544) |
+| `isis` | `show isis neighbors` | [Cisco XR](https://www.cisco.com/c/en/us/td/docs/routers/xr12000/software/xr12k_r4-3/routing/command/reference/b_routing_cr43xxr12k/b_routing_cr43xxr12k_chapter_0100.html) · [NTC index](https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/ntc_templates/templates/index#L579) |
+| `ldp` | `show mpls ldp neighbor brief` | [Cisco XR](https://www.cisco.com/c/en/us/td/docs/routers/xr12000/software/xr12k_r5-1/mpls/command/reference/b_mpls_cr51xxr12k.pdf#page=127) · [NTC index](https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/ntc_templates/templates/index#L556) |
+| `pim` | `show pim neighbor` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121761) · [NTC index](https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/ntc_templates/templates/index#L589) |
+| `hsrp` | `show hsrp` | [Cisco XR](https://www.cisco.com/c/en/us/td/docs/iosxr/ncs5000/ip-addresses/b-ip-addresses-cr-ncs5000/hsrp-commands.pdf#page=41) · [NTC index](https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/ntc_templates/templates/index#L594) |
+| `lldp_summary` | `show lldp neighbors` | [Cisco XR](https://www.cisco.com/c/en/us/td/docs/iosxr/cisco8000/Interfaces/b-interfaces-hardware-component-cr-8000/m-ethernet-interface-commands.pdf#page=55) · [NTC index](https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/ntc_templates/templates/index#L580) |
+| `redundancy` | `show redundancy summary` | [Cisco XR](https://www.cisco.com/c/en/us/td/docs/iosxr/ncs6000/hardware-install/b-ncs6000-migration-guide/b-ncs6000-migration-guide_appendix_0101.pdf#page=2) · [NTC index](https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/ntc_templates/templates/index#L569) |
 
 ## `cisco_asa`
 
@@ -324,6 +339,8 @@ Each fixed display uses a published [RouterOS command path](https://manual.mikro
 
 ## What was checked
 
+[IOS XR route and peer evidence](ios-xr.md) covers fifteen additional selections. The 25 accepted transcripts produced 228 rows across 120 table-specific fields. The audit verifies each catalog spelling against the index options. The linked Cisco and matrix references provide the syntax evidence.
+
 The [VLAN evidence guide](switching.md) covers four opt-in selections across IOS, NX-OS and S300. The 11 pinned complete responses for those additions matched 140 expected rows. The optional verifier also checks all three sections in the IOS spanning-tree fixture and replays five simulated switches over SSH.
 
 The [expanded profile notes](expanded.md) cover the 69 selections added in 0.9, including wireless controllers, documented prompt forms, differences between command and template names and coverage limits. [S300 VLAN continuations](expanded.md#s300-vlan-continuations) need a second check against the raw files because the upstream expected rows omit suffixes.
@@ -336,6 +353,7 @@ Each additional selection requires matching format evidence and nonempty records
 | --- | --- |
 | IOS power inline 6807-XL and 6880-X, EOS port-channel summary none, VRP eth-trunk2 | Empty expected record sets. No claim of positive coverage. |
 | NX-OS port-channel summary | 26 channels reported, 4 parsed. |
+| XR routing table | Two responses include native refusal lines. A separate single-prefix detail example is outside the table layout. The named-section audit checks each scope separately. |
 | ASA show route | Invalid network or mask values in the expected data. |
 | VRP display VLAN | 3 in the banner, 5 parsed. |
 | VRP routing-table verbose ipv41 | 363 routes declared, 8 parsed. |

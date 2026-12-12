@@ -167,6 +167,25 @@ def build_manager_demo(out, *, stop=None):
 
 
 @contextmanager
+def xr_assets():
+    source = Path(getattr(sys,"_MEIPASS",Path(__file__).resolve().parents[1])) / "examples" / "xr"
+    if source.is_dir():
+        yield source
+        return
+    with tempfile.TemporaryDirectory() as tmp:
+        copy_wheel_resources(Path(tmp), "relaymap_xr",
+                             r"inventory\.json|responses/[\w-]+/[a-z_0-9]+(?:\.[a-z]+)?\.txt")
+        yield Path(tmp)
+
+
+def build_xr_demo(out, *, stop=None, progress=None):
+    with xr_assets() as assets:
+        devices = inventory(read_json(assets/"inventory.json"))
+        run(devices, Files(assets/"responses"), out, stop=stop, progress=progress)
+    return verify(out)
+
+
+@contextmanager
 def routeros_assets():
     source=Path(getattr(sys,"_MEIPASS",Path(__file__).resolve().parents[1]))/"examples"/"routeros"
     if source.is_dir():

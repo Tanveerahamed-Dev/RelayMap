@@ -57,6 +57,7 @@ from .workspace import (
     build_vedge_demo,
     build_wireless_demo,
     build_workspace,
+    build_xr_demo,
     controller_assets,
     copy_wheel_resources,
     dashboard_assets,
@@ -80,6 +81,7 @@ SITE_ACTION={SITES_DEMO:"Run example",SITES_PLAN:"Choose sites…",SITES_BUILD:"
 ROUTING_DEMO = "Routing demo"
 VEDGE_DEMO = "Viptela SD-WAN"
 ROUTEROS_DEMO = "MikroTik RouterOS"
+XR_DEMO = "Cisco IOS XR"
 WIRELESS_DEMO = "Wireless campus"
 IDENTIFICATION_DEMO = "Profile selection"
 SWITCHING_DEMO = "VLAN evidence"
@@ -553,7 +555,7 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
             events.put(("refresh_review",baseline))
             return
         if existing is None and plan is None and request[0] in (
-            ROUTING_DEMO, WIRELESS_DEMO, IDENTIFICATION_DEMO, SWITCHING_DEMO, SCOPE, VEDGE_DEMO, ROUTEROS_DEMO
+            ROUTING_DEMO, WIRELESS_DEMO, IDENTIFICATION_DEMO, SWITCHING_DEMO, SCOPE, VEDGE_DEMO, ROUTEROS_DEMO, XR_DEMO
         ):
             if stop.is_set():
                 raise InterruptedError
@@ -566,6 +568,8 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
                 data = build_vedge_demo(folder,stop=stop)
             elif request[0]==ROUTEROS_DEMO:
                 data=build_routeros_demo(folder,stop=stop)
+            elif request[0] == XR_DEMO:
+                data = build_xr_demo(folder, stop=stop)
             elif request[0] == SWITCHING_DEMO:
                 data = build_switching_demo(folder, stop=stop, per_vlan=request[1]=="scoped")
             elif request[0] == IDENTIFICATION_DEMO:
@@ -956,6 +960,11 @@ class Desktop:
                          variable=self.routeros_example,anchor="w",bg="white",fg=NAVY,
                          command=lambda:self.select(ROUTING_DEMO))
         self.routeros_toggle.grid(row=6,columnspan=3,sticky="w")
+        self.xr_example = tk.BooleanVar(root, False)
+        self.xr_toggle = tk.Checkbutton(frame, text="Explore IOS XR routing and scoped discovery",
+                         variable=self.xr_example, anchor="w", bg="white", fg=NAVY,
+                         command=lambda:self.select(ROUTING_DEMO))
+        self.xr_toggle.grid(row=3, columnspan=3, sticky="w")
         self.wireless_example = tk.BooleanVar(root,False)
         self.profile_example=tk.BooleanVar(root,False)
         self.switching_example=tk.BooleanVar(root,False)
@@ -1063,15 +1072,19 @@ class Desktop:
             self.refresh_button.configure(text="Selective refresh…")
             self.tip.configure(text="Each run creates a new folder. Keep network evidence in a private location.")
         if mode==ROUTING_DEMO:
-            if self.routeros_example.get():
+            if self.routeros_example.get() or self.xr_example.get():
                 self.vedge_toggle.grid_remove()
             else:
                 self.vedge_toggle.grid()
-            if self.vedge_example.get():
+            if self.vedge_example.get() or self.xr_example.get():
                 self.routeros_toggle.grid_remove()
             else:
                 self.routeros_toggle.grid()
             if self.vedge_example.get() or self.routeros_example.get():
+                self.xr_toggle.grid_remove()
+            else:
+                self.xr_toggle.grid()
+            if self.vedge_example.get() or self.routeros_example.get() or self.xr_example.get():
                 self.account_toggle.grid_remove()
             else:
                 self.account_toggle.grid()
@@ -1079,6 +1092,7 @@ class Desktop:
             self.account_toggle.grid_remove()
             self.vedge_toggle.grid_remove()
             self.routeros_toggle.grid_remove()
+            self.xr_toggle.grid_remove()
         self.edit.configure(text="Build scope…" if mode in CONTROLLER_MODES else "Build inventory…")
         if mode==MANAGER:
             self.edit.configure(text="Build Manager plan…")
@@ -1108,6 +1122,10 @@ class Desktop:
             self.headline.configure(text=ROUTEROS_DEMO)
             self.info.configure(text="Follow neighbor and ARP observations to two devices. Compare routing marks for the same destination. No network access.")
             self.action.configure(text="Run RouterOS demo")
+        if mode==ROUTING_DEMO and self.xr_example.get():
+            self.headline.configure(text=XR_DEMO)
+            self.info.configure(text="Open IOS XR. Check why held-01 received no session. Compare 203.0.113.77 in red and blue. Uses only local files.")
+            self.action.configure(text="Run IOS XR demo")
         if mode==MERAKI_DEMO:
             self.network_toggle.grid()
             if self.network_example.get():
@@ -1450,6 +1468,7 @@ class Desktop:
         self.ssh_button.configure(state="disabled")
         self.seed_example.configure(state="disabled")
         self.routeros_toggle.configure(state="disabled")
+        self.xr_toggle.configure(state="disabled")
         self.refresh_summary=None
         for widget in [self.open,self.edit,self.refresh_button,self.partial_toggle,self.account_toggle,self.vedge_toggle,self.wireless_toggle,self.query_toggle,
                        self.history_button,self.history_toggle,self.limits_button,self.limit_toggle,self.network_toggle,self.profile_toggle,self.switching_toggle,self.scope_toggle,
@@ -1511,7 +1530,8 @@ class Desktop:
         elif self.mode == RECOVER:
             request = (RECOVER, self.values["interrupted"].get(), "", self.values["out"].get())
         elif self.mode == ROUTING_DEMO:
-            request=((ROUTEROS_DEMO,False,"",self.values["out"].get()) if self.routeros_example.get()
+            request=((XR_DEMO,False,"",self.values["out"].get()) if self.xr_example.get()
+                     else (ROUTEROS_DEMO,False,"",self.values["out"].get()) if self.routeros_example.get()
                       else (VEDGE_DEMO,False,"",self.values["out"].get()) if self.vedge_example.get()
                      else (ROUTING_DEMO,self.account_example.get(),"",self.values["out"].get()))
         elif self.mode in CONTROLLER_MODES:
@@ -1680,6 +1700,7 @@ class Desktop:
         self.ssh_button.configure(state="normal")
         self.seed_example.configure(state="normal")
         self.routeros_toggle.configure(state="normal")
+        self.xr_toggle.configure(state="normal")
         if self.mode==ANALYZE and self.comparison_kind.get()==REFERENCE_DEMO:
             self.action.configure(text="Run example")
         if self.mode==ANALYZE and self.comparison_kind.get() in SITE_VIEWS:
@@ -1692,6 +1713,8 @@ class Desktop:
             self.action.configure(text="Run vEdge demo")
         if self.mode==ROUTING_DEMO and self.routeros_example.get():
             self.action.configure(text="Run RouterOS demo")
+        if self.mode==ROUTING_DEMO and self.xr_example.get():
+            self.action.configure(text="Run IOS XR demo")
         if self.mode==SCOPE and not self.scope_example.get():
             self.action.configure(text="Edit filters…")
         if self.mode==DEMO and self.wireless_example.get():

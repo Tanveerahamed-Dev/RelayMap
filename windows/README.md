@@ -10,6 +10,8 @@ Under **Discovery history**, select **Run historical seeds example**. The second
 
 Under **Compare snapshots**, choose **IP Fabric comparison example** or **IP Fabric export**. The [comparison guide](../docs/reference.md) explains how to check a serial conflict, verify an original file and inspect ARP observations. The device file chooser supports multiple selections. Use **Clear files** before choosing a different set.
 
+Under **Routing demo**, choose **Explore IOS XR routing and scoped discovery**. In [the XR example](../examples/xr/README.md) inspect the deferred device, route backups and separate routing tables. The [XR guide](../docs/ios-xr.md) covers the fifteen optional requests.
+
 Choose **Catalyst Center** for the [ten-response example](../examples/catalyst/README.md), saved JSON pages or HTTPS collection. **Build Catalyst plan** sets the controller, page size, device and interface limits and topology selection. Check the [source and permissions guide](../docs/catalyst-center.md) before live use. The left-hand navigation scrolls when windows are short.
 
 Choose **SD-WAN Manager** for a [simulated export](../examples/manager/README.md), a single-file import, saved Manager responses or verified HTTPS collection. Use **Build Manager plan** for the Manager IP, port, specific system IDs and follow-ups. Review the [Manager guide](../docs/manager.md) before live use.
@@ -52,6 +54,6 @@ uv pip install --python $python pyinstaller==6.22.3
 .\dist\RelayMap\RelayMap-CLI.exe --check-desktop
 ```
 
-The spec takes public examples from `examples/demo`, `examples/lab`, `examples/controller`, `examples/dashboard`, `examples/routing`, `examples/accounts`, `examples/wireless`, `examples/identification`, `examples/switching`, `examples/vedge`, `examples/manager`, `examples/routeros` and `examples/catalyst`. Keep these folders free of private files. The unsigned executables share a runtime and 224 selected template resources. This build does not imply code signing, hardware qualification or validation on another Windows host.
+The spec takes public examples from `examples/demo`, `examples/lab`, `examples/controller`, `examples/dashboard`, `examples/routing`, `examples/accounts`, `examples/wireless`, `examples/identification`, `examples/switching`, `examples/vedge`, `examples/manager`, `examples/routeros`, `examples/catalyst` and `examples/xr`. Keep these folders free of private files. The unsigned executables share a runtime and 239 selected template resources. This build does not imply code signing, hardware qualification or validation on another Windows host.
 
 The source launcher can also run with `uv run --locked python -m relaymap.desktop` if the selected interpreter has Tk. The CLI works without Tk.

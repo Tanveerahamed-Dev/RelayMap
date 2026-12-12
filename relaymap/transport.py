@@ -23,7 +23,7 @@ from .inventory import (
     version_branches,
     version_command,
 )
-from .scopes import route_command
+from .scopes import RouteGate, validate_scopes
 
 
 class TransportError(Exception):
@@ -250,9 +250,12 @@ class SSHSession:
                 fixed = fixed.union([PAGING[routing_profile]])
         try:
             self._trees = tree_scopes.QueryGate(routing_profile,vlan_keys)
+            self._routes = RouteGate(routing_profile,route_keys)
+            if reviewed is not None:
+                validate_scopes(reviewed.datasets, routing_profile)
         except (KeyError, TypeError, ValueError):
             raise TransportError("invalid_settings") from None
-        self._approved = fixed.union(self._trees.requests).union(route_command(routing_profile,key) for key in route_keys)
+        self._approved = fixed.union(self._trees.requests).union(self._routes.requests)
         if reviewed is not None:
             # A catalog entry can exist without being selected for this
             # transaction. Intersect with the frozen device plan before login.
@@ -397,7 +400,8 @@ class SSHSession:
         if self._channel is None:
             raise TransportError("session_closed")
         self.stage = "dispatch"
-        if not isinstance(command,str) or command not in self._approved or not self._trees.admit(command):
+        if (not isinstance(command,str) or command not in self._approved
+                or not self._trees.admit(command) or not self._routes.admit(command)):
             raise TransportError("invalid_command")
         seconds=self._response.total_ms/1000
         with self._bounded(seconds) as deadline:
@@ -433,10 +437,12 @@ class SSHSession:
             if self._branches is not None:
                 self._probe=body
             self._trees.observe(command, body)
+            self._routes.observe(command, body)
             return body
 
     def close(self):
         self._trees.close()
+        self._routes.close()
         self._probe = self._branches = self._sequence = None
         self._password = self._identity = self._marker = self._channel = None
         if self._transport is not None:

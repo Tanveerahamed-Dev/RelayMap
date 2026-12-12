@@ -1,0 +1,74 @@
+{
+  "devices": [
+    {
+      "platform": "cisco_xr",
+      "name": "metro-01",
+      "host": "192.0.2.250",
+      "datasets": [
+        "vrfs",
+        "ip_interfaces",
+        "arp",
+        "ospf_vrf_neighbors",
+        "ospf_vrf_interfaces",
+        "bgp_vrf_summary",
+        "routes.red",
+        "routes.blue",
+        "routes.gold"
+      ]
+    },
+    {
+      "platform": "cisco_xr",
+      "name": "red-01",
+      "host": "192.0.2.2",
+      "datasets": [
+        "vrfs",
+        "ip_interfaces",
+        "routes.red"
+      ],
+      "seed": false,
+      "via": [
+        "ospf.red"
+      ]
+    },
+    {
+      "platform": "cisco_xr",
+      "name": "blue-01",
+      "host": "192.0.2.12",
+      "datasets": [
+        "vrfs",
+        "ip_interfaces",
+        "routes.blue"
+      ],
+      "seed": false,
+      "via": [
+        "route_next_hop.blue"
+      ]
+    },
+    {
+      "platform": "cisco_xr",
+      "name": "edge-01",
+      "host": "192.0.2.14",
+      "datasets": [
+        "ip_interfaces"
+      ],
+      "seed": false,
+      "via": [
+        "bgp.red"
+      ]
+    },
+    {
+      "platform": "cisco_xr",
+      "name": "held-01",
+      "host": "192.0.2.8",
+      "datasets": [
+        "ip_interfaces"
+      ],
+      "seed": false,
+      "via": [
+        "bgp.red",
+        "ospf.red",
+        "route_next_hop.red"
+      ]
+    }
+  ]
+}

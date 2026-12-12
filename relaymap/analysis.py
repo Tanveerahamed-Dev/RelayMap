@@ -5,7 +5,7 @@ import json
 import re
 from collections import Counter
 
-from . import collection_scope
+from . import collection_scope, xr_tables
 from .accounts import assignment
 from .endpoint import _mac
 from .meraki_shared import shared_pairs, shared_tables
@@ -95,10 +95,11 @@ def compare(before, after):
                 gaps.append({**item, "before": _state(a), "after": _state(b)})
                 continue
             x, y = _rows(a), _rows(b)
-            if x == y:
+            roles = xr_tables.role_change(a, b)
+            if x == y and not roles:
                 same += 1
             else:
-                changes.append({**item, "before_sha256": a["sha256"], "after_sha256": b["sha256"],
+                changes.append({**item, **roles, "before_sha256": a["sha256"], "after_sha256": b["sha256"],
                                 "removed": [json.loads(r) for r in (x - y).elements()],
                                 "added": [json.loads(r) for r in (y - x).elements()]})
     for item,a,b,membership_changed in shared_pairs(before,after):
@@ -143,15 +144,24 @@ def lookup(snapshot, device_name, address, vrf=None):
     result.update(vrf=scope, sha256=routes["sha256"])
     if scope not in scopes:
         return {**result, "status": "unknown", "reason": "vrf_not_captured"}
-    best, matches = -1, []
-    for row in routes["rows"]:
+    best, matches, held = -1, [], []
+    backups = set(routes.get("backup_rows", ()))
+    for index, row in enumerate(routes["rows"], 1):
         if row.get("vrf") != scope:
             continue
         network = prefix(device["platform"], row)
         if target in network and network.prefixlen >= best:
             if network.prefixlen > best:
-                best, matches = network.prefixlen, []
-            matches.append(row)
+                best, matches, held = network.prefixlen, [], []
+            if index in backups:
+                held.append(index)
+            else:
+                matches.append(row)
+    if held:
+        result["backup_rows"] = held
+        if not matches:
+            return {**result, "status": "unknown", "reason": "backup_only",
+                    "prefix_length": best, "rows": []}
     return {**result, "status": "matched" if matches else "no_captured_match",
             "prefix_length": best if matches else None, "rows": matches}
 

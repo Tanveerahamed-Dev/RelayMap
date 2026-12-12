@@ -6,7 +6,7 @@ import time
 from dataclasses import replace
 from datetime import UTC, datetime
 
-from . import seed_history, tree_scopes
+from . import seed_history, tree_scopes, xr_tables
 from .catalog import command_for, parse
 from .inventory import PAGING, classify, version_command
 from .scopes import name_of, withheld
@@ -292,6 +292,8 @@ def acquire(device, source, depth, limit, stop, save, checkpoint=None, store_row
                                 "phase": phase, "api": meta, "http_status": http_status, "rows": rows})
                 if decision:
                     results[-1]["identification"]=decision
+                if state == "ok" and xr_tables.is_route(platform, key):
+                    results[-1]["backup_rows"] = xr_tables.backups(response)
                 if (not offline and device.transport=="ssh" and delivery=="sent"
                         and getattr(session,"last_read",None) is not None):
                     results[-1]["ssh_read"]=session.last_read

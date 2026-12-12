@@ -19,6 +19,7 @@ from . import (
     switching,
     timings,
     vedge,
+    xr,
 )
 from .changes import changes
 from .checks import assurance, columns, evaluate, validate_rules
@@ -65,6 +66,8 @@ def _project(snapshot, checks):
         data["site_job"]=snapshot["site_job"]
     if "collection_scope" in snapshot:
         data["collection_scope"]=collection_scope.decisions(snapshot)
+    if xr.available(snapshot):
+        data["xr"] = xr.observations(snapshot, compact=True)
     if any(d["platform"]=="mikrotik_routeros" for d in snapshot["devices"]):
         from .routeros import observations as routeros_observations
         data["routeros"]=routeros_observations(snapshot,compact=True)
@@ -116,6 +119,8 @@ def _project(snapshot, checks):
         if "controller" in data:
             device.update(_select(original, "networkId organizationId"))
         for raw, result in zip(original["results"], device["results"], strict=True):
+            if "backup_rows" in raw:
+                result["backup_rows"] = raw["backup_rows"]
             result.update(_select(raw, "captured phase delivery elapsed_ms http_status processing"))
             if name_of(raw["dataset"]):
                 result["routing_scope"]=decision(original["platform"],raw["dataset"],original["results"])
@@ -342,6 +347,34 @@ def workspace(snapshot, baseline=None, *, checks=None, reference=None):
             script = script.replace(old, new)
         script += "\n" + _asset("catalyst.js")
         style += "\n" + _asset("catalyst.css")
+    if any("xr" in item for item in payload["runs"]):
+        # Older HTML verifies byte-for-byte. Keep these additions local to
+        # snapshots containing XR tables. Filter only after longest prefix.
+        bindings = {
+            "if (!winners.length) {stop('no_captured_match');continue;}": (
+                "if (!winners.length) {stop('no_captured_match');continue;}\n"
+                "    if(table.backup_rows?.length){const withheld=new Set(table.backup_rows);"
+                "winners=winners.filter(r=>!withheld.has(r[0]));"
+                "if(!winners.length){stop('backup_only');continue;}}"),
+            "if (hardware) candidates.add(hardware);": (
+                "if(d.platform==='cisco_xr'&&(r.state!=='Dynamic'||r.type!=='ARPA'||!hardware||"
+                "hardware==='00:00:00:00:00:00'||(Number.parseInt(hardware.slice(0,2),16)&1)))"
+                "{gaps.push({...base,reason:'unconfirmed_arp'});return;}"
+                "if (hardware) candidates.add(hardware);"),
+            "if (result.api) panel.append(": (
+                "if(result.backup_rows?.length) xrBackupMessage(panel,result,focusRow);\n"
+                "    if (result.api) panel.append("),
+            "body.append(inspectBoth);": (
+                "body.append(inspectBoth);\n  if (r.before_backup_rows) xrRoleChanges(body,r);"),
+            "col('Change','kind',r=>badge(r.kind))": (
+                "col('Change','kind',r=>r.before_backup_rows?stack(badge(r.kind),'FRR evidence changed'):badge(r.kind))"),
+        }
+        for old,new in bindings.items():
+            if script.count(old)!=1:
+                raise RuntimeError("unexpected XR report template")
+            script=script.replace(old,new)
+        script+="\n"+_asset("xr.js")
+        style+="\n"+_asset("xr.css")
     if packed_size:
         initializer = "const payload = JSON.parse($('snapshot').textContent);"
         if script.count(initializer) != 1:

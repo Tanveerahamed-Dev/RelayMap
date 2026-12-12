@@ -10,13 +10,20 @@ from . import tree_scopes
 
 ROUTE_PREFIX = "routes."
 VIA_PREFIX = "route_next_hop."
-PROFILES = {"cisco_ios": "vrf", "cisco_nxos": "name", "arista_eos": "vrf"}
+PEER_PREFIXES = ("bgp.", "ospf.")
+PROFILES = {
+    "cisco_ios": "vrf",
+    "cisco_nxos": "name",
+    "arista_eos": "vrf",
+    "cisco_xr": "vrf",
+}
 MAX_SCOPES = 32
 # Conservative subset of names. Exclude wildcards, arguments, abbreviations
 # of "all", control characters, ambiguous file paths and the default table.
 _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,31}")
 _EXCLUDED = {"a", "al", "all", "default", "global", "null", "undefined"}
 _HEADING = {
+    "cisco_xr": re.compile(r"^VRF:[ \t]+(\S+)[ \t]*$", re.MULTILINE),
     "cisco_ios": re.compile(r"^Routing[ \t]+Table:[ \t]+(\S+)[ \t]*$", re.MULTILINE),
     "cisco_nxos": re.compile(
         r'^IP[ \t]+Route[ \t]+Table[ \t]+for[ \t]+VRF[ \t]+"([^"\s]+)"[ \t]*$',
@@ -56,11 +63,22 @@ def validate_scopes(keys, platform=None, prefix=ROUTE_PREFIX):
         seen.add(name.casefold())
 
 
+def peer_scope(key):
+    """Only explicit RelayMap selectors. Names never enter a peer command."""
+    for prefix in PEER_PREFIXES:
+        name = name_of(key, prefix)
+        if name:
+            return name
+    return None
+
+
 def route_command(platform, key):
     name = name_of(key)
     if not name or platform not in PROFILES:
         raise ValueError("unsupported_routing_scope")
     # Build from the reviewed selection only. Never interpolate observed data.
+    if platform == "cisco_xr":
+        return "show route vrf " + name
     return "show ip route vrf " + name
 
 
@@ -99,25 +117,94 @@ def decision(platform, key, previous):
     if not selection or selection["status"] != "ok":
         result["reason"] = "vrf_inventory_unavailable"
         return result
-    matches = [
-        (i, row)
-        for i, row in enumerate(selection["rows"], 1)
-        if row[result["field"]].casefold() == name.casefold()
-    ]
-    if not matches:
-        result["reason"] = "vrf_not_observed"
-    elif len(matches) != 1:
-        result["reason"] = "vrf_ambiguous"
-    else:
-        i, row = matches[0]
-        result["row"] = i
-        if row[result["field"]] != name:
-            result["reason"] = "vrf_spelling_mismatch"
-        elif platform == "cisco_nxos" and row["state"] != "Up":
-            result["reason"] = "vrf_state_unconfirmed"
+    result["row"], result["reason"] = match_vrf(platform, name, selection["rows"])
     return result
 
 
+def match_vrf(platform, name, rows):
+    field = PROFILES[platform]
+    matches = [
+        (i, row)
+        for i, row in enumerate(rows, 1)
+        if row[field].casefold() == name.casefold()
+    ]
+    if not matches:
+        return None, "vrf_not_observed"
+    if len(matches) != 1:
+        return None, "vrf_ambiguous"
+    i, row = matches[0]
+    if row[field] != name:
+        return i, "vrf_spelling_mismatch"
+    if platform == "cisco_nxos" and row["state"] != "Up":
+        return i, "vrf_state_unconfirmed"
+    return i, None
+
+
+class RouteGate:
+    """Only admit selected routes after this session returns its own VRF list."""
+
+    def __init__(self, platform, keys):
+        from .catalog import COMMANDS
+
+        self.platform = platform
+        keys = tuple(keys)
+        validate_scopes(("vrfs", *keys), platform)
+        self.requests = {route_command(platform, key): name_of(key) for key in keys}
+        self._probe = COMMANDS[platform]["vrfs"] if keys else None
+        self._started = False
+        self._observed = False
+        self._body = None
+        self._pending = set()
+        self._closed = False
+
+    def observe(self, literal, body):
+        if (
+            self._probe
+            and literal == self._probe
+            and self._started
+            and not self._observed
+            and not self._closed
+        ):
+            self._observed = True
+            self._body = body
+
+    def admit(self, literal):
+        if self._closed:
+            return False
+        if self._probe and literal == self._probe:
+            if self._started:
+                return False
+            self._started = True
+            return True
+        if literal not in self.requests:
+            return True
+        if self._body is not None:
+            from .catalog import parse
+
+            body, self._body = self._body, None
+            try:
+                rows = parse(self.platform, "vrfs", body)
+                allowed = {
+                    command
+                    for command, name in self.requests.items()
+                    if match_vrf(self.platform, name, rows)[1] is None
+                }
+            except (ValueError, KeyError, TypeError, AttributeError):
+                return False
+            self._pending = allowed
+        if literal not in self._pending:
+            return False
+        self._pending.remove(literal)
+        return True
+
+    def close(self):
+        self._closed = True
+        self._body = None
+        self._pending.clear()
+
+
 def withheld(platform, key, previous):
-    reason = tree_scopes.decision(platform,key,previous) or decision(platform, key, previous)
+    reason = tree_scopes.decision(platform, key, previous) or decision(
+        platform, key, previous
+    )
     return reason["reason"] if reason else None

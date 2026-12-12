@@ -3,7 +3,7 @@
 import ipaddress
 import re
 
-from . import routeros_tables
+from . import routeros_tables, xr_tables
 
 _MAC = re.compile(
     r"[0-9a-f]{12}|[0-9a-f]{6}-[0-9a-f]{6}|(?:[0-9a-f]{4}\.){2}[0-9a-f]{4}|(?:[0-9a-f]{4}-){2}[0-9a-f]{4}|"
@@ -66,6 +66,9 @@ def locate(snapshot, query: str) -> dict:
     for source, row in _observations(snapshot, "arp", gaps):
         address = _mac(row["mac_address"])
         if (row["ip_address"] if kind == "ipv4" else address) != target:
+            continue
+        if source["platform"] == xr_tables.PROFILE and not xr_tables.dynamic_arp(row):
+            gaps.append({**source, "reason": "unconfirmed_arp", "state": row["state"]})
             continue
         if source["platform"]==routeros_tables.PROFILE and not routeros_tables.usable_arp(row):
             gaps.append({**source,"reason":"unconfirmed_arp"})

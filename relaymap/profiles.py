@@ -8,7 +8,7 @@ from importlib.resources import files
 import textfsm
 from textfsm import clitable
 
-from . import expanded, routeros_tables, s300, switch_tables, vedge_tables
+from . import expanded, routeros_tables, s300, switch_tables, vedge_tables, xr_tables
 from .routing import prefix
 
 EXTENDED = {
@@ -269,6 +269,9 @@ EXTENDED[routeros_tables.PROFILE] = routeros_tables.COMMANDS
 SIGNATURES[routeros_tables.PROFILE] = routeros_tables.GATES
 DEFAULTS[routeros_tables.PROFILE] = routeros_tables.DEFAULTS
 SPECIAL.update({(routeros_tables.PROFILE,k):(v,) for k,v in routeros_tables.TEMPLATES.items()})
+EXTENDED[xr_tables.PROFILE].update(xr_tables.COMMANDS)
+SIGNATURES[xr_tables.PROFILE].update(xr_tables.GATES)
+SPECIAL.update({(xr_tables.PROFILE, k): (v,) for k, v in xr_tables.TEMPLATES.items()})
 
 for _profile, _additions in switch_tables.COMMANDS.items():
     EXTENDED[_profile]={**EXTENDED[_profile],**_additions}
@@ -375,6 +378,8 @@ def parse_table(platform, key, text):
         expanded.validate(platform,key,text,rows)
     if key in switch_tables.COMMANDS.get(platform,{}):
         switch_tables.validate(platform,key,text,rows)
+    if platform == xr_tables.PROFILE and key in xr_tables.COMMANDS:
+        xr_tables.validate(key, text, rows)
     if (platform, key) == ("cisco_nxos", "ospf"):
         totals = re.findall(r"Total number of neighbors:\s*(\d+)", text, re.IGNORECASE)
         counts = Counter((r["vrf"], r["ospf_pid"]) for r in rows)

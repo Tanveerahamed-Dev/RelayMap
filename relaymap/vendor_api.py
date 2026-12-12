@@ -15,7 +15,7 @@ import uuid
 from contextlib import suppress
 from dataclasses import dataclass
 
-from . import tree_scopes
+from . import scopes, tree_scopes
 from .catalog import command_for
 from .inventory import API_PROFILES, read_file, validate_host
 from .transport import TransportError
@@ -202,6 +202,8 @@ class APISession:
         try:
             tree_scopes.validate(device.datasets,device.platform)
             self._trees=tree_scopes.QueryGate(device.platform,tree_scopes.selections(device.datasets))
+            scopes.validate_scopes(device.datasets,device.platform)
+            self._routes = scopes.RouteGate(device.platform, (k for k in device.datasets if scopes.name_of(k)))
         except (ValueError,TypeError,KeyError):
             raise TransportError("invalid_settings") from None
         self.device = device
@@ -218,6 +220,7 @@ class APISession:
 
     def __exit__(self, *_):
         self._trees.close()
+        self._routes.close()
         self._credentials = self._marker = None
 
     def run(self, key):
@@ -226,7 +229,7 @@ class APISession:
             raise TransportError("invalid_command")
         protocol = self.device.transport
         literal = _command(protocol,key)
-        if not self._trees.admit(literal):
+        if not self._trees.admit(literal) or not self._routes.admit(literal):
             raise TransportError("invalid_command")
         path, content_type = ENDPOINTS[protocol]
         request_id = uuid.uuid4().hex if protocol == "eapi" else None
@@ -309,4 +312,5 @@ class APISession:
         if result is None:
             raise TransportError(code)
         self._trees.observe(literal, result.body)
+        self._routes.observe(literal, result.body)
         return result

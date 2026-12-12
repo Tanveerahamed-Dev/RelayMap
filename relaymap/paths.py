@@ -70,8 +70,9 @@ def _items(value):
 def _choices(device, address, result):
     """Return equivalent longest prefixes. Neither RIB preference nor ECMP is inferred."""
     table = next(r for r in device["results"] if r["dataset"]==result["dataset"])
+    backups = set(table.get("backup_rows", ()))
     for number, row in enumerate(table["rows"], 1):
-        if row.get("vrf") != result["vrf"]:
+        if number in backups or row.get("vrf") != result["vrf"]:
             continue
         network = prefix(device["platform"], row)
         if address not in network or network.prefixlen != result["prefix_length"]:

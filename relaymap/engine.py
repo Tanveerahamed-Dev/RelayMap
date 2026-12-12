@@ -21,6 +21,7 @@ from . import (
     TIMED,
     TREE_QUERIES,
     VEDGE,
+    XR_TABLES,
     __version__,
     collection_scope,
     routeros_tables,
@@ -31,6 +32,7 @@ from . import (
     switch_tables,
     tree_scopes,
     vedge_tables,
+    xr_tables,
 )
 from .accounts import Bindings, close_logins, uses_accounts
 from .acquire import acquire, digest, status, timestamp, uncollected
@@ -632,6 +634,11 @@ def _validate_plan(plan):
     devices = collection_scope.bind(plan)
     seed_history.validate(plan,devices)
     site_jobs.validate(plan,devices)
+    if schema != 3 or versions["relaymap"] not in XR_TABLES:
+        original = plan.get("collection_scope", {}).get("source", plan["inventory"])
+        if any(xr_tables.requested(item) for item in original) or any(
+                xr_tables.requested(device.record()) for device in devices):
+            raise ValueError("IOS XR tables require a compatible collector")
     if schema!=3 or versions["relaymap"] not in ROUTEROS:
         source=plan.get("collection_scope",{}).get("source",plan["inventory"])
         if any(d["platform"]==routeros_tables.PROFILE or routeros_tables.VIA in d.get("via",[]) for d in source):

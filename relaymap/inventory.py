@@ -10,7 +10,7 @@ from . import routeros_tables, tree_scopes, vedge_tables
 from .accounts import DEFAULT, PASSWORD, groups
 from .catalog import COMMANDS, DEFAULT_DATASETS, command_for
 from .identification import VERSION_PROFILES, boundaries
-from .scopes import VIA_PREFIX, name_of, validate_scopes
+from .scopes import PEER_PREFIXES, VIA_PREFIX, name_of, peer_scope, validate_scopes
 from .storage import local_folder, local_read
 
 # The auto profile is an explicit request for a common, sourced version probe.
@@ -270,10 +270,12 @@ def _rows(data) -> list[Device]:
         via = row.get("via", [])
         if "via" in row and (seed or not isinstance(via, list) or not via or
                              any(not isinstance(v, str) or v not in VIA and not name_of(v,VIA_PREFIX)
-                                 and not vedge_tables.via(v) for v in via)
+                                 and not vedge_tables.via(v) and not peer_scope(v) for v in via)
                              or len(set(via)) != len(via)):
             raise ValueError("choose distinct evidence sources only for a non-seed")
         validate_scopes(via,prefix=VIA_PREFIX)
+        for prefix in PEER_PREFIXES:
+            validate_scopes(via, prefix=prefix)
         if sum(vedge_tables.via(k) is not None for k in via)>32:
             raise ValueError("choose at most 32 vEdge VPN selectors")
         devices.append(Device(name,host,platform,tuple(datasets),port,seed,transport,paging,confirm,tuple(via),

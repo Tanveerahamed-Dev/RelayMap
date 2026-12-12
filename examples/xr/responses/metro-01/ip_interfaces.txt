@@ -1,0 +1,6 @@
+Wed Jul 27 17:18:32.918 CST
+
+Interface                      IP-Address      Status          Protocol Vrf-Name
+Bundle-Ether10.10                          192.0.2.1       Up              Up       red
+Bundle-Ether10.20                          192.0.2.5       Up              Up       green
+GigabitEthernet100/0/0/0                          192.0.2.9       Up              Up       blue

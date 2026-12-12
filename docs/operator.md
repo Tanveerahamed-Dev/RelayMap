@@ -30,7 +30,7 @@ For a target with several approved possibilities, choose `auto` and open **Profi
 
 Choose a non-secret **Account label** and a **Login method** for each device. The optional local JSON and CSV fields are `account` and `auth_method`. Keep the defaults for one shared password prompt. [Account selection and local trust checks](accounts.md) explain separate groups, SSH keys, retained transactions and hidden prompts.
 
-For [named IPv4 routing tables](routing-scopes.md), select Cisco IOS, NX-OS or Arista EOS and enter exact, comma-separated VRF names in **Route VRFs**. For a non-seed, **Next-hop VRFs** adds discovery sources to the selected evidence rules. Read the conditional requests in the preview.
+For [named IPv4 routing tables](routing-scopes.md), select Cisco IOS, NX-OS, [IOS XR](ios-xr.md) or Arista EOS and enter exact, comma-separated VRF names in **Route VRFs**. For a non-seed, **VRF triggers** accepts a plain VRF name for a route next hop or a scoped XR peer choice such as `ospf.red`. Read the conditional requests in the preview.
 
 For [individual spanning-tree VLANs](vlan-queries.md), select Cisco IOS or NX-OS and enter comma-separated numeric IDs in **STP VLAN IDs**. The preview lists exactly which active device entries are required. In **VLAN queries**, inspect the source row and receipt. In **VLAN paths**, follow a supported chain or examine the reason a link was excluded.
 

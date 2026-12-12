@@ -313,9 +313,12 @@ def parse(platform: str, dataset: str, body: bytes) -> list[dict[str, object]]:
         # A deliberately narrow common column layout. It must also pass
         # the platform-specific protocol and independent section checks.
         return tree_scopes.validate_response(platform, dataset, body, parse("cisco_ios", "stp", body))
+    xr_named = None
     if name_of(dataset):
         route_command(platform, dataset)
-        return validate_table(platform, dataset, body, parse(platform, "routes", body))
+        if platform != "cisco_xr":
+            return validate_table(platform, dataset, body, parse(platform, "routes", body))
+        xr_named, dataset = dataset, "routes"
     if not isinstance(dataset, str) or dataset not in COMMANDS[platform]:
         raise ValueError("unsupported_dataset")
     if not isinstance(body, bytes) or not body.strip():
@@ -347,7 +350,12 @@ def parse(platform: str, dataset: str, body: bytes) -> list[dict[str, object]]:
     if any(len(line) > 4096 for line in text.splitlines()):
         raise ValueError("line_too_long")
     if dataset in EXTENDED[platform]:
-        return parse_table(platform, dataset, text)
+        rows = parse_table(platform, dataset, text)
+        if xr_named:
+            return validate_table(platform, xr_named, body, rows)
+        if platform == "cisco_xr" and dataset == "routes" and any(row["vrf"] for row in rows):
+            raise ValueError("routing_scope_mismatch")
+        return rows
 
     try:
         # A TextFSM instance retains parser state. Never share one across inputs.

@@ -128,7 +128,12 @@ def _normalized_digest(rows):
 
 
 def _table(t):
+    backups = set(t.get("backup_rows", ()))
+    values = t["rows"]
+    if backups:
+        values = ((n in backups, row) for n, row in enumerate(t["rows"], 1))
     return {
+        **({"backup_rows":len(backups)} if "backup_rows" in t else {}),
         **({"digest_kind": t["digest_kind"]} if "digest_kind" in t else {}),
         "name": t["dataset"],
         "status": t["status"],
@@ -136,7 +141,7 @@ def _table(t):
         "captured": t.get("captured"),
         "count": len(t["rows"]) if t["status"] == "ok" else None,
         "response_sha256": t["sha256"],
-        "rows_sha256": _normalized_digest(t["rows"]) if t["status"] == "ok" else None,
+        "rows_sha256": _normalized_digest(values) if t["status"] == "ok" else None,
     }
 
 

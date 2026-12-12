@@ -17,9 +17,10 @@ In current direct-device reports, open **Discovery rounds**. Select a round or r
 | Local key | Evidence before a listed target can enter the next round |
 | --- | --- |
 | `lldp`, `cdp` | An observed management IP. If a reported name identifies a different inventory address, the conflicting observation cannot trigger this target. |
-| `bgp`, `ospf`, `eigrp` | The captured peer address. A router ID and a neighbor IP are different concepts. A peer can be observed while its protocol session is down. |
-| `route_next_hop` | An explicit next-hop address in a regular route table. Connected and local rows are excluded. This generic choice excludes the separate `routes.NAME` datasets. |
-| `route_next_hop.NAME` | An explicit next-hop IP from an accepted [named table](routing-scopes.md). The target must opt in to this exact scope. Connected, local and known cross-VRF next hops are excluded. |
+| `bgp`, `ospf`, `eigrp` | The captured peer address. A router ID and a neighbor IP are different concepts. A peer can be observed while its protocol session is down. The ordinary keys ignore the new scoped XR peer tables. |
+| `bgp.NAME`, `ospf.NAME` | [Cisco IOS XR](ios-xr.md) only. Require one exact matching VRF inventory record. Match the peer in the named VRF, plus a numeric prefix count for BGP or a full OSPF indication. |
+| `route_next_hop` | An explicit next-hop address in a regular route table. Connected, local and marked XR backup rows are excluded. This generic choice excludes the separate `routes.NAME` datasets. |
+| `route_next_hop.NAME` | An explicit next-hop IP from an accepted [named table](routing-scopes.md). The target must opt in to this exact scope. Connected, local, marked XR backups and known cross-VRF next hops are excluded. |
 | `arp`, `ipv6_neighbors` | An exact observed IP with an individually addressed, nonzero MAC. An incomplete ARP entry or multicast adjacency cannot trigger a connection. |
 | `routeros_neighbor` | One distinct eligible address on a [RouterOS](routeros.md) neighbor row. Its device name must not contradict the target. A generic neighbor row cannot satisfy a request for LLDP or CDP. |
 

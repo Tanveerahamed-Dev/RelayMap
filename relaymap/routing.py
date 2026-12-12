@@ -6,7 +6,7 @@ from .scopes import name_of
 
 
 def prefix(platform, row):
-    """A missing mask never implies /32. The XR profile has no per-prefix route table."""
+    """A missing mask never implies a host route."""
     if platform == "cisco_asa":
         return ipaddress.IPv4Network((row["network"], row["netmask"]))
     if platform == "hp_procurve":
@@ -54,7 +54,7 @@ def select_route_table(device, requested):
 
 def terminal_route(platform, row):
     """Reported directly connected or local RIB entry, not a forwarding verdict."""
-    if platform in {"cisco_ios", "cisco_asa", "arista_eos"}:
+    if platform in {"cisco_ios", "cisco_asa", "arista_eos", "cisco_xr"}:
         return {"C": "connected_route", "L": "local_route"}.get(row["protocol"])
     if platform == "cisco_nxos":
         return {"direct": "connected_route", "local": "local_route"}.get(row["protocol"])
@@ -79,6 +79,6 @@ def selectors(platform, row):
         return row.get("gateway"),None
     if platform == "aruba_aoscx":
         return None, row["interface"]
-    if platform == "arista_eos":
+    if platform in {"arista_eos", "cisco_xr"}:
         return row["next_hop"], row["interface"]
     return row["nexthop_ip"], row["nexthop_if"]

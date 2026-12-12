@@ -21,7 +21,7 @@ from .inventory import (
     read_file,
     read_json,
 )
-from .scopes import PROFILES, ROUTE_PREFIX, VIA_PREFIX, name_of
+from .scopes import PROFILES, ROUTE_PREFIX, VIA_PREFIX, name_of, peer_scope
 from .storage import local_folder
 from .tree_scopes import PREFIX as TREE_PREFIX
 from .tree_scopes import PROFILES as TREE_PROFILES
@@ -210,7 +210,7 @@ def edit_inventory(parent, current=None):
     choice_scroll.grid(row=0, column=1, sticky="ns")
     route_scopes = tk.StringVar(win)
     next_scopes = tk.StringVar(win)
-    for number,(scope_label,variable) in enumerate((("Route VRFs",route_scopes),("Next-hop VRFs",next_scopes)),10):
+    for number,(scope_label,variable) in enumerate((("Route VRFs",route_scopes),("VRF triggers",next_scopes)),10):
         tk.Label(form,text=scope_label,bg="white",fg=navy).grid(row=number,column=0,sticky="w",pady=3)
         field=ttk.Entry(form,textvariable=variable)
         field.grid(row=number,column=1,sticky="ew",pady=3)
@@ -226,7 +226,7 @@ def edit_inventory(parent, current=None):
     tk.Label(form,text="vEdge ARP VPNs",bg="white",fg=navy).grid(row=13,column=0,sticky="w",pady=3)
     vpn_input=ttk.Entry(form,textvariable=arp_vpns)
     vpn_input.grid(row=13,column=1,sticky="ew",pady=3)
-    tk.Label(form,text="Separate names or IDs with commas. Prerequisite lists are added.",fg=muted,
+    tk.Label(form,text="VRF triggers accept names for routes or bgp.NAME and ospf.NAME for XR.",fg=muted,
              font=("Segoe UI",9),bg="white").grid(row=14,columnspan=2,sticky="w",pady=3)
     account=tk.StringVar(win,DEFAULT)
     method=tk.StringVar(win,PASSWORD)
@@ -361,7 +361,8 @@ def edit_inventory(parent, current=None):
             select_tables(entry["datasets"])
         route_scopes.set(", ".join(name_of(k) for k in entry["datasets"] if name_of(k)))
         selected_trees.set(", ".join(tag(k) for k in selections(entry["datasets"])))
-        next_scopes.set(", ".join(name_of(k,VIA_PREFIX) for k in entry.get("via",[]) if name_of(k,VIA_PREFIX)))
+        next_scopes.set(", ".join(k if peer_scope(k) else name_of(k,VIA_PREFIX)
+                                  for k in entry.get("via",[]) if peer_scope(k) or name_of(k,VIA_PREFIX)))
         arp_vpns.set(", ".join(vedge_tables.via(k) for k in entry.get("via",[]) if vedge_tables.via(k)))
         apply_button.configure(text="Apply changes")
 
@@ -399,7 +400,9 @@ def edit_inventory(parent, current=None):
         if not row["seed"]:
             choices_via = [key for key, flag in evidence.items() if flag.get()]
             if next_scopes.get().strip():
-                choices_via.extend(VIA_PREFIX+v.strip() for v in next_scopes.get().split(","))
+                for value in next_scopes.get().split(","):
+                    value = value.strip()
+                    choices_via.append(value if peer_scope(value) else VIA_PREFIX+value)
             if arp_vpns.get().strip():
                 choices_via.extend(vedge_tables.VIA_PREFIX+v.strip() for v in arp_vpns.get().split(","))
             if choices_via != list(DEFAULT_VIA):

@@ -50,6 +50,7 @@ def check_desktop():
         build_switching_demo,
         build_vedge_demo,
         build_wireless_demo,
+        build_xr_demo,
         controller_assets,
         dashboard_assets,
         verify_lab,
@@ -139,6 +140,12 @@ def check_desktop():
                 raise RuntimeError("Unexpected network and stack observations")
             scoped=build_routing_demo(Path(destination)/"routing")
             manager_result=manager_view(build_manager_demo(Path(destination)/"manager"))
+            from relaymap.xr import observations as xr_observations
+            xr_run = build_xr_demo(Path(destination)/"xr")
+            xr = xr_observations(xr_run)
+            if (xr["outcomes"].get("backup")!=1 or xr["outcomes"].get("recorded_trigger")!=3
+                    or xr["counts"]["neighbors"]!=8 or xr["gaps"]!=2):
+                raise RuntimeError("Unexpected IOS XR observations")
             center = build_catalyst_demo(Path(destination) / "catalyst")
             if (len(center["devices"]) != 3 or len(center["links"]) != 2
                     or len(center["catalyst"]["receipts"]) != 10 or center["catalyst"]["review"] != 4):

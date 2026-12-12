@@ -62,6 +62,7 @@ from .workspace import (
     build_vedge_demo,
     build_wireless_demo,
     build_workspace,
+    build_xr_demo,
 )
 
 
@@ -119,6 +120,14 @@ def _parser():
         cmd.add_argument("--plan-sha256",help="trusted manifest digest")
         cmd.add_argument("--run",action="append",nargs=2,default=[],metavar=("LABEL","SNAPSHOT"))
         cmd.add_argument("--pin",action="append",nargs=2,default=[],metavar=("LABEL","SHA256"))
+    from .xr import TABLES as XR_TABLES
+    ios_xr = sub.add_parser("xr", help="review IOS XR routing, backup paths and scoped discovery")
+    tasks = ios_xr.add_subparsers(dest="operation",required=True)
+    tasks.add_parser("demo").add_argument("--out",type=Path,required=True)
+    evidence = tasks.add_parser("evidence")
+    evidence.add_argument("run", type=Path)
+    evidence.add_argument("--expected",help="separately retained snapshot SHA-256")
+    evidence.add_argument("--table",choices=XR_TABLES)
     ros=sub.add_parser("routeros",help="inspect MikroTik RouterOS observations offline")
     tasks=ros.add_subparsers(dest="operation",required=True)
     tasks.add_parser("demo").add_argument("--out",type=Path,required=True)
@@ -586,6 +595,18 @@ def _execute(args):
             result=sites.build(args.out,args.plan,args.returns,**params)
         _print(result)
         return 2 if result["summary"]["review"] else 0
+    if args.action == "xr":
+        from . import xr
+        if args.operation=="demo":
+            return _summary(args.out, build_xr_demo(args.out))
+        snapshot=verify(args.run, expected=args.expected)
+        data=xr.observations(snapshot)
+        if args.table:
+            for table in xr.TABLES:
+                if table != args.table:
+                    del data[table]
+        _print(data)
+        return 2 if data["incomplete"] else 0
     if args.action=="routeros":
         from . import routeros
         if args.operation=="demo":

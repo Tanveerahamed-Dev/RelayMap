@@ -43,6 +43,11 @@ from tests.test_vendor_api import (
 ROOT = Path(__file__).resolve().parents[1]
 REFUSED = {
     **_REFUSALS,
+    # Detailed single-prefix views and concatenated scopes cannot stand
+    # in for the single reviewed XR table. Two include native refusal lines.
+    "cisco_xr_show_ip_route_qaud_zero.raw": "unrecognized_output",
+    "cisco_xr_show_ip_route_vrf.raw": "command_rejected",
+    "cisco_xr_show_ip_route_vrf_all.raw": "command_rejected",
     "cisco_wlc_ssh_show_ap_summary_2500.raw":"ambiguous_ap_columns",
     "cisco_wlc_ssh_show_ap_summary_C9800.raw":"unsupported_controller_format",
     "alcatel_aos_show_mac-address-table_R6.raw":"incomplete_output",
@@ -110,8 +115,8 @@ def complete_s300(name, raw, expected):
 class Profiles(unittest.TestCase):
     def test_default_scope_and_no_catalog_collisions(self):
         self.assertEqual(len(COMMANDS), 22)
-        self.assertEqual(sum(map(len, COMMANDS.values())), 219)
-        self.assertEqual(len(all_templates()), 224)
+        self.assertEqual(sum(map(len, COMMANDS.values())), 234)
+        self.assertEqual(len(all_templates()), 239)
         for p, choices in COMMANDS.items():
             with self.subTest(platform=p):
                 self.assertEqual(len(choices), len(set(choices.values())))
@@ -251,7 +256,7 @@ def verify_all(repo, wire=False):
         selected.setdefault(pair, (raw, expected))
     checks.assertEqual(rejections, set(REFUSED))
     checks.assertEqual(wrapped, set(CONTINUATIONS))
-    checks.assertEqual((accepted, len(wrapped), restored, refused, excerpts, crossed, len(selected)), (547, 2, 1, 24, 5, 8234, 219))
+    checks.assertEqual((accepted, len(wrapped), restored, refused, excerpts, crossed, len(selected)), (572, 2, 1, 27, 5, 9163, 234))
     print(f"{accepted} full YAML matches, {len(wrapped)} full wrapped tables with verified suffixes, "
           f"{restored} independently restored interface case, {refused} expected refusals, {excerpts} separate excerpt checks.")
     print(f"{crossed} wrong dataset selections refused. {len(selected)} combinations. {len(all_templates())} templates.")

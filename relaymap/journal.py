@@ -4,7 +4,15 @@ import json
 import re
 from datetime import datetime
 
-from . import BRANCHED, SSH_READS, TIMED, seed_history, ssh_response, tree_scopes
+from . import (
+    BRANCHED,
+    SSH_READS,
+    TIMED,
+    seed_history,
+    ssh_response,
+    tree_scopes,
+    xr_tables,
+)
 from .acquire import digest, interpret, selected, setup_error, status
 from .inventory import API_PROFILES, PAGING, read_file
 from .refresh import carried
@@ -140,6 +148,8 @@ def reconstruct(raw, i, device, plan, record):
                 "delivery", "phase", "api", "http_status", "elapsed_ms"}
         if measured and row["sha256"] is not None and (not inherited or "processing" in row):
             fields.add("processing")
+        if row["status"] == "ok" and xr_tables.is_route(effective, key):
+            fields.add("backup_rows")
         if stream and ("ssh_read" in row or not inherited and
                        (row["sha256"] is not None or row["error"]=="ssh_idle_timeout" and row["delivery"]=="sent")):
             fields.add("ssh_read")
@@ -208,6 +218,10 @@ def reconstruct(raw, i, device, plan, record):
                 processing_us+=sum(detail[name] for name in ("capture_us","parse_us","table_us"))
             decision={}
             effective, rows, error = interpret(device, effective, key, body,decision,guard=guard)
+            if "backup_rows" in row:
+                require(not error and isinstance(row["backup_rows"], list)
+                        and all(type(n) is int for n in row["backup_rows"])
+                        and row["backup_rows"] == xr_tables.backups(body), "XR backup positions differ from the response")
             if "identification" in row:
                 require(json.dumps(decision,sort_keys=True)==json.dumps(row["identification"],sort_keys=True)
                         and effective==record["platform"],

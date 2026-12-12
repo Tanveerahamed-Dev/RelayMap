@@ -6,7 +6,11 @@ Collect read-only network evidence from a reviewed inventory. Open an offline re
 
 **Status** — Independent implementation. Tested with local SSH and TLS simulators and pinned public parser fixtures. Physical-device compatibility, production scale and full IP Fabric parity remain unverified. The offline demo needs no appliance, credentials or production data.
 
-**New in 0.23** — [Collect from Cisco Catalyst Center](docs/catalyst-center.md). Check inventory and interface counts before and after paging. Compare topology reports with interface owners, see why a link was held out and follow each row to its source file.
+**New in 0.24** — [Inspect IOS XR routing and scoped discovery](docs/ios-xr.md). The XR profile has 15 new optional requests. Compare the same prefix in separate VRFs and see why a marked backup cannot activate a conditional device. Existing default selections stay the same.
+
+**Using Python sessions directly** — Upgrade for transport-level enforcement of [VRF inventory prerequisites](docs/routing-scopes.md#what-happens-on-the-wire). The application already reviewed prerequisites before issuing requests. Earlier direct session callers could send a preselected route request before reading the VRF list.
+
+[Collect from Cisco Catalyst Center](docs/catalyst-center.md). Check inventory and interface counts before and after paging. Compare topology reports with interface owners, see why a link was held out and follow each row to its source file.
 
 ## Try the offline campus
 
@@ -41,7 +45,7 @@ In this example, replay and both lookups return 2. The IP lookup finds one ARP o
 | Saved responses | [Import indexed Cisco toolkit captures](docs/toolkit.md), read local response files or [compare IP Fabric exports](docs/reference.md). |
 | Independent sites | [Issue a site plan](docs/sites.md) or combine named snapshots. Reused addresses stay separate. |
 
-The collector supports 219 fixed platform and dataset combinations across 22 device profiles, [named VRF routes](docs/routing-scopes.md) on three profiles, 16 [Meraki Dashboard GET operations](docs/meraki.md), five [Cisco SD-WAN Manager GET operations](docs/manager.md) and five [Cisco Catalyst Center GET operations](docs/catalyst-center.md).
+The collector supports 234 fixed platform and dataset combinations across 22 device profiles, [named VRF routes](docs/routing-scopes.md) on four profiles, 16 [Meraki Dashboard GET operations](docs/meraki.md), five [Cisco SD-WAN Manager GET operations](docs/manager.md) and five [Cisco Catalyst Center GET operations](docs/catalyst-center.md).
 
 [Review history](docs/history.md) · [Refresh selected devices](docs/refresh.md) · [Assign account groups](docs/accounts.md) · [Follow discovery](docs/discovery.md) · [Recover interrupted work](docs/recovery.md) · [Inspect large tables](docs/large-tables.md)
 
@@ -82,7 +86,7 @@ The SSH session expects a stable ASCII prompt or a [supported profile-specific p
 | Cisco NX-OS | `cisco_nxos` | 26 |
 | Arista EOS | `arista_eos` | 16 |
 | Juniper Junos | `juniper_junos` | 14 |
-| Cisco IOS XR | `cisco_xr` | 9 |
+| [Cisco IOS XR](docs/ios-xr.md) | `cisco_xr` | 24 |
 | Cisco ASA | `cisco_asa` | 7 |
 | Huawei VRP | `huawei_vrp` | 11 |
 | FortiGate | `fortinet` | 6 |
@@ -110,6 +114,7 @@ Review the [base command references](docs/catalog.md), [extended commands and de
 | Task | CLI after `uv run --locked relaymap` |
 | --- | --- |
 | List supported platform and dataset names | `catalog` |
+| Check XR routing and discovery evidence | `xr evidence RUN [--table encounters] [--expected DIGEST]` |
 | Inspect recorded SSH response timing | `ssh-reads RUN [--device NAME] [--expected SHA256]` |
 | Check an issued site plan | `sites review PLAN_FOLDER [--expected SHA256]` |
 | Match returned site folders | `sites build --plan PLAN_FOLDER --returns RETURNS --out NEW` |
@@ -184,10 +189,24 @@ The examples below run locally. Each link opens a worked sequence and its expect
 | Prepare a collection | [Review collection scope](#review-collection-scope) · [Inspect automatic profile decisions](#inspect-automatic-profile-decisions) · [Control collection load](#control-collection-load) |
 | Verify a source | [Inspect a Catalyst Center link](#inspect-a-catalyst-center-link) · [Review a Manager export](#review-a-manager-export) · [Try the Dashboard collector](#try-the-dashboard-collector) |
 | Understand a device session | [Check a slow SSH response](#check-a-slow-ssh-response) · [Check discovery decisions](#check-discovery-decisions) · [Review separate sites](#review-separate-sites) |
+| Investigate IOS XR routing | [Compare XR routing instances](#compare-xr-routing-instances) · [Trace a named route](docs/routing-scopes.md) |
 | Review endpoint and path evidence | [Collect only the VLANs you select](#collect-only-the-vlans-you-select) · [Trace two VLANs across the same switches](#trace-two-vlans-across-the-same-switches) · [Try the routing demo](#try-the-routing-demo) |
 | Compare wireless and WAN records | [Explore a Dashboard network](#explore-a-dashboard-network) · [Explore wireless and wired evidence](#explore-wireless-and-wired-evidence) · [Explore SD-WAN evidence](#explore-sd-wan-evidence) |
 | Review previous runs | [Start with the change lab](#start-with-the-change-lab) · [Explore five collection runs](#explore-five-collection-runs) · [Try a selective refresh](#try-a-selective-refresh) |
 | Examine other inputs | [Explore RouterOS](#explore-routeros) · [Compare with IP Fabric](#compare-with-ip-fabric) |
+
+### Compare XR routing instances
+
+From **Routing demo**, enable **Explore IOS XR routing and scoped discovery**. Open **IOS XR → Discovery** for the three reasons `held-01` remained uncontacted. In **Routes**, compare `203.0.113.77` from `metro-01`.
+
+```powershell
+$xr = uv run --locked relaymap xr demo --out runs/xr | ConvertFrom-Json
+uv run --locked relaymap xr evidence runs/xr --table encounters --expected $xr.sha256
+uv run --locked relaymap route runs/xr metro-01 203.0.113.77 --vrf red
+uv run --locked relaymap route runs/xr metro-01 203.0.113.77 --vrf blue
+```
+
+Expect 15 accepted selections of 17 and two gaps. The [XR guide](docs/ios-xr.md) covers source references, role changes, limitations and live review.
 
 ### Inspect a Catalyst Center link
 

@@ -3,12 +3,12 @@
 import ipaddress
 from collections import Counter
 
-from . import routeros_tables, vedge_tables
+from . import routeros_tables, vedge_tables, xr_tables
 from .endpoint import _mac
 from .facts import observed, peers
 from .inventory import DEFAULT_VIA
 from .routing import selectors, terminal_route
-from .scopes import ROUTE_PREFIX, VIA_PREFIX, name_of
+from .scopes import PEER_PREFIXES, ROUTE_PREFIX, VIA_PREFIX, decision, name_of
 
 MAX_REASONS = 8
 
@@ -41,9 +41,30 @@ def _evidence(device, enabled):
             for column in ("mgmt_address", "management_ip", "management_ipv6"):
                 if row.get(column):
                     yield ref["dataset"], row[column], ref, name, column
-    if enabled & {"bgp", "ospf", "eigrp"}:
+    wants_scoped = any(rule.startswith(PEER_PREFIXES) for rule in enabled)
+    if wants_scoped or enabled & {"bgp", "ospf", "eigrp"}:
+        checked = {}
         for peer in peers(device):
             rule = peer["protocol"].lower()
+            if peer["dataset"] in ("bgp_vrf_summary","ospf_vrf_neighbors"):
+                # Ordinary BGP and OSPF triggers cannot consume other tables.
+                if device.get("platform") != xr_tables.PROFILE or not wants_scoped:
+                    continue
+                scope = peer["vrf"]
+                key = rule+"."+scope
+                if key not in enabled:
+                    continue
+                if scope not in checked:
+                    checked[scope] = decision(xr_tables.PROFILE, ROUTE_PREFIX+scope, device["results"])
+                if checked[scope]["reason"]:
+                    continue
+                if rule == "bgp" and peer["prefixes"] is None:
+                    continue
+                if rule == "ospf" and not (peer["state"] or "").startswith("FULL/"):
+                    continue
+                yield key, peer["peer"], {**peer, "vrf_row":checked[scope]["row"],
+                    "vrf_sha256":checked[scope]["sha256"]},None,"bgp_neighbor" if rule=="bgp" else "ip_address"
+                continue
             if rule in enabled:
                 yield rule, peer["peer"], peer, None, None
     if device.get("platform")==vedge_tables.PROFILE:
@@ -62,14 +83,20 @@ def _evidence(device, enabled):
                 continue
             if device.get("platform")==routeros_tables.PROFILE and not routeros_tables.usable_arp(row):
                 continue
+            if (device.get("platform")==xr_tables.PROFILE and ref["dataset"]=="arp"
+                    and not xr_tables.dynamic_arp(row)):
+                continue
             mac = _mac(row.get("mac_address"))
             if not mac or mac == "00:00:00:00:00:00" or int(mac[:2], 16) & 1:
                 continue
             for column in ("ip_address", "ipv6_address", "address"):
                 if row.get(column):
                     yield ref["dataset"], row[column], ref, None, column
+    backup = {t["dataset"]:set(t["backup_rows"]) for t in device["results"] if t.get("backup_rows")}
     if "route_next_hop" in enabled:
         for row, ref in observed(device, "routes", "route_detail"):
+            if ref["row"] in backup.get(ref["dataset"], ()):
+                continue
             if terminal_route(device["platform"], row):
                 continue
             hops, _ = selectors(device["platform"], row)
@@ -81,12 +108,14 @@ def _evidence(device, enabled):
             continue
         rule=VIA_PREFIX+scope
         for row,ref in observed(device, ROUTE_PREFIX+scope):
+            if ref["row"] in backup.get(ref["dataset"], ()):
+                continue
             if (row.get("vrf")!=scope or row.get("nexthop_vrf") not in (None,"",scope)
                     or terminal_route(device["platform"],row)):
                 continue
             hops,_=selectors(device["platform"],row)
             for via in _values(hops):
-                yield rule,via,ref,None,"next_hop" if device["platform"]=="arista_eos" else "nexthop_ip"
+                yield rule,via,ref,None,"next_hop" if device["platform"] in {"arista_eos","cisco_xr"} else "nexthop_ip"
 
 
 class Eligibility:
@@ -112,6 +141,8 @@ class Eligibility:
                 continue
             conflict = bool(name and self.names.get(name.casefold(), address) != address)
             evidence = {key: ref[key] for key in ("device", "dataset", "row", "sha256")}
+            if rule.startswith(PEER_PREFIXES):
+                evidence.update({k:ref[k] for k in ("vrf","vrf_row","vrf_sha256","process","peer_position") if k in ref})
             evidence.update(via=rule, field=column, depth=record["depth"], conflict=conflict)
             yield address, evidence
 

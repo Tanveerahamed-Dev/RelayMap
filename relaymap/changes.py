@@ -3,7 +3,7 @@
 import json
 from collections import Counter
 
-from . import collection_scope
+from . import collection_scope, xr_tables
 from .accounts import assignment
 from .analysis import _state, comparison_boundary
 from .facts import identity
@@ -132,13 +132,17 @@ def changes(before, after):
                     result["kind"] = "unknown"
             else:
                 earlier, later = _multiset(left, ()), _multiset(right, ())
-                kind = "unchanged" if earlier == later else "rows_changed"
+                roles = xr_tables.role_change(left, right)
+                result.update(roles)
+                kind = "unchanged" if earlier == later and not roles else "rows_changed"
                 ignore = TIMERS.get(key)
+                if "backup_rows" in left:
+                    ignore = {"uptime"}
                 if second.get("transport")=="manager":
                     ignore={"lastupdated"}
                 if ignore and kind == "rows_changed":
                     stable_x, stable_y = _multiset(left, ignore), _multiset(right, ignore)
-                    if stable_x == stable_y:
+                    if stable_x == stable_y and not roles:
                         kind = "timers_only"
                     result["non_timer_removed"] = (stable_x - stable_y).total()
                     result["non_timer_added"] = (stable_y - stable_x).total()

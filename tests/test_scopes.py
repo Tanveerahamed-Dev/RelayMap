@@ -142,12 +142,20 @@ class RoutingTests(unittest.TestCase):
         for profile in (
             "auto",
             "juniper_junos",
-            "cisco_xr",
             "aruba_aoscx",
             "huawei_vrp",
         ):
             with self.assertRaises(ValueError):
                 declared(["version", "vrfs", ACTIVE], profile)
+        # XR has a different documented spelling. Retain the order,
+        # namespace and argument guards even when a named selection is valid.
+        self.assertEqual(declared(["version", "vrfs", ACTIVE], "cisco_xr")[0].commands[ACTIVE],
+                         "show route vrf BLUE")
+        for keys in ([ACTIVE], [ACTIVE, "vrfs"], ["vrfs","routes.all"],
+                     ["vrfs","routes.default"], ["vrfs","routes.BLUE extra"],
+                     ["vrfs","routes.BLUE","routes.blue"]):
+            with self.assertRaises(ValueError):
+                declared(keys,"cisco_xr")
         self.assertEqual(name_of("routes.VRF_1-2"), "VRF_1-2")
         self.assertEqual(
             len(

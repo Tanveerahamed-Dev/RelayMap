@@ -1,0 +1,46 @@
+Fri Aug 22 09:55:17.015 BRA
+
+VRF: red
+-------------
+BGP VRF red, state: Active
+BGP Route Distinguisher: 64512:7777
+VRF ID: 0x60000002
+BGP router identifier 192.0.2.250, local AS number 64512
+Non-stop routing is enabled
+BGP table state: Active
+Table ID: 0xe0000011   RD version: 58607298
+BGP main routing table version 58620903
+BGP NSR Initial initsync version 140064 (Reached)
+BGP NSR/ISSU Sync-Group versions 58620903/0
+Dampening enabled
+
+BGP is operating in STANDALONE mode.
+
+
+Process       RcvTblVer   bRIB/RIB   LabelVer  ImportVer  SendTblVer  StandbyVer
+Speaker        58620903   58620903   58620903   58620903    58620903    58620903
+
+Neighbor        Spk    AS MsgRcvd MsgSent   TblVer  InQ OutQ  Up/Down  St/PfxRcd
+192.0.2.8     0 64514  687457  625254        0    0    0 03:10:19  Active
+192.0.2.14     0 64514  803718  730825 58620903    0    0    27w0d         19
+
+
+VRF: blue
+----------------
+BGP VRF blue, state: Active
+BGP Route Distinguisher: 64512:8888
+VRF ID: 0x6000000b
+BGP router identifier 192.0.2.250, local AS number 64512
+Non-stop routing is enabled
+BGP table state: Active
+Table ID: 0xe000001a   RD version: 58616315
+BGP main routing table version 58620903
+BGP NSR Initial initsync version 140064 (Reached)
+BGP NSR/ISSU Sync-Group versions 58620903/0
+Dampening enabled
+
+BGP is operating in STANDALONE mode.
+
+
+Process       RcvTblVer   bRIB/RIB   LabelVer  ImportVer  SendTblVer  StandbyVer
+Speaker        58620903   58620903   58620903   58620903    58620903    58620903

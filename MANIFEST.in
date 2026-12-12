@@ -16,4 +16,5 @@ recursive-include examples/vedge *.json *.md *.txt
 recursive-include examples/manager *.json *.md
 recursive-include examples/catalyst *.json *.md
 recursive-include examples/routeros *.json *.md *.txt
+recursive-include examples/xr *.json *.md *.txt
 recursive-include third_party/ntc-templates LICENSE NOTICE

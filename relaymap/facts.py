@@ -51,6 +51,9 @@ INTERFACE_FIELDS = {
     ("arista_eos", "interfaces"): ("interface", None, "status", "protocol", ("ip_address",)),
     ("juniper_junos", "interfaces"): ("interface", "admin_state", "link_status", None, ("local",)),
     ("cisco_xr", "interfaces"): ("interface", None, "link_status", "admin_state", ("ip_address",)),
+    ("cisco_xr", "ip_interfaces"): ("interface", None, "status", "proto", ("ip_address",)),
+    ("cisco_xr", "ipv4_details"): ("interface", None, "link_status", "protocol_status", ("ip_address",)),
+    ("cisco_xr", "interface_descriptions"): ("interface", None, "status", "protocol", ()),
     ("cisco_asa", "interfaces"): ("interface", None, "link_status", "protocol_status", ("ip_address",)),
     ("huawei_vrp", "interfaces"): ("interface", None, "link_status", "protocol_status", ("ip_address",)),
     ("fortinet", "interfaces"): ("name", None, "status", None, ("ip_address", "management_ip")),
@@ -246,6 +249,11 @@ def interfaces(device):
                         item = _address(text, row) if key == "ip_address" else _address(text, {})
                     if item:
                         addresses.append({**item, "field": key})
+            if (device["platform"], result["dataset"]) == ("cisco_xr", "ipv4_details"):
+                for ip, mask in zip(row["sec_ip_address"], row["sec_prefix_length"], strict=True):
+                    item = _address(ip + "/" + mask, {})
+                    if item:
+                        addresses.append({**item, "field": "sec_ip_address"})
             yield {"device": device["name"], "dataset": result["dataset"], "row": index,
                    **({"vpn":row["vpn"]} if device["platform"]=="cisco_viptela" else {}),
                    **({"vpn":row["vpn-id"]} if device["platform"]=="cisco_sdwan_manager" else {}),
@@ -265,9 +273,19 @@ def addresses(ports):
 
 
 def peers(device):
-    for row, ref in observed(device, "bgp", "bgp_neighbors", "ospf", "eigrp"):
+    for row, ref in observed(device, "bgp", "bgp_neighbors", "ospf", "eigrp", "bgp_vrf_summary", "ospf_vrf_neighbors"):
         kind = ref["dataset"]
         router_id = remote_as = state = prefixes = None
+        if kind == "bgp_vrf_summary":
+            # The XR input validator corroborates every parallel list against
+            # the same source line before this projection can be used.
+            for position,(ip,remote_as,cell) in enumerate(zip(
+                    row["bgp_neighbor"],row["neighbor_as"],row["state_or_prefixes_received"],strict=True),1):
+                yield {**ref, "protocol":"BGP", "peer":ip, "neighbor_id":None, "remote_as":remote_as,
+                       "state":None if cell.isdecimal() else cell,
+                       "prefixes":cell if cell.isdecimal() else None, "interface":None,
+                       "vrf":row["vrf"], "peer_position":position}
+            continue
         if kind in {"bgp", "bgp_neighbors"}:
             peer, as_key, state_key = BGP_FIELDS[device["platform"]]
             protocol = "BGP"
@@ -286,7 +304,7 @@ def peers(device):
                     prefixes = count
                 elif not state:
                     state = count
-        elif kind == "ospf":
+        elif kind in ("ospf","ospf_vrf_neighbors"):
             protocol = "OSPF"
             ip = _label(row.get("ip_address") or row.get("address"))
             router_id = _label(row.get("neighbor_id"))
@@ -295,6 +313,7 @@ def peers(device):
             protocol = "EIGRP"
             ip = _label(row.get("ip_address"))
         yield {**ref, "protocol": protocol, "peer": ip, "neighbor_id": router_id, "remote_as": remote_as,
+               **({"process":row["process"]} if kind == "ospf_vrf_neighbors" else {}),
                "state": state, "prefixes": prefixes, "interface": _label(row.get("interface")),
                "vrf": _label(row.get("vrf") or row.get("virtual_router"))}
 

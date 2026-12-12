@@ -8,7 +8,7 @@ Try the [four-device simulation](../examples/routing/README.md). Choose **Routin
 
 ## Select named tables
 
-In **Build inventory**, choose an explicit Cisco IOS, Cisco NX-OS or Arista EOS profile. Enter comma-separated names in **Route VRFs**. The editor adds the VRF inventory prerequisite. Review both the initial command and the conditional requests in **Review plan**.
+In **Build inventory**, choose an explicit Cisco IOS, Cisco NX-OS, [Cisco IOS XR](ios-xr.md) or Arista EOS profile. Enter comma-separated names in **Route VRFs**. The editor adds the VRF inventory prerequisite. Review both the initial command and the conditional requests in **Review plan**.
 
 The following is a **RelayMap-local** inventory excerpt. All addresses are examples. The `routes.BLUE` syntax is a local selection. Raw commands and HTTP fields are never accepted here.
 
@@ -32,15 +32,16 @@ Use `relaymap plan INVENTORY` to inspect the exact command text offline. The pla
 
 ### Operation evidence
 
-The named IPv4 operation is `show ip route vrf NAME`. Here `NAME` represents one approved identifier. The table links to the source for each family. The preceding VRF-list command and the exact NTC columns differ.
+The named IPv4 operation on IOS, NX-OS and EOS is `show ip route vrf NAME`. The verified XR form is `show route vrf NAME`. Here `NAME` represents one approved identifier. The table links to the source for each family. The preceding VRF-list command and the exact NTC columns differ.
 
 | Explicit profile | Inventory request and name column | Named route reference | Expected scope marker |
 | --- | --- | --- | --- |
+| `cisco_xr` | [`show vrf all detail`](profiles.md#cisco_xr), `vrf` | [IP Fabric XR matrix](https://matrix.ipfabric.io/8.2.0/family/200121761) | [Single VRF section](https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/tests/cisco_xr/show_ip_route/cisco_xr_show_ip_route_vrf.raw) |
 | `cisco_ios` | [`show vrf detail`](profiles.md#cisco_ios), `vrf` | [Cisco IOS XE 17.x IP Routing Configuration Guide](https://www.cisco.com/c/en/us/td/docs/routers/ios/config/17-x/ip-routing/b-ip-routing.pdf#page=429) and [command reference](https://www.cisco.com/c/en/us/td/docs/ios-xml/ios/iproute_pi/command/iri-cr-book/iri-cr-s1.html) | [Routing Table](https://github.com/networktocode/ntc-templates/tree/e60dae39a28d148253e751176bd3ff15e35bfd56/tests/cisco_ios/show_ip_route) |
 | `cisco_nxos` | [`show vrf`](https://www.cisco.com/c/en/us/td/docs/dcn/nx-os/nexus9000/106x/programmability/cisco-nexus-9000-series-nx-os-programmability-guide-106x.pdf#page=82), `name` | [Cisco Nexus 9000 NX-OS 10.3(x) example](https://www.cisco.com/c/en/us/td/docs/dcn/nx-os/nexus9000/103x/configuration/label-switching/cisco-nexus-9000-series-nx-os-label-switching-configuration-guide-103x.pdf#page=141) | [IP Route Table for VRF](https://github.com/networktocode/ntc-templates/tree/e60dae39a28d148253e751176bd3ff15e35bfd56/tests/cisco_nxos/show_ip_route) |
 | `arista_eos` | [`show vrf`](https://www.arista.com/assets/data/pdf/user-manual/EOS-User-Manual.pdf#page=2104), `vrf` | [Arista EOS IPv4 reference](https://www.arista.com/en/um-eos/eos-ipv4) and [command syntax](https://www.arista.com/assets/data/pdf/user-manual/EOS-User-Manual.pdf#page=2288) | [VRF, or VRF name](https://github.com/networktocode/ntc-templates/tree/e60dae39a28d148253e751176bd3ff15e35bfd56/tests/arista_eos/show_ip_route) |
 
-The [source templates](https://github.com/networktocode/ntc-templates/tree/e60dae39a28d148253e751176bd3ff15e35bfd56/ntc_templates/templates) and [corresponding YAML cases](https://github.com/networktocode/ntc-templates/tree/e60dae39a28d148253e751176bd3ff15e35bfd56/tests) supply the checked fields. The Nexus inventory name must appear exactly once with `state` equal to `Up`. On IOS and EOS, a single matching name confirms only that it was observed in the inventory. Routing enablement remains uncertain. Unsupported syntax, empty sections and mismatched scope labels produce gaps.
+The [source templates](https://github.com/networktocode/ntc-templates/tree/e60dae39a28d148253e751176bd3ff15e35bfd56/ntc_templates/templates) and [corresponding YAML cases](https://github.com/networktocode/ntc-templates/tree/e60dae39a28d148253e751176bd3ff15e35bfd56/tests) supply the checked fields. The Nexus inventory name must appear exactly once with `state` equal to `Up`. On IOS, IOS XR and EOS, a single matching name confirms only that it was observed in the inventory. Routing enablement remains uncertain. Unsupported syntax, empty sections and mismatched scope labels produce gaps.
 
 **Local safety limits** — Up to 32 distinct names per list, each 1–32 ASCII letters, digits, underscores or hyphens, starting with a letter or digit. `a`, `al`, `all`, `default`, `global`, `null` and `undefined` are excluded regardless of case. Selection rejects wildcards, operators, separators and case-folded duplicates. The inventory must request `vrfs` before every named route dataset. The regular `routes` selection is unchanged. No named scope is added by default.
 
@@ -51,9 +52,13 @@ The [source templates](https://github.com/networktocode/ntc-templates/tree/e60da
 3. It requires one scope heading in the received text, a nonempty valid parse and matching `vrf` on every row. A contradicted response stays in the evidence folder with its digest and supplies no routes. Other independent selections remain eligible.
 4. Replay recomputes the dependency from the earlier response, including during recovery. The named response uses its own raw evidence and [paged results](large-tables.md) when needed. The API transports retain their independent request and response hashes.
 
+From 0.24 onward the [SSH and device HTTPS sessions](../tests/test_named_dispatch.py) also read and validate their own VRF inventory before dispatching a named route. An early request, second use or request without an eligible response is rejected. Separate sessions cannot share that result. Older Python callers could bypass this ordering when operating a session directly. The ordinary launcher and CLI already required the earlier observation.
+
+XR accepts only a single matching table. The [XR integrity checks](../tests/test_xr_integrity.py) cover backup markers, multi-section replies, named heading conflicts and continuation rows. These constraints do not establish forwarding reachability.
+
 ## Optional next-hop discovery
 
-A non-seed can opt in to a specific named table using `route_next_hop.BLUE` in its **own** `via` list. The **Next-hop VRFs** field adds these choices in the editor. Review the other enabled evidence sources as well. Multiple sources are alternatives. Deselect the default LLDP and CDP choices if the named table should be the only trigger.
+A non-seed can opt in to a specific named table using `route_next_hop.BLUE` in its **own** `via` list. The **VRF triggers** field adds these choices in the editor. Review the other enabled evidence sources as well. Multiple sources are alternatives. Deselect the default LLDP and CDP choices if the named table should be the only trigger.
 
 This selection only matches a literal listed target IP in an accepted `routes.BLUE` result. The generic `route_next_hop` rule does not read the new named datasets. Direct and local routes and distinct next-hop VRFs do not activate a named rule. The [discovery trail](discovery.md) records the source, dataset, address column, row and digest. A next-hop address alone does not establish device identity.
 
