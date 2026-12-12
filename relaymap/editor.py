@@ -1,0 +1,342 @@
+"""Build an explicit local inventory. No credentials or connection logic live here."""
+
+import csv
+import io
+import json
+from pathlib import Path
+
+from .catalog import COMMANDS, DEFAULT_DATASETS
+from .inventory import (
+    API_PROFILES,
+    DETECTABLE,
+    PAGING,
+    SHARED,
+    inventory,
+    read_file,
+    read_json,
+)
+from .storage import local_folder
+
+REQUIRED = {"name", "host", "platform"}
+OPTIONAL = {"transport", "port", "seed", "disable_paging", "confirm_platform", "datasets"}
+
+
+def read_inventory(path):
+    path = Path(path)
+    if path.suffix.lower() != ".csv":
+        return inventory(read_json(path, 8 << 20))
+    try:
+        reader = csv.DictReader(io.StringIO(read_file(path, 8 << 20).decode("utf-8-sig")), strict=True)
+        header = reader.fieldnames or []
+        if len(set(header)) != len(header) or not REQUIRED <= set(header) or set(header) - REQUIRED - OPTIONAL:
+            raise ValueError("invalid inventory CSV header")
+        output = []
+        for index, row in enumerate(reader, 2):
+            if None in row or None in row.values() or index > 4097:
+                raise ValueError("invalid CSV record or too many devices")
+            record = {k: v.strip() for k, v in row.items() if v.strip()}
+            for key in ("seed", "disable_paging", "confirm_platform"):
+                if key in record:
+                    if record[key].lower() not in {"true", "false"}:
+                        raise ValueError(f"CSV row {index} needs a true or false value")
+                    record[key] = record[key].lower() == "true"
+            if "port" in record:
+                if not record["port"].isascii() or not record["port"].isdecimal() or len(record["port"]) > 5:
+                    raise ValueError(f"invalid TCP port in CSV row {index}")
+                record["port"] = int(record["port"])
+            if "datasets" in record:
+                record["datasets"] = [key.strip() for key in record["datasets"].split("|")]
+            output.append(record)
+    except (UnicodeError, csv.Error):
+        raise ValueError("invalid UTF-8 inventory CSV") from None
+    return inventory({"devices": output})
+
+
+def save_inventory(records, destination):
+    devices = inventory({"devices": records})
+    path = Path(destination)
+    if path.suffix.casefold() != ".json":
+        raise ValueError("choose a JSON file")
+    local_folder(path.parent)
+    body = json.dumps({"devices": [device.record() for device in devices]}, indent=2) + "\n"
+    if len(body) > 8 << 20:
+        raise ValueError("split the inventory")
+    with path.open("x", encoding="utf-8", newline="\n") as file:
+        file.write(body)
+    if read_inventory(path) != devices:
+        raise ValueError("could not verify inventory")
+    return path
+
+
+class InventoryBook:
+    def __init__(self, rows=()):
+        self.rows = list(rows)
+
+    def apply(self, record, index=None):
+        """Allow a draft without seeds, but enforce full inventory rules at save."""
+        entry = inventory({"devices": [{**record, "seed": True}]})[0]
+        draft = {**entry.record(), "seed": record.get("seed", True)}
+        if type(draft["seed"]) is not bool:
+            raise ValueError("invalid seed")
+        for position, other in enumerate(self.rows):
+            if position != index and (other["name"].casefold() == draft["name"].casefold()
+                                      or other["host"] == draft["host"]):
+                raise ValueError("duplicate device name or IP address")
+        if index is not None:
+            self.rows[index] = draft
+        else:
+            if len(self.rows) >= 4096:
+                raise ValueError("split the inventory")
+            self.rows.append(draft)
+
+
+def edit_inventory(parent, current=None):
+    import tkinter as tk
+    from tkinter import filedialog, messagebox, ttk
+
+    navy, muted, sea = "#14374b", "#52647e", "#087869"
+    win = tk.Toplevel(parent)
+    win.title("RelayMap  |  Inventory editor")
+    win.transient(parent)
+    win.grab_set()
+    win.configure(bg="white")
+    wrapper = tk.Frame(win, bg="white", padx=20, pady=16)
+    wrapper.pack(fill="both", expand=True)
+    wrapper.columnconfigure(0, weight=1)
+    wrapper.rowconfigure(1, weight=1)
+    title = tk.Frame(wrapper, bg="white")
+    title.grid(row=0, columnspan=2, sticky="ew", pady=(0, 13))
+    tk.Label(title, text="Inventory", bg="white", fg=navy, font=("Segoe UI", 16, "bold")).pack(side="left")
+    counts = tk.Label(title, text="0 devices", bg="white", fg=muted)
+    counts.pack(side="left", padx=15)
+    book = InventoryBook()
+    result = None
+    selected = None
+    dirty = False
+    list_frame = tk.Frame(wrapper, bg="white")
+    list_frame.grid(row=1, column=0, sticky="nsew", padx=(0, 22))
+    list_frame.columnconfigure(0, weight=1)
+    list_frame.rowconfigure(0, weight=1)
+    table = ttk.Treeview(list_frame, columns=("name", "host", "platform", "seed"), show="headings",
+                         selectmode="browse", height=17)
+    for key, label, size in (("name", "Device", 120), ("host", "IP address", 120),
+                             ("platform", "Profile", 125), ("seed", "Seed", 50)):
+        table.heading(key, text=label, anchor="w")
+        table.column(key, width=size, minwidth=40, anchor="w")
+    scroll = ttk.Scrollbar(list_frame, command=table.yview)
+    table.configure(yscrollcommand=scroll.set)
+    table.grid(row=0, column=0, sticky="nsew")
+    scroll.grid(row=0, column=1, sticky="ns")
+    buttons = tk.Frame(list_frame, bg="white")
+    buttons.grid(row=1, column=0, sticky="ew", pady=(9, 0))
+    form = tk.Frame(wrapper, bg="white")
+    form.grid(row=1, column=1, sticky="nsew")
+    form.columnconfigure(1, weight=1)
+    labels = {"name": "Device name", "host": "IP address", "platform": "Platform",
+              "transport": "Transport", "port": "TCP port"}
+    values = {key: tk.StringVar(win) for key in labels}
+    inputs = {}
+    for row, (key, text) in enumerate(labels.items()):
+        tk.Label(form, text=text, bg="white", fg=navy).grid(row=row, column=0, sticky="w", pady=3, padx=(0, 14))
+        if key in {"platform", "transport"}:
+            field = ttk.Combobox(form, textvariable=values[key], width=23, state="readonly")
+        else:
+            field = ttk.Entry(form, textvariable=values[key], width=25)
+        field.grid(row=row, column=1, sticky="ew", pady=3)
+        inputs[key] = field
+    inputs["platform"].configure(values=[*COMMANDS, "auto"])
+    toggles = {}
+    for i, (key, text) in enumerate([("seed", "Start with this device"),
+                                     ("confirm_platform", "Require version confirmation"),
+                                     ("disable_paging", "Disable paging for this session")], 5):
+        flag = tk.BooleanVar(win, False)
+        control = tk.Checkbutton(form, text=text, variable=flag, fg=navy, bg="white", anchor="w")
+        control.grid(row=i, columnspan=2, sticky="ew")
+        toggles[key] = (flag, control)
+    top = tk.Frame(form, bg="white")
+    top.grid(row=8, columnspan=2, sticky="ew", pady=(7, 5))
+    tk.Label(top, text="Datasets", bg="white", fg=navy, font=("Segoe UI", 10, "bold")).pack(side="left")
+    box = tk.Frame(form, bg="white")
+    box.grid(row=9, columnspan=2, sticky="nsew")
+    box.columnconfigure(0, weight=1)
+    form.rowconfigure(9, weight=1)
+    box.rowconfigure(0, weight=1)
+    choices = tk.Listbox(box, height=8, selectmode="multiple", exportselection=False, activestyle="none",
+                         borderwidth=1, relief="solid", bg="white", fg=navy, selectbackground="#b8e5da",
+                         selectforeground=navy, font=("Consolas", 10))
+    choice_scroll = ttk.Scrollbar(box, command=choices.yview)
+    choices.configure(yscrollcommand=choice_scroll.set)
+    choices.grid(row=0, column=0, sticky="nsew")
+    choice_scroll.grid(row=0, column=1, sticky="ns")
+    names = []
+    status = tk.Label(wrapper, fg=muted, bg="white", justify="left", wraplength=630,
+                      text="Select a row to edit it. Save creates a new JSON file with no credentials.")
+    status.grid(row=2, columnspan=2, sticky="w", pady=(14, 0))
+    bottom = tk.Frame(wrapper, bg="white")
+    bottom.grid(row=3, columnspan=2, sticky="ew", pady=(10, 0))
+
+    def notify(message, failed=False):
+        status.configure(text=message, fg="#9f3139" if failed else muted)
+
+    def transport(*_):
+        ssh = values["transport"].get() == "ssh"
+        values["port"].set("22" if ssh else "443")
+        p = values["platform"].get()
+        allowed = ssh and p in PAGING
+        if not allowed:
+            toggles["disable_paging"][0].set(False)
+        toggles["disable_paging"][1].configure(state="normal" if allowed else "disabled")
+
+    def select_tables(selected_keys):
+        choices.selection_clear(0, "end")
+        for n, key in enumerate(names):
+            if key in selected_keys:
+                choices.selection_set(n)
+
+    def defaults():
+        p = values["platform"].get()
+        select_tables(SHARED if p == "auto" else DEFAULT_DATASETS[p])
+
+    def profile(*_):
+        p = values["platform"].get()
+        api = [kind for kind, platform in API_PROFILES.items() if platform == p]
+        inputs["transport"].configure(values=["ssh", *api])
+        values["transport"].set("ssh")
+        transport()
+        toggles["confirm_platform"][0].set(False)
+        toggles["disable_paging"][0].set(False)
+        toggles["confirm_platform"][1].configure(state="normal" if p in DETECTABLE else "disabled")
+        choices.delete(0, "end")
+        names[:] = list(SHARED if p == "auto" else COMMANDS[p])
+        for name in names:
+            choices.insert("end", name)
+        defaults()
+
+    def new():
+        nonlocal selected
+        selected = None
+        table.selection_remove(*table.selection())
+        values["name"].set("")
+        values["host"].set("")
+        values["platform"].set("cisco_ios")
+        toggles["seed"][0].set(True)
+        profile()
+        apply_button.configure(text="Add device")
+        inputs["name"].focus_set()
+
+    def load(*_):
+        nonlocal selected
+        if not table.selection():
+            return
+        selected = int(table.selection()[0])
+        entry = book.rows[selected]
+        values["platform"].set(entry["platform"])
+        profile()
+        values["transport"].set(entry["transport"])
+        transport()
+        for key, value in values.items():
+            value.set(str(entry[key]))
+        for key, (flag, _) in toggles.items():
+            flag.set(entry[key])
+        select_tables(entry["datasets"])
+        apply_button.configure(text="Apply changes")
+
+    def repaint():
+        table.delete(*table.get_children())
+        for i, row in enumerate(book.rows):
+            table.insert("", "end", iid=str(i), values=(row["name"], row["host"], row["platform"],
+                                                        "Yes" if row["seed"] else "No"))
+        counts.configure(text=f"{len(book.rows)} devices  ·  {sum(d['seed'] for d in book.rows)} seeds")
+        new()
+
+    def apply_form():
+        nonlocal dirty
+        row = {k: v.get().strip() for k, v in values.items()}
+        if not row["port"].isdecimal() or len(row["port"]) > 5:
+            notify("Enter a TCP port from 1 through 65535.", True)
+            return False
+        row["port"] = int(row["port"])
+        row["datasets"] = [names[i] for i in choices.curselection()]
+        row.update({k: v[0].get() for k, v in toggles.items()})
+        try:
+            book.apply(row, selected)
+        except ValueError as exc:
+            notify(str(exc), True)
+            return False
+        dirty = True
+        repaint()
+        notify("Device retained in this draft. Add another device or save the inventory.")
+        return True
+
+    def remove():
+        nonlocal dirty
+        if selected is not None:
+            book.rows.pop(selected)
+            dirty = True
+            repaint()
+            notify("Device removed from the draft. The original file is unchanged.")
+
+    def import_records(path=None):
+        nonlocal dirty
+        if not path:
+            path = filedialog.askopenfilename(parent=win, title="Load a RelayMap inventory")
+        if not path:
+            return
+        if dirty and not messagebox.askyesno("Load inventory", "Replace the current unsaved draft?", parent=win):
+            return
+        try:
+            rows = read_inventory(path)
+        except (OSError, ValueError, TypeError):
+            notify("Cannot load this inventory. Check its IP addresses, column names and selected datasets.", True)
+            return
+        book.rows = [row.record() for row in rows]
+        dirty = False
+        repaint()
+        notify("Loaded a local copy. Saving will create a new file.")
+
+    def save():
+        nonlocal result
+        if (selected is not None or values["name"].get() or values["host"].get()) and not apply_form():
+            return
+        try:
+            inventory({"devices": book.rows})
+        except ValueError as exc:
+            notify(str(exc), True)
+            return
+        path = filedialog.asksaveasfilename(parent=win, defaultextension=".json",
+                                           title="Save as a new JSON inventory")
+        if not path:
+            return
+        try:
+            result = save_inventory(book.rows, path)
+        except FileExistsError:
+            notify("Choose a new file name. The existing inventory was preserved.", True)
+            return
+        except (OSError, ValueError, TypeError):
+            notify("Could not save the JSON inventory. Check the local path.", True)
+            return
+        win.destroy()
+
+    def cancel():
+        if not dirty or messagebox.askyesno("Inventory", "Close without saving this draft?", parent=win):
+            win.destroy()
+
+    inputs["platform"].bind("<<ComboboxSelected>>", profile)
+    inputs["transport"].bind("<<ComboboxSelected>>", transport)
+    table.bind("<<TreeviewSelect>>", load)
+    ttk.Button(top, text="Defaults", command=defaults).pack(side="right")
+    ttk.Button(top, text="All", width=5, command=lambda: select_tables(names)).pack(side="right", padx=5)
+    ttk.Button(buttons, text="New device", command=new).pack(side="left")
+    ttk.Button(buttons, text="Remove from draft", command=remove).pack(side="left", padx=6)
+    ttk.Button(title, text="Load JSON or CSV…", command=import_records).pack(side="right")
+    apply_button = ttk.Button(form, text="Add device", command=apply_form)
+    apply_button.grid(row=10, columnspan=2, sticky="ew", pady=(9, 0))
+    tk.Button(bottom, text="Save new inventory", bg=sea, fg="white", padx=12, pady=7,
+              relief="flat", command=save).pack(side="right")
+    ttk.Button(bottom, text="Cancel", command=cancel).pack(side="right", padx=8)
+    win.protocol("WM_DELETE_WINDOW", cancel)
+    new()
+    if current:
+        import_records(current)
+    parent.wait_window(win)
+    return result

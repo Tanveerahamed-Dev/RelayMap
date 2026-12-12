@@ -1,9 +1,6 @@
 """Optional operator window. No connection is opened while preparing a plan."""
 
-import base64
-import hashlib
 import queue
-import re
 import sys
 import tempfile
 import threading
@@ -14,10 +11,12 @@ from datetime import datetime
 from importlib.metadata import files
 from pathlib import Path
 
+from .editor import edit_inventory, read_inventory
 from .engine import SSH, Files, Network, digest, run, verify
-from .inventory import Device, inventory, read_file, read_json
+from .inventory import Device, read_file
 from .storage import local_folder
 from .transport import PINS_LIMIT
+from .workspace import build_lab, build_workspace, copy_wheel_resources, verify_lab
 
 try:
     import tkinter as tk
@@ -27,13 +26,16 @@ except ImportError:
 
 
 DEMO, RAW, TOOLKIT, LIVE = "Campus demo", "Response files", "Cisco toolkit", "Live collection"
+LAB, ANALYZE = "Change lab", "Compare snapshots"
 MODES = {
     DEMO: ("Four simulated switches. One deliberately missing capture. No network access.", "Run demo"),
+    LAB: ("Compare two six-device snapshots. Trace the routing change and inspect a missing LLDP capture.", "Run change lab"),
+    LIVE: ("Review commands before connecting. SSH requires known hosts. HTTPS uses system trust unless you select a CA.", "Review plan"),
     RAW: ("Choose the parent of the device folders containing dataset text files.", "Import files"),
     TOOLKIT: ("Select the parent of the indexed Cisco device folders. Original hashes are required.", "Import archive"),
-    LIVE: ("Review commands before connecting. SSH requires known hosts. HTTPS uses system trust unless you select a CA.", "Review plan"),
+    ANALYZE: ("Open a verified snapshot with optional baseline and rule files. Original captures remain unchanged.", "Create report"),
 }
-BLUE, NAVY, MUTED, PALE = "#165acb", "#12274a", "#52647e", "#eaf2ff"
+BLUE, NAVY, MUTED, PALE = "#087869", "#103347", "#52647e", "#e5f5f1"
 FONT = ("Segoe UI", 10)
 
 
@@ -54,22 +56,15 @@ def _source_demo():
 
 
 def _copy_wheel_demo(target):
-    """Installers may hardlink wheel resources. Verify RECORD before making private copies."""
-    for item in files("relaymap") or ():
-        name = item.as_posix()
-        if not re.fullmatch(r"relaymap_examples/(inventory\.json|responses/[\w-]+/[a-z_]+\.txt)", name):
-            continue
-        if not item.hash or item.hash.mode != "sha256" or not item.size or item.size > 1 << 20:
-            raise ValueError("invalid demo metadata")
-        with item.locate().open("rb") as stream:
-            payload = stream.read(item.size + 1)
-        checksum = base64.urlsafe_b64encode(hashlib.sha256(payload).digest()).decode().rstrip("=")
-        if len(payload) != item.size or checksum != item.hash.value:
-            raise ValueError("packaged demo differs from wheel")
-        dest = target / name.removeprefix("relaymap_examples/")
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        with dest.open("xb") as output:
-            output.write(payload)
+    copy_wheel_resources(target, "relaymap_examples", r"inventory\.json|responses/[\w-]+/[a-z_]+\.txt",
+                         resources=files("relaymap"))
+
+
+def _output(destination):
+    if not destination:
+        raise ValueError("choose a destination")
+    name = datetime.now().strftime("RelayMap-%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:8]
+    return local_folder(destination, strict=True) / name
 
 
 def prepare(mode, config, source, destination, ca_file=None, *, demo_path=None):
@@ -80,7 +75,7 @@ def prepare(mode, config, source, destination, ca_file=None, *, demo_path=None):
         config, source = demo / "inventory.json", demo / "responses"
     if not config or not source and mode != LIVE:
         raise ValueError
-    devices = tuple(inventory(read_json(Path(config))))
+    devices = tuple(read_inventory(config))
     if mode == TOOLKIT and any(d.platform not in {"cisco_ios", "cisco_nxos"} for d in devices):
         raise ValueError
     path = Path(source) if source else None
@@ -97,8 +92,7 @@ def prepare(mode, config, source, destination, ca_file=None, *, demo_path=None):
             ca_digest = digest(read_file(ca, 4 << 20))
     else:
         path = local_folder(path, strict=True)
-    name = datetime.now().strftime("RelayMap-%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:8]
-    return Plan(mode, devices, path, local_folder(destination, strict=True) / name, pins, ca, ca_digest)
+    return Plan(mode, devices, path, _output(destination), pins, ca, ca_digest)
 
 
 def preview(plan):
@@ -133,6 +127,32 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
     error = "Check the inventory, input files and local destination folder."
     temp = None
     try:
+        if existing is not None:
+            folder = local_folder(existing, strict=True)
+            if (folder / "workspace.json").exists(follow_symlinks=False):
+                error = "Reopen the original snapshots in Compare snapshots, or select an intact change lab."
+                info = verify_lab(folder)
+                events.put(("verified", (folder, info["parsed"], info["requested"])))
+                return
+        if existing is None and plan is None and request[0] in {LAB, ANALYZE}:
+            if stop.is_set():
+                raise InterruptedError
+            out = _output(request[3])
+            if request[0] == LAB:
+                error = "Could not verify the change lab resources. Check the installation and destination."
+                info = build_lab(out, stop=stop)
+            else:
+                error = "Select a verified current run, a distinct optional baseline and a valid rule file."
+                if not request[1]:
+                    raise ValueError
+                current = local_folder(request[1], strict=True)
+                baseline = local_folder(request[2], strict=True) if request[2] else None
+                if current == baseline:
+                    raise ValueError
+                rules = Path(request[4]) if request[4] else None
+                info = build_workspace(current, out, before=baseline, rules=rules)
+            events.put(("verified", (out, info["parsed"], info["requested"])))
+            return
         if existing is None:
             if plan is None:
                 if request[0] == DEMO and not _source_demo().is_dir():
@@ -237,62 +257,82 @@ class Desktop:
         self.root, self.busy = root, False
         self.events = queue.Queue()
         root.title("RelayMap  |  Network collection")
-        root.configure(bg="white")
+        root.configure(bg=NAVY)
         root.protocol("WM_DELETE_WINDOW", lambda: self.cancel() if self.busy else root.destroy())
-        root.resizable(True, False)
-        root.minsize(650, 0)
+        root.resizable(True, True)
+        root.minsize(840, 466)
         root.option_add("*Font", FONT)
-        tk.Frame(root, bg=BLUE, height=4).pack(fill="x")
-        frame = tk.Frame(root, bg="white", padx=24, pady=20)
-        frame.pack(fill="both", expand=True)
-        frame.columnconfigure(1, weight=1)
-        tk.Label(frame, text="RelayMap", font=("Segoe UI", 21, "bold"), fg=NAVY, bg="white").grid(
-            row=0, column=0, columnspan=2, sticky="w")
-        self.open = ttk.Button(frame, text="Open snapshot…", command=self.open_snapshot)
-        self.open.grid(row=0, column=2, sticky="e")
-        tabs = tk.Frame(frame, bg="white")
-        tabs.grid(row=1, columnspan=3, sticky="ew", pady=(15, 8))
+        root.columnconfigure(1, weight=1)
+        root.rowconfigure(0, weight=1)
+        rail = tk.Frame(root, bg=NAVY, padx=12, pady=16)
+        rail.grid(row=0, column=0, sticky="nsew")
+        tk.Label(rail, text="RelayMap", font=("Segoe UI", 20, "bold"), fg="white",
+                 bg=NAVY, padx=9).pack(anchor="w", pady=(0, 6))
         self.tabs = {}
-        for i, name in enumerate(MODES):
-            tabs.columnconfigure(i, weight=1, uniform="tab")
-            button = tk.Button(tabs, text=name, relief="flat", bd=0, padx=10, pady=8,
-                               activebackground=PALE, command=lambda m=name: self.select(m))
-            button.grid(row=0, column=i, sticky="ew", padx=1)
-            self.tabs[name] = button
-        self.info = tk.Label(frame, bg="white", fg=MUTED, wraplength=590, justify="left")
-        self.info.grid(row=2, columnspan=3, sticky="w", pady=(2, 12))
-        self.values = {key: tk.StringVar(root) for key in ("inventory", RAW, TOOLKIT, LIVE, "ca", "out")}
+        for label, actions in (("EXPLORE", (DEMO, LAB)), ("COLLECT", (LIVE, RAW, TOOLKIT)),
+                               ("ANALYZE", (ANALYZE,))):
+            tk.Label(rail, text=label, bg=NAVY, fg="#aec7d1", padx=10,
+                     font=("Segoe UI", 8, "bold")).pack(anchor="w", pady=(14, 4))
+            for name in actions:
+                button = tk.Button(rail, text=name, width=20, anchor="w", relief="flat", bd=0, padx=10, pady=8,
+                                   activebackground="#23605f", activeforeground="white",
+                                   command=lambda m=name: self.select(m))
+                button.pack(fill="x", pady=1)
+                self.tabs[name] = button
+        tk.Label(rail, text="Local workspace", bg=NAVY, fg="#a4d4cf", padx=10,
+                 font=("Segoe UI", 9)).pack(anchor="w", side="bottom", pady=(22, 0))
+        frame = tk.Frame(root, bg="white", padx=26, pady=23)
+        frame.grid(row=0, column=1, sticky="nsew")
+        frame.columnconfigure(1, weight=1)
+        frame.rowconfigure(7, weight=1)
+        header = tk.Frame(frame, bg="white")
+        header.grid(row=0, columnspan=3, sticky="ew", pady=(0, 14))
+        self.open = ttk.Button(header, text="Open snapshot…", command=self.open_snapshot)
+        self.open.pack(side="right")
+        self.edit = ttk.Button(header, text="Build inventory…", command=self.edit_devices)
+        self.edit.pack(side="right", padx=6)
+        self.headline = tk.Label(frame, bg="white", fg=NAVY, font=("Segoe UI", 18, "bold"))
+        self.headline.grid(row=1, columnspan=3, sticky="w")
+        self.info = tk.Label(frame, bg="white", fg=MUTED, wraplength=524, justify="left")
+        self.info.grid(row=2, columnspan=3, sticky="w", pady=(4, 18))
+        self.values = {key: tk.StringVar(root) for key in ("inventory", RAW, TOOLKIT, LIVE, "ca", "out",
+                                                         "current", "before", "rules")}
         self.values["out"].set(str(Path.home()))
         self.fields = []
         for i in range(4):
             widgets = (tk.Label(frame, bg="white", fg=NAVY, anchor="w"),
-                       ttk.Entry(frame, state="readonly", width=47), ttk.Button(frame, text="Browse…"))
+                       ttk.Entry(frame, state="readonly", width=37), ttk.Button(frame, text="Browse…"))
             for j, widget in enumerate(widgets):
-                widget.grid(row=3 + i, column=j, sticky="ew", pady=5, padx=6 if j == 1 else 0)
+                widget.grid(row=3+i, column=j, sticky="ew", pady=6, padx=8 if j==1 else 0, ipady=2)
             self.fields.append(widgets)
-        tk.Label(frame, text="Each run creates a new folder with raw responses. Keep this location private.",
-                 bg="white", fg=MUTED).grid(row=7, columnspan=3, sticky="w", pady=(4, 16))
+        self.tip = tk.Label(frame, text="Each run creates a new folder. Keep network evidence in a private location.",
+                            wraplength=510, justify="left", bg="white", fg=MUTED)
+        self.tip.grid(row=7, columnspan=3, sticky="sw", pady=(18, 12))
         self.gauge = ttk.Progressbar(frame)
         self.gauge.grid(row=8, columnspan=3, sticky="ew")
-        self.status = tk.Label(frame, fg=NAVY, bg="white", justify="left", wraplength=400, anchor="w")
+        self.status = tk.Label(frame, fg=NAVY, bg="white", justify="left", wraplength=350, anchor="w")
         self.status.grid(row=9, columnspan=2, sticky="w", pady=(14, 0))
         self.action = tk.Button(frame, bg=BLUE, fg="white", activebackground=NAVY,
-                                activeforeground="white", relief="flat", padx=14, pady=8, command=self.start)
+                                activeforeground="white", relief="flat", padx=14, pady=9, command=self.start)
         self.action.grid(row=9, column=2, sticky="e", pady=(14, 0))
         self.select(DEMO)
 
     def select(self, mode):
         self.mode = mode
         for key, button in self.tabs.items():
-            button.configure(bg=BLUE if key == mode else PALE, fg="white" if key == mode else NAVY)
+            button.configure(bg="#1f5b5b" if key == mode else NAVY, fg="white" if key == mode else "#d7e8ef")
+        self.headline.configure(text=mode)
         self.info.configure(text=MODES[mode][0])
         self.status.configure(text="Ready for review" if mode == LIVE else "Offline  ·  Ready")
         self.gauge.configure(value=0)
         self.action.configure(text=MODES[mode][1])
-        for key, title, widgets in zip(("inventory", mode, "ca", "out"),
-                ("Inventory JSON", "SSH known hosts" if mode == LIVE else "Input folder",
-                 "HTTPS CA (optional)", "Save under"), self.fields, strict=True):
-            if (mode == DEMO and key != "out") or (mode != LIVE and key == "ca"):
+        entries = [("inventory", "Inventory JSON / CSV"), (mode, "SSH known hosts" if mode == LIVE else "Input folder"),
+                   ("ca", "HTTPS CA (optional)"), ("out", "Save under")]
+        if mode == ANALYZE:
+            entries = [("current", "Current snapshot"), ("before", "Baseline (optional)"),
+                       ("rules", "Checks (optional)"), ("out", "Save under")]
+        for (key, title), widgets in zip(entries, self.fields, strict=True):
+            if (mode in (DEMO, LAB) and key != "out") or (mode != LIVE and key == "ca"):
                 for widget in widgets:
                     widget.grid_remove()
                 continue
@@ -300,11 +340,19 @@ class Desktop:
                 widget.grid()
             label, entry, button = widgets
             label.configure(text=title)
-            entry.configure(textvariable=self.values[key], state="normal" if key == "ca" else "readonly")
+            entry.configure(textvariable=self.values[key], state="normal" if key in {"ca","before","rules"} else "readonly")
             button.configure(command=lambda k=key: self.pick(k))
 
+    def edit_devices(self):
+        path = edit_inventory(self.root, self.values["inventory"].get())
+        if path:
+            self.values["inventory"].set(str(path))
+            if self.mode not in (LIVE, RAW, TOOLKIT):
+                self.select(LIVE)
+            self.status.configure(text="Inventory saved. No connections opened.")
+
     def pick(self, key):
-        if key in ("inventory", LIVE, "ca"):
+        if key in ("inventory", LIVE, "ca", "rules"):
             path = filedialog.askopenfilename(parent=self.root)
         else:
             path = filedialog.askdirectory(parent=self.root, mustexist=True)
@@ -326,13 +374,15 @@ class Desktop:
             self.cancel()
             return
         self.busy, self.stop = True, threading.Event()
-        for widget in [self.open, *self.tabs.values(), *(row[2] for row in self.fields)]:
+        for widget in [self.open, self.edit, *self.tabs.values(), *(row[2] for row in self.fields)]:
             widget.configure(state="disabled")
         self.action.configure(text="Stop")
         self.status.configure(text="Checking local files…")
         self.gauge.configure(value=0)
         request = (self.mode, self.values["inventory"].get(), self.values.get(self.mode, self.values["out"]).get(),
                    self.values["out"].get(), self.values["ca"].get())
+        if self.mode == ANALYZE:
+            request = (ANALYZE, *(self.values[k].get() for k in ("current", "before", "out", "rules")))
         self.launch(request=request, existing=existing)
 
     def launch(self, **kwargs):
@@ -366,14 +416,14 @@ class Desktop:
                 except (webbrowser.Error, OSError, ValueError, RuntimeError):
                     opened = False
                 gap = "1 gap" if total - ok == 1 else f"{total - ok} gaps"
-                summary = f"Verified  ·  {ok}/{total} parsed  ·  {gap}"
+                summary = f"Evidence checked  ·  {ok}/{total} parsed  ·  {gap}"
                 return self.finish(summary + ("\n" if opened else "\nOpen report.html in ") + folder.name)
             return self.finish(data)
         self.root.after(80, self.poll)
 
     def finish(self, message):
         self.busy = False
-        for widget in [self.open, *self.tabs.values(), *(row[2] for row in self.fields)]:
+        for widget in [self.open, self.edit, *self.tabs.values(), *(row[2] for row in self.fields)]:
             widget.configure(state="normal")
         self.action.configure(text=MODES[self.mode][1], state="normal")
         self.status.configure(text=message)

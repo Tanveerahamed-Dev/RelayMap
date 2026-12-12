@@ -13,10 +13,12 @@ from .catalog import COMMANDS
 from .changes import changes
 from .checks import assurance, columns, evaluate
 from .connections import connections
+from .editor import read_inventory
 from .engine import MAX_BODY, SSH, Files, Network, digest, encode, recover, run, verify
 from .facts import inventory_facts
-from .inventory import identify, inventory, read_file, read_json
+from .inventory import identify, read_file, read_json
 from .paths import adjacency, route_candidates
+from .workspace import build_lab, build_workspace
 
 
 def _parser():
@@ -24,6 +26,13 @@ def _parser():
     parser.add_argument("--version", action="version", version=__version__)
     sub = parser.add_subparsers(dest="action", required=True)
     sub.add_parser("catalog", help="list supported platform and command pairs")
+    lab = sub.add_parser("lab", help="replay two simulated multi-vendor runs offline")
+    lab.add_argument("--out", type=Path, required=True)
+    report = sub.add_parser("workspace", help="make an offline analysis workspace from verified inputs")
+    report.add_argument("current", type=Path)
+    report.add_argument("--before", type=Path, help="optional baseline snapshot folder")
+    report.add_argument("--rules", type=Path, help="optional checks JSON")
+    report.add_argument("--out", type=Path, required=True)
     identify_file = sub.add_parser("identify", help="classify an offline version response")
     identify_file.add_argument("file", type=Path)
     connectivity = sub.add_parser("connections", help="show per-device sessions and skipped work")
@@ -113,6 +122,15 @@ def _summary(path, snapshot):
 
 
 def _execute(args):
+    if args.action in {"lab", "workspace"}:
+        if args.action == "lab":
+            info = build_lab(args.out)
+        else:
+            info = build_workspace(args.current, args.out, before=args.before, rules=args.rules)
+        _print({**info, "report": str((args.out / "report.html").resolve())})
+        if info.get("checks", {}).get("fail"):
+            return 3
+        return 2 if info["incomplete"] else 0
     if args.action == "fields":
         _print(list(columns(args.platform, args.dataset)))
         return 0
@@ -182,7 +200,7 @@ def _execute(args):
         recover(args.snapshot, args.out)
         return _summary(args.out, verify(args.out))
 
-    devices = inventory(read_json(args.inventory))
+    devices = read_inventory(args.inventory)
     if args.action == "plan":
         _print([d.preview() for d in devices])
         return 0

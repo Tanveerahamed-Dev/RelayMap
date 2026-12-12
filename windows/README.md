@@ -3,9 +3,11 @@
 Unpack the whole folder. Keep `RelayMap.exe`, `RelayMap-CLI.exe` and `_internal` together.
 
 - **RelayMap.exe** starts the operator window in offline demo mode. Pick a local output directory and click **Run demo**. The app creates a new subfolder, verifies the results, and opens the local HTML in your default browser. The simulated campus deliberately has one missing file.
+- **Change lab** replays two six-device snapshots, opens the paired report and includes an intentional rule failure. No live device is involved.
+- **Build inventory** creates a reviewed list of devices, transports and datasets. The **Compare snapshots** view accepts an optional baseline and a rules file.
 - **Open snapshot** verifies an existing run before opening its report. Keep the plan, journals, raw files, snapshot, checksum and report together.
 - **Live collection** requires a [reviewed inventory](../README.md#collect-over-ssh) and a local output directory. SSH requires trusted host keys. [Vendor APIs](../docs/vendor-api.md) verify TLS certificates. Review the devices and literal commands. Credentials are requested for that run only. Clicking **Connect and collect** starts connections.
-- **RelayMap-CLI.exe** accepts the same arguments as `relaymap` in the [CLI guide](../README.md). It also supports `--check-desktop`, which checks the packaged libraries, templates, hidden Tk window and simulated snapshot. Exit code 0 indicates that check passed.
+- **RelayMap-CLI.exe** accepts the same arguments as `relaymap` in the [CLI guide](../README.md). It also supports `--check-desktop`, which checks the packaged libraries, templates, hidden Tk window, simulated campus and change lab. Exit code 0 indicates that check passed.
 
 ## Build a portable folder
 

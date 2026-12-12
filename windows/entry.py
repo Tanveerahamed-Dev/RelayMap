@@ -16,6 +16,7 @@ def check_desktop():
 
     from relaymap.catalog import all_templates
     from relaymap.engine import Files, run, verify
+    from relaymap.workspace import build_lab, verify_lab
 
     if not paramiko.Transport:
         raise RuntimeError("Missing SSH transport")
@@ -36,6 +37,11 @@ def check_desktop():
             if (len(results), sum(r["status"] == "ok" for r in results),
                     sum(len(r["rows"]) for r in results), len(snapshot["links"])) != (20, 19, 48, 6):
                 raise RuntimeError("Unexpected bundled demo results")
+            folder = Path(destination) / "change-lab"
+            info = build_lab(folder)
+            if (verify_lab(folder) != info or info["changes"].get("rows_changed") != 6
+                    or info["checks"] != {"pass": 3, "fail": 1, "unknown": 2}):
+                raise RuntimeError("Paired demo or intent checks differ from expected results")
     finally:
         root.destroy()
 

@@ -7,6 +7,7 @@ base = Path(SPECPATH).parent
 sys.path.insert(0, str(base))
 from relaymap.catalog import all_templates
 assets = [
+    (str(base / "relaymap" / "ui"), "relaymap/ui"),
     (str(base / "examples" / "demo"), "examples/demo"),
     (str(base / "examples" / "lab"), "examples/lab"),
     (str(base / "third_party" / "ntc-templates"), "licenses/ntc-templates"),

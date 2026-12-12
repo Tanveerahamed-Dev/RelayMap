@@ -1,0 +1,74 @@
+<noscript>This local report needs JavaScript to display the captured evidence.</noscript>
+<div class="app">
+  <aside id="side">
+    <div class="brand">
+      <svg width="33" height="33" viewBox="0 0 34 34" fill="none" aria-hidden="true">
+        <rect width="34" height="34" rx="10" fill="#53dfc2"/>
+        <path d="M9 24V10h16L9 24h16" stroke="#0d3443" stroke-width="2.4" stroke-linejoin="round"/>
+        <g fill="#0d3443"><circle cx="9" cy="10" r="3.4"/><circle cx="25" cy="10" r="3.4"/>
+          <circle cx="9" cy="24" r="3.4"/><circle cx="25" cy="24" r="3.4"/></g>
+      </svg>RelayMap
+    </div>
+    <div class="runPicker">
+      <label for="snapshotPicker">Snapshot</label>
+      <select id="snapshotPicker"></select>
+      <span id="origin"></span>
+    </div>
+    <div class="viewRail">
+      <button id="mobileMenu" type="button" aria-expanded="false" aria-controls="views">All views</button>
+      <nav id="views" aria-label="Network views"></nav>
+    </div>
+    <div class="railFoot"><span class="greenDot"></span>Offline workspace</div>
+  </aside>
+  <main>
+    <header class="bar">
+      <div class="crumb"><span id="section"></span><span class="chevron">/</span><strong id="crumb"></strong></div>
+      <button id="quickFind" class="secondary" aria-label="Search captured data"></button>
+      <button id="details" class="secondary">Snapshot details</button>
+    </header>
+    <div id="page">
+      <div class="head">
+        <div>
+          <div class="headTitle"><h1 id="title">Network inventory</h1><div id="summary"></div></div>
+          <p id="when"></p>
+        </div>
+        <button id="export" class="outline">Export CSV</button>
+      </div>
+      <div id="recovery" class="notice" hidden>Recovered journal. The original collection was unsealed. Recovered evidence may be incomplete.</div>
+      <section id="metrics" aria-label="Snapshot totals"></section>
+      <section class="panel">
+        <div class="panelHead">
+          <div><h2 id="tableTitle"></h2><div id="hint"></div></div>
+          <div id="count" role="status"></div>
+        </div>
+        <div id="controls">
+          <div class="find">
+            <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+              <circle cx="8" cy="8" r="5.7"/><path d="m12.5 12.5 5 5"/>
+            </svg>
+            <input type="search" id="query" autocomplete="off" aria-label="Search current table">
+          </div>
+          <select id="filter" aria-label="Filter results"></select>
+          <div id="extra"></div>
+        </div>
+        <div id="custom" hidden></div>
+        <div id="table"></div>
+        <div id="pages"></div>
+      </section>
+      <footer><div>Coverage describes requested evidence. Unobserved state remains unknown.</div>
+        <code id="snapshotId"></code>
+      </footer>
+    </div>
+  </main>
+</div>
+<dialog id="inspector" aria-labelledby="modalTitle">
+  <div class="modalHead">
+    <div><h2 id="modalTitle"></h2><div id="identity"></div></div>
+    <button id="close" class="square" aria-label="Close details">×</button>
+  </div>
+  <div id="modalContents">
+    <nav id="datasets" aria-label="Device datasets"></nav>
+    <div id="detail"></div>
+  </div>
+</dialog>
+<div id="toast" role="status" hidden></div>

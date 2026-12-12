@@ -1,0 +1,70 @@
+# Start a collection
+
+For an offline introduction, open **Change lab** in the desktop launcher. It runs the [six-device comparison](../examples/lab/README.md) from two sets of simulated responses. Use the snapshot picker to switch between Before and After. Check **Changes**, **Intent checks**, **Path lookup** and **Endpoint lookup**.
+
+## Create an inventory
+
+Choose **Build inventory**. Add a name, individual IP, platform and optional transport for each target. Select whether to start with that device. Datasets are selectable and their [default scope](profiles.md) varies by profile. Applying a change edits the draft. **Save new inventory** writes a separate JSON file and selects it in the launcher. No device is contacted by the editor.
+
+You can also load an existing local JSON or UTF-8 CSV. The following is the RelayMap CSV schema. Example IPs are reserved for documentation.
+
+```csv
+name,host,platform,transport,port,seed,datasets,confirm_platform,disable_paging
+core,192.0.2.1,cisco_nxos,ssh,22,true,version|inventory|interfaces|lldp,true,false
+edge,192.0.2.2,arista_eos,eapi,443,false,version|hostname|interfaces|lldp,false,false
+```
+
+Only `name`, `host` and `platform` are mandatory. Separate dataset keys with a vertical bar, with no CLI arguments. Boolean columns take `true` or `false`. Empty optional cells take the same defaults as JSON. All values are local collector settings. Do not put credentials in an inventory. Duplicate names, duplicate IP addresses, subnets, arbitrary commands, extraneous fields and invalid combinations are rejected.
+
+**Important** — Review the [version command advisory](sessions.md#optional-platform-identification) before using the automatic detector or any profile that includes version. Review the [optional paging effects](sessions.md#pagination) before enabling that setting.
+
+## Connect
+
+1. Choose **Live collection**, select the inventory and choose a private local output folder. Only collect from devices that you administer or have approval to inspect.
+2. Provide trusted OpenSSH host keys for SSH targets. HTTPS uses verified server certificates. If needed, select a local CA bundle. See [vendor API evidence and limits](vendor-api.md).
+3. Choose **Review plan**. Read the IPs, transports, conditional branches, session effects and exact operational commands. Enter a read-only username and password, then click **Connect and collect**. The same account applies to every device in this run.
+4. Inspect **Connections** first. Separate authentication and transport problems from rejected commands and unrecognized output. A coverage badge is scoped to requested tables. It cannot establish network health.
+
+Clicks on **Campus demo**, **Change lab**, **Response files**, **Cisco toolkit**, **Open snapshot** and **Compare snapshots** only use local data. The two import formats have different evidence requirements. See [plain file layout](collection.md) and [indexed archive requirements](toolkit.md).
+
+## Review two snapshots
+
+In **Compare snapshots**, select the current run folder and an optional baseline run folder. Attach a local checks file if desired. The new report directory contains `report.html`, `workspace.json` with input IDs and digests, and any comparison and evaluation records. It does not change either original. To rebuild a comparison, retain the input runs. The built-in change lab also includes both original runs for re-verification.
+
+```powershell
+relaymap lab --out runs/change-lab
+relaymap workspace runs/change-lab/after --before runs/change-lab/before --rules examples/lab/checks.json --out runs/review
+```
+
+The lab intentionally includes a failed condition. The CLI writes the report and returns **3**. Check `workspace.json` and then open `report.html` locally. Parsed tables and identifiers are embedded in this file. Keep it private when it contains real data.
+
+## Check an expectation
+
+Discover the actual parser columns with `relaymap fields PLATFORM DATASET`. The [lab checks](../examples/lab/checks.json) illustrate exact selection. For example, these are local rule properties using the pinned IOS port template's actual `status` and `port` keys.
+
+```json
+{
+  "checks": [
+    {
+      "name": "Floor uplink is connected",
+      "platform": "cisco_ios",
+      "dataset": "ports",
+      "column": "status",
+      "test": "equals",
+      "expect": "connected",
+      "where": {"port": "Gi1/0/24"}
+    }
+  ]
+}
+```
+
+Each check applies to every listed device of the selected platform unless you provide a `devices` array of exact inventory names. Filters are exact, case-sensitive string matches. Tests are `equals`, `not_equals`, `contains`, `one_of`, `at_least` and `at_most`. Thresholds require integer expectations and integer column values. `contains` supports string substrings and exact list membership. No expressions are executed.
+
+A contradictory comparable row fails the device check. Absent devices, missing captures, empty selections and noncomparable values remain unknown. No matching rows never count as a pass. Reports retain a bounded sample of up to twenty non-passing row references per evaluation. The original tables remain available in the device inspector.
+
+```powershell
+relaymap check runs/change-lab/after examples/lab/checks.json
+relaymap assurance runs/change-lab/after
+```
+
+**Review** lists candidates from built-in evidence checks, such as conflicting address observations and one-sided links. **Intent checks** evaluates your explicit expectations. Neither implies the private IP Fabric rule engine was reproduced.

@@ -4,6 +4,24 @@ Collect a network snapshot from a defined inventory, inspect the evidence behind
 
 **Status** — Independent implementation. Tested with local SSH and TLS simulators and pinned public parser fixtures. Physical-device compatibility, production scale and full IP Fabric parity remain unverified. The offline demo needs no appliance, credentials or production data.
 
+## Start with the change lab
+
+Open `RelayMap.exe` and choose **Change lab**. The launcher verifies two offline snapshots of six simulated devices and opens a local workspace in your browser. Compare the BGP state, locate a changed MAC entry, and trace why a captured route is no longer available. The follow-up deliberately omits two captures. Both are shown as missing evidence.
+
+With Python 3.12 or later and [uv](https://docs.astral.sh/uv/), run the same exercise from this checkout. Initial dependency installation needs internet access.
+
+```powershell
+uv sync --locked
+uv run --locked relaymap lab --out runs/change-lab
+Invoke-Item -LiteralPath .\runs\change-lab\report.html
+```
+
+A deliberate failed rule makes this lab return **exit code 3**. The [expected results](examples/lab/README.md) explain each difference.
+
+![Six devices and their current collection coverage](docs/workspace.png)
+
+[Operator guide](docs/operator.md) · [Analysis and limitations](docs/analysis.md) · [Build for Windows](windows/README.md)
+
 ## Choose a collection profile
 
 | Family | Platform value | Available datasets |
@@ -25,7 +43,7 @@ Review the [base command references](docs/catalog.md), [extended commands and de
 
 On Windows, open the unpacked `RelayMap.exe`, choose **Campus demo** and click **Run demo**. The desktop launcher also opens existing snapshots, imports response folders and previews the live SSH or HTTPS plan before connecting. The [Windows build instructions](windows/README.md) explain how to create the portable folder from source.
 
-Use Python 3.12 or later and [uv](https://docs.astral.sh/uv/). Run these commands from a checkout. The initial dependency installation uses the internet. The demo reads only local files.
+For the smaller, single-snapshot example, run these commands from a checkout. The demo reads only local files.
 
 ```powershell
 uv sync --locked
@@ -44,6 +62,8 @@ uv run --locked relaymap find runs/campus floor-03
 ```
 
 ## Collect over SSH
+
+The Windows **Build inventory** editor creates a new local JSON inventory and imports JSON or CSV. Select **Live collection** for an exact target and command review before any connection. The [operator guide](docs/operator.md) covers session choices, credentials and verification.
 
 Use only devices you administer with a read-only account. Keep the inventory, trusted host keys and results outside a public checkout. The following JSON is a **RelayMap inventory** with documentation addresses. Replace them with the intended devices. The platform and requested datasets select [fixed, sourced commands](docs/catalog.md). Omit `datasets` to use the profile defaults.
 
@@ -82,13 +102,21 @@ The SSH session expects a stable ASCII prompt ending in `#` or `>`. Prompt detec
 | Rebuild a missing report without contacting devices | `replay RUN --report NEW.html` |
 | Salvage completed journals from an interrupted run | `recover UNSEALED --out NEW` |
 | See changed rows and incomparable datasets | `compare BEFORE AFTER` |
+| Build a local analysis report | `workspace RUN --before BASELINE --rules CHECKS_JSON --out NEW` |
+| Separate timer drift and coverage changes | `changes BEFORE AFTER` |
+| Normalized inventory and interface evidence | `inventory RUN` |
+| Inspect reported port pairs | `path RUN SOURCE_DEVICE TARGET_DEVICE` |
+| Follow IPv4 route candidates | `explain RUN SOURCE_DEVICE ADDRESS` |
+| Inspect built-in evidence checks | `assurance RUN` |
+| List the exact parser columns | `fields PLATFORM DATASET` |
+| Check operator-defined conditions | `check RUN CHECKS_JSON` |
 | Search parsed values | `find RUN TERM` |
 | Correlate [ARP and MAC observations](docs/endpoint.md) | `locate RUN IP_OR_MAC` |
 | Find all longest matching IPv4 routes in a captured table | `route RUN DEVICE IPV4 [--vrf NAME]` |
 
 Use a new output directory for each run. A plain import reads `FOLDER/<device name>/<dataset>.txt` as the response body. Use stable local directories and regular files. The indexed toolkit adapter validates file sizes, hashes and recorded failure flags.
 
-**Exit codes** — 0 means the requested operation succeeded without a reported gap, 1 indicates an input or verification error, 2 indicates incomplete coverage, an inconclusive lookup or an argparse usage error, and 130 indicates interruption. Read the JSON result and stderr together.
+**Exit codes** — 0 means the requested operation succeeded without a reported gap, 1 indicates an input or verification error, 2 indicates incomplete coverage, an inconclusive lookup or an argparse usage error, 3 indicates an explicit check failure, and 130 indicates interruption. Read the JSON result and stderr together.
 
 ## Evidence and limits
 
