@@ -4,7 +4,19 @@ Collect a network snapshot from a defined inventory, inspect the evidence behind
 
 **Status** — Independent implementation. Tested with local SSH and TLS simulators and pinned public parser fixtures. Physical-device compatibility, production scale and full IP Fabric parity remain unverified. The offline demo needs no appliance, credentials or production data.
 
-**New in 0.7** — [Refresh selected devices](docs/refresh.md) into a separate snapshot. Earlier responses keep their source, time and digest. Assign read-only [account groups](docs/accounts.md), review the [discovery trail](docs/discovery.md), [recover interrupted work](docs/recovery.md) and [inspect large tables](docs/large-tables.md).
+**New in 0.8** — [Review discovery history](docs/history.md) across multiple snapshots. Compare parsed rows, follow coverage gaps and recheck an original run before opening it. [Refresh selected devices](docs/refresh.md), assign read-only [account groups](docs/accounts.md), review the [discovery trail](docs/discovery.md), [recover interrupted work](docs/recovery.md) and [inspect large tables](docs/large-tables.md).
+
+## Explore five collection runs
+
+Open **Discovery history** in the launcher and select the built-in example. In the report, follow one device from the complete baseline through a selective refresh, partial results and a missing seed report. A device that was never contacted remains distinct from a failed connection.
+
+```powershell
+uv run --locked relaymap history demo --out runs/history
+uv run --locked relaymap history trace runs/history floor-01
+Invoke-Item -LiteralPath .\runs\history\report.html
+```
+
+![Five verified local snapshots in the discovery timeline](docs/history.png)
 
 ## Try a selective refresh
 
@@ -137,6 +149,9 @@ The SSH session expects a stable ASCII prompt ending in `#` or `>`. Prompt detec
 | Task | CLI after `uv run --locked relaymap` |
 | --- | --- |
 | List supported platform and dataset names | `catalog` |
+| Build a local [discovery history](docs/history.md) | `history build FOLDER --out NEW` |
+| Verify the history and original data | `history verify HISTORY --source FOLDER` |
+| Find observations by exact name, serial or IP | `history trace HISTORY QUERY` |
 | Inspect [local trust and account assignments](docs/accounts.md) without a connection | `preflight INVENTORY --known-hosts FILE` |
 | Review a [selective refresh](docs/refresh.md) without connecting | `plan INVENTORY --refresh-from BASE --select DEVICE` |
 | Check device origins and the immediate parent | `freshness RUN --parent BASE` |
@@ -174,7 +189,7 @@ Use a new output directory for each run. A plain import reads `FOLDER/<device na
 
 The raw response files, parsed values and generated HTML can contain sensitive network details. Restrict access to the output folder. RelayMap does not encrypt files at rest. The report embeds parsed data and hashes. Raw device text stays out of the HTML. Choose a matching local file to verify its SHA-256 before viewing a bounded preview.
 
-Device reports use a local plan, per-device journals, raw response bodies and SHA-256 digests. Dashboard runs retain selected native fields, request records and separate input and projection hashes. Replay checks the applicable version and parsing contract. Version 0.7 can verify earlier materials when their interpretation still matches exactly. Retain the reported snapshot digest separately when custody matters. Adjacent checksums alone cannot establish authenticity. Recovered journals lack a verified original seal.
+Device reports use a local plan, per-device journals, raw response bodies and SHA-256 digests. Dashboard runs retain selected native fields, request records and separate input and projection hashes. Replay checks the applicable version and parsing contract. Version 0.8 can verify earlier materials when their interpretation still matches exactly. Retain the reported snapshot digest separately when custody matters. Adjacent checksums alone cannot establish authenticity. Recovered journals lack a verified original seal.
 
 Comparison preserves duplicate rows and flags changed identity bindings and missing evidence separately. Volatile values such as ages and uptimes can appear as changes. A longest-prefix result describes captured routing information. It cannot prove packet delivery. A neighbor report describes one direction of observation.
 

@@ -30,6 +30,9 @@ inventory*.json
 **/raw/
 **/snapshot.json
 **/snapshot.sha256
+**/history.json
+**/history.sha256
+**/history.pending
 **/report.html
 **/journal/
 **/requests/

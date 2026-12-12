@@ -11,6 +11,7 @@ from datetime import datetime
 from importlib.metadata import files
 from pathlib import Path
 
+from . import history, history_dialog
 from .accounts import close_logins, groups, uses_accounts
 from .editor import edit_inventory, read_inventory
 from .engine import (
@@ -59,7 +60,10 @@ MERAKI_DEMO, MERAKI_FILES, MERAKI_LIVE = "Meraki demo", "Dashboard files", "Live
 CONTROLLER_MODES = {MERAKI_DEMO, MERAKI_FILES, MERAKI_LIVE}
 REFRESH_MODES = {RAW,TOOLKIT,LIVE}
 REVIEW_REFRESH = "Verify refresh parent"
+HISTORY="Discovery history"
+HISTORY_PICK="Use verified snapshots"
 MODES = {
+    HISTORY: ("Review local collection history. Choose one snapshot to inspect or two to compare. No network access.", "Build history"),
     DEMO: ("Four simulated switches. One deliberately missing capture. No network access.", "Run demo"),
     ROUTING_DEMO: ("Open Routing tables. Choose BLUE or RED on edge and trace 198.51.100.55. AMBER is deliberately missing.", "Run demo"),
     LAB: ("Compare two six-device snapshots. Trace the routing change and inspect a missing LLDP capture.", "Run change lab"),
@@ -265,8 +269,59 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
         if summary:
             events.put(("refresh_summary",(summary["current_devices"],summary["earlier_devices"],
                                             summary["requested"]-summary["parsed"])))
+    def indexing(done,total):
+        events.put(("history_progress",(done,total)))
+        if stop.is_set():
+            raise InterruptedError
     temp = None
     try:
+        if existing is None and plan is None and request[0]==HISTORY:
+            error="Check the history folder, local output location and size limits."
+            if stop.is_set():
+                raise InterruptedError
+            out=_output(request[3])
+            if request[2] is True:
+                history.demo(out,stop=stop,progress=indexing)
+                original=out/"snapshots"
+            else:
+                if not request[1]:
+                    raise ValueError
+                original=local_folder(request[1],strict=True)
+                history.build(original,out,stop=stop,progress=indexing)
+            model=history.verify_history(out)
+            events.put(("history_ready",history_dialog.summarize_book(out,original,model)))
+            return
+        if existing is None and plan is None and request[0]==HISTORY_PICK:
+            error="Cannot verify this selection. Check that the original snapshots and report are unchanged."
+            _,book,source,indices,destination=request
+            if stop.is_set():
+                raise InterruptedError
+            original=local_folder(source,strict=True)
+            if book.source is not None and original!=book.source:
+                raise ValueError
+            verified=history.verify_history(book.folder,expected=book.expected,
+                         source=None if book.source else original,stop=stop,progress=indexing)
+            current_book=history_dialog.summarize_book(book.folder,book.source,verified)
+            if (current_book!=book or len(indices) not in (1,2)
+                    or any(type(i) is not int or not 0<=i<len(book.records) for i in indices)):
+                raise ValueError
+            rows=[book.records[i] for i in indices]
+            if len(rows)==1:
+                folder,snapshot=history.resolve_source(original,rows[0])
+                present=[r for d in snapshot["devices"] for r in d["results"]]
+                if "refresh" in snapshot:
+                    timing(coverage(snapshot))
+                if "controller" in snapshot:
+                    data=snapshot["controller"]
+                    events.put(("dashboard_summary",(len(data["requests"]),len(data["issues"]),
+                                                      data["halt"],data["incomplete"])))
+                events.put(("verified",(folder,sum(r["status"]=="ok" for r in present),len(present))))
+            else:
+                out=_output(destination)
+                info=history.compare_sources(original,rows[0],rows[1],out)
+                timing(info.get("current_coverage"))
+                events.put(("verified",(out,info["parsed"],info["requested"])))
+            return
         if existing is None and plan is None and request[0]==REVIEW_REFRESH:
             error="Choose a sealed device snapshot with the same inventory and collection method."
             mode,config,folder=request[1:]
@@ -325,6 +380,11 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
             recover(original, existing)
         if existing is not None:
             folder = local_folder(existing, strict=True)
+            if (folder/"history.json").exists(follow_symlinks=False):
+                error="History verification failed. Check the local catalog and report."
+                model=history.verify_history(folder)
+                events.put(("history_ready",history_dialog.summarize_book(folder,None,model)))
+                return
             if (folder / "workspace.json").exists(follow_symlinks=False):
                 error = "Reopen the original snapshots in Compare snapshots, or select an intact change lab."
                 info = verify_lab(folder)
@@ -417,7 +477,8 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
                                               data["halt"], data["incomplete"])))
         events.put(("verified", (folder, parsed, len(results))))
     except InterruptedError:
-        events.put(("error", "Stopped. Open Recover collection to inspect saved work."))
+        events.put(("error", "Stopped. No report opened." if request and request[0] in (HISTORY,HISTORY_PICK)
+                    else "Stopped. Open Recover collection to inspect saved work."))
     except (OSError, ValueError, TypeError, LookupError, ImportError, RuntimeError, ArithmeticError, MemoryError):
         events.put(("error", error))
     finally:
@@ -499,11 +560,11 @@ class Desktop:
         self.tabs = {}
         for label, actions in (("EXPLORE", (DEMO, LAB, ROUTING_DEMO, MERAKI_DEMO)), ("DEVICES", (LIVE, RAW, TOOLKIT)),
                                ("MERAKI", (MERAKI_LIVE, MERAKI_FILES)),
-                               ("ANALYZE", (ANALYZE, RECOVER))):
+                               ("ANALYZE", (HISTORY, ANALYZE, RECOVER))):
             tk.Label(rail, text=label, bg=NAVY, fg="#aec7d1", padx=10,
                      font=("Segoe UI", 8, "bold")).pack(anchor="w", pady=(9, 3))
             for name in actions:
-                button = tk.Button(rail, text=name, width=20, anchor="w", relief="flat", bd=0, padx=10, pady=4,
+                button = tk.Button(rail, text=name, width=20, anchor="w", relief="flat", bd=0, padx=10, pady=3,
                                    activebackground="#23605f", activeforeground="white",
                                    command=lambda m=name: self.select(m))
                 button.pack(fill="x", pady=1)
@@ -522,13 +583,15 @@ class Desktop:
         self.edit.pack(side="right", padx=6)
         self.selections={}
         self.refresh_button=ttk.Button(header,text="Selective refresh…",command=self.choose_refresh)
+        self.book=None
+        self.history_button=ttk.Button(header,text="Use snapshots…",command=self.choose_history)
         self.headline = tk.Label(frame, bg="white", fg=NAVY, font=("Segoe UI", 18, "bold"))
         self.headline.grid(row=1, columnspan=3, sticky="w")
         self.info = tk.Label(frame, bg="white", fg=MUTED, wraplength=524, justify="left")
         self.info.grid(row=2, columnspan=3, sticky="w", pady=(4, 18))
         self.values = {key: tk.StringVar(root) for key in ("inventory", RAW, TOOLKIT, LIVE, "ca", "out",
                                                          "current", "before", "rules", "resume", "interrupted",
-                                                         "scope", MERAKI_FILES)}
+                                                         "scope", MERAKI_FILES,HISTORY)}
         self.values["out"].set(str(Path.home()))
         self.account_example=tk.BooleanVar(root,False)
         self.account_toggle=tk.Checkbutton(frame,text="Include example account groups (offline)",
@@ -538,6 +601,10 @@ class Desktop:
         self.partial_toggle=tk.Checkbutton(frame,text="Refresh only the core and border in the second run",
                                            variable=self.partial_lab,anchor="w",bg="white",fg=NAVY)
         self.partial_toggle.grid(row=4,columnspan=3,sticky="w")
+        self.history_example=tk.BooleanVar(root,True)
+        self.history_toggle=tk.Checkbutton(frame,text="Use five simulated snapshots",variable=self.history_example,
+                           command=lambda:self.select(HISTORY),anchor="w",bg="white",fg=NAVY)
+        self.history_toggle.grid(row=3,columnspan=3,sticky="w")
         self.fields = []
         for i in range(5):
             widgets = (tk.Label(frame, bg="white", fg=NAVY, anchor="w"),
@@ -559,6 +626,15 @@ class Desktop:
 
     def select(self, mode):
         self.mode = mode
+        if mode==HISTORY:
+            self.history_toggle.grid()
+            if self.book and self.book.records:
+                self.history_button.pack(side="right",padx=3)
+            else:
+                self.history_button.pack_forget()
+        else:
+            self.history_toggle.grid_remove()
+            self.history_button.pack_forget()
         if mode==LAB:
             self.partial_toggle.grid()
         else:
@@ -595,6 +671,15 @@ class Desktop:
                        ("rules", "Checks (optional)"), (None, ""), ("out", "Save under")]
         if mode == RECOVER:
             entries = [("interrupted", "Interrupted run"), (None, ""), (None, ""), (None, ""), ("out", "Save under")]
+        if mode==HISTORY:
+            demo=self.history_example.get()
+            entries=[(None,""),(None if demo else HISTORY,"Snapshot folder"),(None,""),(None,""),("out","Save under")]
+            self.action.configure(text="Run example" if demo else "Build history")
+            if self.book:
+                self.tip.configure(text=f"Last history · {len(self.book.records)} verified snapshots · {self.book.folder.name}\n"+
+                                   "Use snapshots opens one original run or compares two after verifying them again.")
+            else:
+                self.tip.configure(text="Choose a folder of related runs. The report is saved separately. Real network history is sensitive.")
         if mode in CONTROLLER_MODES:
             entries = [("scope", "Dashboard scope JSON"), (MERAKI_FILES if mode == MERAKI_FILES else None, "Responses"),
                        (None, ""), (None, ""), ("out", "Save under")]
@@ -660,12 +745,24 @@ class Desktop:
         if path:
             self.start(existing=Path(path))
 
+    def choose_history(self):
+        if self.busy or not self.book:
+            return
+        chosen=history_dialog.choose(self.root,self.book)
+        if not chosen:
+            return
+        source=self.book.source
+        if not source:
+            source=filedialog.askdirectory(parent=self.root,mustexist=True,title="Verify the original snapshot folder")
+        if source:
+            self.start(history_request=(HISTORY_PICK,self.book,source,chosen,self.values["out"].get()))
+
     def cancel(self):
         self.stop.set()
         self.action.configure(state="disabled")
         self.status.configure(text="Stopping after the current operation…")
 
-    def start(self, existing=None,refresh_parent=None):
+    def start(self, existing=None,refresh_parent=None,history_request=None):
         if self.busy:
             self.cancel()
             return
@@ -673,6 +770,7 @@ class Desktop:
         self.controller_summary = None
         self.refresh_summary=None
         for widget in [self.open,self.edit,self.refresh_button,self.partial_toggle,self.account_toggle,
+                       self.history_button,self.history_toggle,
                        *self.tabs.values(), *(row[2] for row in self.fields)]:
             widget.configure(state="disabled")
         self.action.configure(text="Stop")
@@ -681,7 +779,11 @@ class Desktop:
         request = (self.mode, self.values["inventory"].get(), self.values.get(self.mode, self.values["out"]).get(),
                    self.values["out"].get(), self.values["ca"].get(),
                    self.values["resume"].get() if self.mode in REFRESH_MODES else "",self.selections.get(self.mode))
-        if refresh_parent:
+        if history_request:
+            request=history_request
+        elif self.mode==HISTORY:
+            request=(HISTORY,self.values[HISTORY].get(),self.history_example.get(),self.values["out"].get())
+        elif refresh_parent:
             request=(REVIEW_REFRESH,self.mode,self.values["inventory"].get(),refresh_parent)
         elif self.mode==LAB:
             request=(LAB,self.partial_lab.get(),"",self.values["out"].get())
@@ -720,6 +822,11 @@ class Desktop:
                     self.gauge.configure(value=data[0], maximum=data[1])
                     self.status.configure(text=f"Processed {data[0]} of {data[1]} devices")
                 continue
+            if kind=="history_progress":
+                if not self.stop.is_set():
+                    self.gauge.configure(value=data[0],maximum=data[1])
+                    self.status.configure(text=f"History · {data[0]} of {data[1]} steps")
+                continue
             if kind == "checking":
                 self.status.configure(text="Checking snapshot integrity…")
                 continue
@@ -737,6 +844,17 @@ class Desktop:
                 self.selections[self.mode]=selected
                 self.select(self.mode)
                 return self.finish(f"Refresh ready · {len(selected.names)} of {selected.total} selected")
+            if kind=="history_ready":
+                self.book=data
+                self.select(HISTORY)
+                self.gauge.configure(value=1,maximum=1)
+                try:
+                    opened=webbrowser.open_new_tab((data.folder/"report.html").as_uri())
+                except (webbrowser.Error,OSError,RuntimeError,ValueError):
+                    opened=False
+                status="Sources checked" if data.source else "Saved report checked"
+                return self.finish(f"{status} · {len(data.records)} runs · {data.issues} input notes"+
+                                   ("" if opened else "\nOpen report.html in "+data.folder.name))
             if kind == "review":
                 credentials = approve(self.root, data)
                 if not credentials:
@@ -770,6 +888,7 @@ class Desktop:
     def finish(self, message):
         self.busy = False
         for widget in [self.open,self.edit,self.refresh_button,self.partial_toggle,self.account_toggle,
+                       self.history_button,self.history_toggle,
                        *self.tabs.values(), *(row[2] for row in self.fields)]:
             widget.configure(state="normal")
         self.action.configure(text=MODES[self.mode][1], state="normal")

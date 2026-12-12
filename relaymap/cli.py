@@ -52,6 +52,20 @@ def _parser():
     parser = argparse.ArgumentParser(prog="relaymap", description="Collect and replay network snapshots")
     parser.add_argument("--version", action="version", version=__version__)
     sub = parser.add_subparsers(dest="action", required=True)
+    history=sub.add_parser("history",help="review verified local snapshots together without device access")
+    tasks=history.add_subparsers(dest="operation",required=True)
+    for name in ("build","demo","verify","trace"):
+        task=tasks.add_parser(name)
+        if name=="build":
+            task.add_argument("source",type=Path)
+        if name in ("build","demo"):
+            task.add_argument("--out",type=Path,required=True)
+        else:
+            task.add_argument("folder",type=Path)
+            task.add_argument("--source",type=Path,help="independently replay the original snapshot folders")
+            task.add_argument("--expected",help="separately retained history digest")
+        if name=="trace":
+            task.add_argument("query")
     meraki = sub.add_parser("meraki", help="scoped Dashboard GETs, file import and request evidence")
     choices = meraki.add_subparsers(dest="operation", required=True)
     choices.add_parser("demo", help="run the included offline Dashboard simulation").add_argument(
@@ -284,6 +298,18 @@ def _bound_source(devices,args,retained):
 
 
 def _execute(args):
+    if args.action=="history":
+        from .history import build, demo, result, trace, verify_history
+        if args.operation in ("build","demo"):
+            model=demo(args.out) if args.operation=="demo" else build(args.source,args.out)
+            report=result(model,args.out)
+            report["sources_replayed"]=True
+        else:
+            model=verify_history(args.folder,expected=args.expected,source=args.source)
+            report=trace(model,args.query) if args.operation=="trace" else result(model,args.folder)
+            report["sources_replayed"]=args.source is not None
+        _print(report)
+        return 2 if report.get("issues") or report.get("matches")==0 else 0
     if args.action == "meraki":
         return _meraki(args)
     if args.action=="freshness":

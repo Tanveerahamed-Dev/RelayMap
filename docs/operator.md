@@ -1,5 +1,7 @@
 # Start a collection
 
+For an offline timeline, choose **Discovery history**. Start with the simulated runs or select a local folder of related snapshots. Select **Use snapshots** to reopen one verified run or compare two original captures. See [discovery history](history.md).
+
 For organization-level collection use the [Cisco Meraki Dashboard guide](meraki.md). The **Build scope** editor, offline **Meraki demo** and **Dashboard files** workflows run without network access. **Live Dashboard** uses a reviewed selection and a hidden bearer credential. The instructions below apply to direct device sessions.
 
 For an offline introduction, open **Change lab** in the desktop launcher. It runs the [six-device comparison](../examples/lab/README.md) from two sets of simulated responses. Use the snapshot picker to switch between Before and After. Check **Changes**, **Intent checks**, **Path lookup** and **Endpoint lookup**.

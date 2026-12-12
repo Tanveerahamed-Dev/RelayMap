@@ -17,6 +17,8 @@ def check_desktop():
     from relaymap.catalog import all_templates
     from relaymap.connections import connections
     from relaymap.engine import Files, run, verify
+    from relaymap.history import build as build_history
+    from relaymap.history import verify_history
     from relaymap.inventory import read_json
     from relaymap.meraki_capture import collect
     from relaymap.meraki_contract import parse_scope
@@ -58,6 +60,12 @@ def check_desktop():
             if (verify_lab(subset)!=sample or sample["changes"].get("not_refreshed")!=32
                     or sample["lineage"]["retained_verified"]!=4):
                 raise RuntimeError("Selective refresh differs from expected results")
+            timeline=Path(destination)/"timeline"
+            record=build_history(subset,timeline)
+            if (verify_history(timeline,source=subset)!=record or len(record["runs"])!=2
+                    or record["endpoints"]!=6 or record["issues"]
+                    or record["runs"][1]["parent"]["state"]!="matched"):
+                raise RuntimeError("Offline history or parent verification failed")
             dashboard = Path(destination) / "dashboard"
             with controller_assets() as assets:
                 scope = parse_scope(read_json(assets / "scope.json"))

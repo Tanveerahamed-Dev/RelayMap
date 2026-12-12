@@ -139,7 +139,7 @@ def _validate_plan(plan):
         and type(plan["schema"]) is int
         and plan["schema"] == 4
         and plan["provider"] == "meraki"
-        and plan["collector"] in ("0.4.0","0.5.0","0.6.0",__version__)
+        and plan["collector"] in ("0.4.0","0.5.0","0.6.0","0.7.0",__version__)
         and plan["contract"] == CONTRACT
         and re.fullmatch("[a-f0-9]{32}", plan["id"])
     )
