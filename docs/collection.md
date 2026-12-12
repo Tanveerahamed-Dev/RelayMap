@@ -43,6 +43,7 @@ A complete device has accepted rows in every requested dataset. It does not esta
 | `unknown_host_key`, `host_key_mismatch` | Resolve identity out of band. The collector did not submit account credentials. |
 | `credential_reflected`, `api_credential_reflected` | The response matched a credential marker and was discarded. See [account handling](accounts.md). |
 | `timeout`, `disconnected`, `pager`, `output_limit` | The session did not provide a trusted response boundary within the chosen limits. |
+| `ssh_idle_timeout` | No new data arrived before the optional [SSH silence limit](ssh-responses.md). The command may have been sent. No partial text is accepted. |
 | `session_aborted` | An earlier exchange ended that session. |
 | `not_observed` | No eligible neighbor management address triggered this non-seed. |
 | `empty_output`, `unrecognized_output`, `incomplete_output`, `ambiguous_output` | No reliable row set for this command. Check stored evidence and the parser's documented scope. |

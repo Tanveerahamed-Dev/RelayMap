@@ -4,7 +4,7 @@ import json
 import re
 from datetime import datetime
 
-from . import BRANCHED, TIMED, seed_history, tree_scopes
+from . import BRANCHED, SSH_READS, TIMED, seed_history, ssh_response, tree_scopes
 from .acquire import digest, interpret, selected, setup_error, status
 from .inventory import API_PROFILES, PAGING, read_file
 from .refresh import carried
@@ -126,6 +126,8 @@ def reconstruct(raw, i, device, plan, record):
     partial = audit["stage"] == "interrupted"
     measured = plan["schema"]==3 and plan["versions"]["relaymap"] in TIMED
     inherited = str(i) in carried(plan)
+    stream=not offline and device.transport=="ssh" and plan["versions"]["relaymap"] in SSH_READS
+    policy=ssh_response.load(plan["settings"]["ssh_response"]) if stream else None
     processing_us=0
     if partial:
         require(plan["schema"] >= 3 and plan["source"] == "recovery" and audit["error"] == "interrupted")
@@ -138,12 +140,17 @@ def reconstruct(raw, i, device, plan, record):
                 "delivery", "phase", "api", "http_status", "elapsed_ms"}
         if measured and row["sha256"] is not None and (not inherited or "processing" in row):
             fields.add("processing")
+        if stream and ("ssh_read" in row or not inherited and
+                       (row["sha256"] is not None or row["error"]=="ssh_idle_timeout" and row["delivery"]=="sent")):
+            fields.add("ssh_read")
         if (key=="version" and row["sha256"] is not None and (device.platform=="auto" or device.confirm_platform)
                 and plan["versions"]["relaymap"] in BRANCHED and (not inherited or "identification" in row)):
             fields.add("identification")
         require(set(row)==fields)
         require(row["command"] == selected(effective, key), "command does not match catalog")
         how, phase = row["delivery"], row["phase"]
+        if "ssh_read" in row:
+            require(stream and how=="sent" and phase not in {"skipped","dependency","interrupted"})
         require(how in DELIVERY and phase in STAGES | {"parsed", "rejected", "parse", "file","dependency"})
         reason=withheld(effective,key,record["results"][:pos])
         if phase=="dependency":
@@ -218,6 +225,9 @@ def reconstruct(raw, i, device, plan, record):
                 gap = "session_aborted"
             if phase == "skipped":
                 gap = row["error"]
+        if "ssh_read" in row:
+            ssh_response.validate(row,policy,retained=inherited,
+                                  body_bytes=len(body) if row["sha256"] is not None else None,limit=limit)
         if (key == "version" and phase != "skipped" and row["error"]
                 and (guard is not None or device.platform == "auto" or device.confirm_platform)):
             gap = "identification_failed"

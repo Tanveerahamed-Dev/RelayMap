@@ -138,7 +138,8 @@ class OperatorTests(unittest.TestCase):
         credentials = ("simulator", "simulation-password-only")
         with patch.object(desktop, "SSH", return_value=desktop.Files(DEMO / "responses")) as ssh:
             events = self.events(plan=plan, credentials=credentials)
-            ssh.assert_called_once_with(*credentials, self.pins, 20)
+            self.assertEqual(plan.ssh_policy.record(),{"total_ms":20000,"quiet_ms":500,"idle_ms":None})
+            ssh.assert_called_once_with(*credentials, self.pins, 20,ssh_policy=plan.ssh_policy)
         self.assertEqual(events[-1][0], "verified")
         self.assertNotIn(credentials[1], repr(events))
         for file in plan.output.rglob("*"):

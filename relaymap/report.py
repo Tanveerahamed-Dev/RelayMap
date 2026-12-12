@@ -14,6 +14,7 @@ from . import (
     legacy_report,
     scheduling,
     seed_history,
+    ssh_response,
     switching,
     timings,
     vedge,
@@ -77,6 +78,8 @@ def _project(snapshot, checks):
                 data["history_seeds"]=seed_history.evidence(snapshot)
     if "limits" in snapshot.get("settings",{}):
         data["schedule"]=scheduling.summary(snapshot)
+    if "ssh_response" in snapshot.get("settings",{}):
+        data["ssh_reads"]=ssh_response.report(snapshot)
     if not snapshot.get("provider") and snapshot.get("versions",{}).get("relaymap") in TIMED:
         data["timings"]=timings.summarize(snapshot,include_rows=False)
     if snapshot.get("versions",{}).get("relaymap") in BRANCHED:
@@ -287,6 +290,9 @@ def workspace(snapshot, baseline=None, *, checks=None, reference=None):
         style += "\n" + _asset("reference.css")
     if any("site_job" in item for item in payload["runs"]):
         script += "\n"+_asset("site-source.js")
+    if any("ssh_reads" in item for item in payload["runs"]):
+        script += "\n"+_asset("ssh-reads.js")
+        style += "\n"+_asset("ssh-reads.css")
     if packed_size:
         initializer = "const payload = JSON.parse($('snapshot').textContent);"
         if script.count(initializer) != 1:

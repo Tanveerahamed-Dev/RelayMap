@@ -292,6 +292,9 @@ def acquire(device, source, depth, limit, stop, save, checkpoint=None, store_row
                                 "phase": phase, "api": meta, "http_status": http_status, "rows": rows})
                 if decision:
                     results[-1]["identification"]=decision
+                if (not offline and device.transport=="ssh" and delivery=="sent"
+                        and getattr(session,"last_read",None) is not None):
+                    results[-1]["ssh_read"]=session.last_read
                 paging_start=time.perf_counter_ns()
                 if store_rows is not None:
                     store_rows(platform, results[-1])

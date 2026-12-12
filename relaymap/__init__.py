@@ -1,10 +1,11 @@
 """RelayMap network snapshot collector."""
 
-__version__ = "0.21.0"
+__version__ = "0.22.0"
 
 # Explicit tested recording generations. Never accept unknown versions based
 # only on a numeric comparison.
-SITE_JOBS = (__version__,)
+SSH_READS = (__version__,)
+SITE_JOBS = ("0.21.0", *SSH_READS)
 ROUTEROS = ("0.20.0", *SITE_JOBS)
 HISTORY_SEEDS = ("0.19.0", *ROUTEROS)
 REFERENCE = ("0.18.0", *HISTORY_SEEDS)

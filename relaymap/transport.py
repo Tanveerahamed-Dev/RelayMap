@@ -12,7 +12,7 @@ import time
 from contextlib import contextmanager, suppress
 from pathlib import Path
 
-from . import routeros_tables, tree_scopes
+from . import routeros_tables, ssh_response, tree_scopes
 from .catalog import COMMANDS, PAGER
 from .inventory import (
     DETECTABLE,
@@ -136,8 +136,13 @@ def _matches_prompt(prompt, expected, profile):
     return prompt == expected
 
 
-def _read(channel, limit, deadline, expected=None, profile=None):
+def _read(channel, limit, deadline, expected=None, profile=None, *, policy=None, reading=None):
     data = bytearray()
+    # Keep the initial login prompt on its existing timer. Response quiet
+    # time and a separate inactivity limit start only after dispatch.
+    quiet=policy.quiet_ms/1000 if policy is not None else _QUIET
+    idle=policy.idle_ms/1000 if policy is not None and policy.idle_ms is not None else None
+    last=time.perf_counter()
     while True:
         # Bound the prompt check even for a very long, unterminated line.
         tail = data[-512:].rstrip(b" \t\r\n")
@@ -147,18 +152,32 @@ def _read(channel, limit, deadline, expected=None, profile=None):
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             raise TransportError("timeout")
-        channel.settimeout(min(remaining, _QUIET) if matched else remaining)
+        silent=time.perf_counter()-last
+        if matched and silent>=quiet:
+            if getattr(channel,"closed",False):
+                raise TransportError("disconnected")
+            ready=getattr(channel,"recv_ready",None)
+            if ready is None or not ready():
+                boundary = max(0, len(data) - 512) + start
+                return prompt, bytes(data[:boundary])
+        if not matched and idle is not None and silent>=idle:
+            raise TransportError("ssh_idle_timeout")
+        interval=quiet if matched else idle
+        wait=remaining if interval is None else min(remaining,max(0.001,interval-silent))
+        channel.settimeout(wait)
         try:
             part = channel.recv(min(32768, limit - len(data) + 1))
         except TimeoutError:
-            if not matched or remaining < _QUIET:
+            if interval is None or wait>=remaining:
                 raise TransportError("timeout") from None
-            boundary = max(0, len(data) - 512) + start
-            return prompt, bytes(data[:boundary])
+            continue
         if not part:
             raise TransportError("disconnected")
         if len(data) + len(part) > limit:
             raise TransportError("output_limit")
+        if reading is not None:
+            reading.note(part,matched)
+        last=time.perf_counter()
         if PAGER.search(data[-32:] + part):
             raise TransportError("pager")
         data.extend(part)
@@ -175,7 +194,7 @@ class SSHSession:
 
     def __init__(self, host, port, username, password, known_hosts, timeout, max_bytes,
                  *, login_timeout=None, routing_profile=None, route_keys=(), identity=None, branches=(),
-                 vlan_keys=(), reviewed=None):
+                 vlan_keys=(), reviewed=None, ssh_policy=None):
         try:
             addr = ipaddress.ip_address(host)
         except ValueError:
@@ -199,6 +218,11 @@ class SSHSession:
         self._identity=identity
         self._marker=password.encode("utf-8") if password else None
         self._timeout, self._limit = timeout, max_bytes
+        try:
+            self._response=ssh_response.limits(timeout) if ssh_policy is None else ssh_response.load(ssh_policy.record())
+        except (AttributeError,TypeError,ValueError):
+            raise TransportError("invalid_settings") from None
+        self.last_read=None
         self._profile = routing_profile
         self._sequence = None
         self._probe = None
@@ -369,12 +393,14 @@ class SSHSession:
     def run(self, command: str) -> bytes:
         """Send one caller-approved line. The collection plan owns authorization."""
         self.sent = "not_sent"
+        self.last_read=None
         if self._channel is None:
             raise TransportError("session_closed")
         self.stage = "dispatch"
         if not isinstance(command,str) or command not in self._approved or not self._trees.admit(command):
             raise TransportError("invalid_command")
-        with self._bounded() as deadline:
+        seconds=self._response.total_ms/1000
+        with self._bounded(seconds) as deadline:
             if (self._sequence is not None and (not self._sequence or command!=self._sequence[0])
                     or not re.fullmatch(r"[!-~][ -~]{0,249}", command)):
                 raise TransportError("invalid_command")
@@ -383,12 +409,19 @@ class SSHSession:
             wire = command.encode("ascii")
             if self._channel.recv_ready():
                 raise TransportError("unexpected_output")
-            self._channel.settimeout(self._timeout)
+            self._channel.settimeout(seconds)
             self.sent = "uncertain"
             self._channel.sendall(wire + b"\n")
             self.sent = "sent"
             self.stage = "response"
-            self._prompt, body = _read(self._channel, self._limit, deadline, self._prompt, self._profile)
+            reading=ssh_response.Reading()
+            try:
+                self._prompt, body = _read(self._channel, self._limit, deadline, self._prompt, self._profile,
+                                           policy=self._response,reading=reading)
+            except TransportError as exc:
+                if exc.code in ("timeout","ssh_idle_timeout","disconnected","pager","output_limit"):
+                    self.last_read=reading.record(self._response)
+                raise
             # Remove only an exact first-line echo. Preserve response spacing,
             # undecodable bytes, and line endings for independent replay.
             echo = re.match(rb"(?:\r\r?\n|\r|\n)", body[len(wire):len(wire) + 3])
@@ -396,6 +429,7 @@ class SSHSession:
                 body = body[len(wire) + echo.end():]
             if self._marker and self._marker in body:
                 raise TransportError("credential_reflected")
+            self.last_read=reading.record(self._response)
             if self._branches is not None:
                 self._probe=body
             self._trees.observe(command, body)

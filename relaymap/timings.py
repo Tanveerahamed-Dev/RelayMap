@@ -57,6 +57,7 @@ def summarize(snapshot, device=None, dataset=None, *, include_rows=True):
                         "captured": r.get("captured"),
                         "acquisition_ms": elapsed,
                         "processing": detail,
+                        **({"ssh_read":r["ssh_read"]} if "ssh_read" in r else {}),
                         "sha256": r["sha256"],
                     }
                 )

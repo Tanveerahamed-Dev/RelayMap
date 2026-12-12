@@ -20,6 +20,7 @@ from . import (
     scheduling,
     seed_history,
     site_jobs,
+    ssh_response,
 )
 from .accounts import close_logins, groups, uses_accounts
 from .editor import edit_inventory, read_inventory
@@ -132,6 +133,7 @@ class Plan:
     seed_choice: seed_history.Choice | None = None
     starts: dict | None = None
     job: site_jobs.Job | None = None
+    ssh_policy: ssh_response.Policy | None = None
 
 
 @dataclass(frozen=True)
@@ -186,7 +188,8 @@ def _site_input(config):
     return collection_scope.frozen(read_inventory(config)),None
 
 
-def prepare(mode, config, source, destination, ca_file=None, resume=None, selection=None, options=None, seed_choice=None, *, demo_path=None):
+def prepare(mode, config, source, destination, ca_file=None, resume=None, selection=None, options=None,
+            seed_choice=None,ssh_policy=None,*,demo_path=None):
     if mode not in MODES or not destination:
         raise ValueError
     if mode == DEMO:
@@ -195,6 +198,10 @@ def prepare(mode, config, source, destination, ca_file=None, resume=None, select
     if not config or not source and mode != LIVE:
         raise ValueError
     devices,job=_site_input(config)
+    if mode==LIVE and any(d.transport=="ssh" for d in devices):
+        ssh_policy=ssh_response.limits(20) if ssh_policy is None else ssh_response.load(ssh_policy.record())
+    elif ssh_policy is not None:
+        raise ValueError("SSH response timing requires a live SSH inventory")
     assignment=job.receipt() if job else None
     if job:
         job.bind(devices,_source_kind(mode,devices),starts=seed_choice)
@@ -253,7 +260,7 @@ def prepare(mode, config, source, destination, ca_file=None, resume=None, select
     if job and out.exists(follow_symlinks=False):
         raise FileExistsError
     return Plan(mode,devices,path,out,pins,ca,ca_digest,folder,anchor,tuple(kept),checks,selection,
-                history,workers,limits,seed_choice,starts,job)
+                history,workers,limits,seed_choice,starts,job,ssh_policy)
 
 
 def preview(plan):
@@ -274,6 +281,11 @@ def preview(plan):
             *review["conditional_requests"],
         ])
     lines = [f"Overall limit  ·  {plan.workers} concurrent device transactions"]
+    if plan.ssh_policy:
+        policy=plan.ssh_policy
+        idle=f"{policy.idle_ms} ms" if policy.idle_ms else "total only"
+        lines.append(f"SSH response  ·  total {policy.total_ms} ms  ·  silence {idle}  ·  prompt wait {policy.quiet_ms} ms")
+        lines.append("SSH login and HTTPS exchanges keep their separate 20 second limits.")
     if plan.job:
         lines.extend([f"Site job  ·  {plan.job.site}  ·  {plan.job.method}",
                       "Batch  "+plan.job.batch,"Job SHA-256  "+plan.job.digest,"Destination  "+str(plan.output)])
@@ -642,6 +654,8 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
                     error="Check the inventory, trust files and source. Review session limits again if the inventory changed."
                 if len(request)>8 and request[8]:
                     error="Check the original historical run, seed window, inventory, source and trust files. Clear seeds to reset the selection."
+                if len(request)>9 and request[9]:
+                    error="Check the live SSH inventory and trust files. Reset SSH timing for an HTTPS-only inventory."
                 if request[1] and Path(request[1]).name.casefold().endswith(".site.json"):
                     error="Check the site file and assigned method. Choose a parent without an existing site folder. The job sets its own limits and starting devices."
                 plan = prepare(*request, demo_path=Path(temp.name) if temp else None)
@@ -658,11 +672,11 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
                     if not isinstance(credentials,dict):
                         raise ValueError
                     source=BoundNetwork(plan.devices,credentials,plan.source,20,ca_file=plan.ca_file,
-                                        retained=plan.retained)
+                                        retained=plan.retained,ssh_policy=plan.ssh_policy)
                 elif any(d.transport != "ssh" for d in plan.devices):
-                    source = Network(*credentials, plan.source, 20, ca_file=plan.ca_file)
+                    source = Network(*credentials, plan.source, 20, ca_file=plan.ca_file,ssh_policy=plan.ssh_policy)
                 else:
-                    source = SSH(*credentials, plan.source, 20)
+                    source = SSH(*credentials, plan.source, 20,ssh_policy=plan.ssh_policy)
                 if (source.mode in {"network", "ssh"} and
                         (source.ca_digest != plan.ca_digest or source.pins_digest != plan.pins_digest)):
                     raise ValueError("trust input changed")
@@ -692,6 +706,10 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
         events.put(("checking", None))
         folder = local_folder(existing, strict=True)
         snapshot = verify(folder)
+        if "ssh_response" in snapshot.get("settings",{}):
+            readings=ssh_response.report(snapshot,include_rows=False)
+            if readings["resumed_after_prompt"]:
+                events.put(("ssh_attention",readings["resumed_after_prompt"]))
         results = [r for d in snapshot["devices"] for r in d["results"]]
         parsed = sum(r["status"] == "ok" for r in results)
         if "refresh" in snapshot:
@@ -732,7 +750,7 @@ def approve(root, plan):
         def body(self, frame):
             heading = ("Cisco SD-WAN Manager    ·    Read-only HTTPS" if isinstance(plan,manager_desktop.Plan) else
                        f"{len(plan.scope.networks)} networks    ·    Cisco Meraki Dashboard" if controller else
-                       f"{len(plan.devices)} listed devices    ·    20 seconds per exchange")
+                       f"{len(plan.devices)} listed devices    ·    Review connection limits")
             ttk.Label(frame, text=heading,
                       font=("Segoe UI", 11, "bold")).grid(row=0, columnspan=2, sticky="w", pady=6)
             text = tk.Text(frame, width=78, height=15, font=("Consolas", 10), wrap="word", fg=NAVY)
@@ -820,6 +838,9 @@ class Desktop:
         self.seeds={}
         self.seed_button=ttk.Button(frame,text="History seeds…",command=self.choose_seeds)
         self.seed_button.grid(row=1,column=2,sticky="e")
+        self.ssh_policy=None
+        self.ssh_button=ttk.Button(frame,text="SSH timing…",command=self.configure_ssh)
+        self.ssh_button.grid(row=1,column=1,sticky="e",padx=8)
         self.seed_example=ttk.Button(frame,text="Run historical seeds example",command=lambda:self.start(seed_demo=True))
         self.seed_example.grid(row=5,column=0,columnspan=2,sticky="w")
         self.limits={}
@@ -935,6 +956,10 @@ class Desktop:
 
     def select(self, mode):
         self.mode = mode
+        if mode==LIVE:
+            self.ssh_button.grid()
+        else:
+            self.ssh_button.grid_remove()
         if mode in (LIVE,RAW):
             self.seed_button.configure(text="Clear seeds" if mode in self.seeds else "History seeds…")
             self.seed_button.grid()
@@ -1203,6 +1228,16 @@ class Desktop:
             self.select(RAW)
             self.status.configure(text="Scope saved. Choose a response folder or review the plan in Live collection.")
 
+    def configure_ssh(self):
+        if self.busy or self.mode!=LIVE:
+            return
+        from .ssh_dialog import choose
+        selection=choose(self.root,self.ssh_policy)
+        if selection is not None:
+            self.ssh_policy=None if selection==ssh_response.limits(20) else selection
+            self.ssh_button.configure(text="Timing set…" if self.ssh_policy else "SSH timing…")
+            self.status.configure(text=f"SSH · {selection.total_ms} ms total · {selection.quiet_ms} ms prompt wait")
+
     def choose_seeds(self):
         from .seed_dialog import window
         if self.mode not in (RAW,LIVE) or self.busy:
@@ -1311,9 +1346,11 @@ class Desktop:
         self.busy, self.stop, self.running_path = True, threading.Event(), None
         self.controller_summary = None
         self.manager_summary=None
+        self.ssh_attention=0
         self.manager_picker.configure(state="disabled")
         self.comparison_picker.configure(state="disabled")
         self.seed_button.configure(state="disabled")
+        self.ssh_button.configure(state="disabled")
         self.seed_example.configure(state="disabled")
         self.routeros_toggle.configure(state="disabled")
         self.refresh_summary=None
@@ -1332,6 +1369,8 @@ class Desktop:
             request=(*request,self.limits[self.mode])
         if not assigned and self.mode in self.seeds:
             request=(*request[:7],self.limits.get(self.mode),self.seeds[self.mode])
+        if self.mode==LIVE and self.ssh_policy:
+            request=(*request,*(None for _ in range(9-len(request))),self.ssh_policy)
         if site_request:
             request=site_request
         elif seed_demo:
@@ -1400,6 +1439,9 @@ class Desktop:
                 continue
             if kind=="manager_summary":
                 self.manager_summary=data
+                continue
+            if kind=="ssh_attention":
+                self.ssh_attention=data
                 continue
             if kind=="refresh_summary":
                 self.refresh_summary=data
@@ -1509,6 +1551,8 @@ class Desktop:
                     count,halt,incomplete=self.manager_summary
                     state="Stopped" if halt else "Partial coverage" if incomplete else "Evidence checked"
                     summary=f"{state}  ·  {count} receipts  ·  {gap}"
+                if self.ssh_attention:
+                    summary+=f"\nReview SSH responses · {self.ssh_attention} resumed"
                 return self.finish(summary + ("\n" if opened else "\nOpen report.html in ") + folder.name)
             if self.running_path:
                 self.values["interrupted"].set(str(self.running_path))
@@ -1525,6 +1569,7 @@ class Desktop:
         self.manager_picker.configure(state="readonly")
         self.comparison_picker.configure(state="readonly")
         self.seed_button.configure(state="normal")
+        self.ssh_button.configure(state="normal")
         self.seed_example.configure(state="normal")
         self.routeros_toggle.configure(state="normal")
         if self.mode==ANALYZE and self.comparison_kind.get()==REFERENCE_DEMO:

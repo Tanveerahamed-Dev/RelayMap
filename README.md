@@ -6,7 +6,9 @@ Collect a network snapshot from a defined inventory, inspect the evidence behind
 
 [Start with a simulated collection](#try-the-offline-campus) · [Choose a profile](#choose-a-collection-profile) · [Prepare an inventory](docs/operator.md) · [Build for Windows](windows/README.md) · [Check the command sources](docs/catalog.md)
 
-**New in 0.21** — [Prepare and verify site collections](docs/sites.md). Distribute independent plans, check returned snapshots against their assignments, and review reused addresses without combining separate networks.
+**New in 0.22** — [Inspect SSH responses](docs/ssh-responses.md). Set a quiet interval after a possible prompt, limit silence between reads, and keep a separate absolute deadline. Review pauses and withheld commands in the offline report.
+
+[Prepare and verify site collections](docs/sites.md). Distribute independent plans, check returned snapshots against their assignments, and review reused addresses without combining separate networks.
 
 [Inspect MikroTik RouterOS](docs/routeros.md) across fifteen fixed selections. Review neighbor evidence, compare ARP entries with bridge hosts, and choose a routing context before looking up an IPv4 prefix.
 
@@ -29,6 +31,20 @@ Collect a network snapshot from a defined inventory, inspect the evidence behind
 **Automatic identification** rejects known mixed or duplicated version sections before follow-up commands. Use the [identification guide](docs/sessions.md#optional-platform-identification) to review the default scope and limitations. Builds before 0.11 can accept some joined version responses.
 
 [Review history](docs/history.md) · [Refresh selected devices](docs/refresh.md) · [Assign account groups](docs/accounts.md) · [Follow discovery](docs/discovery.md) · [Recover interrupted work](docs/recovery.md) · [Inspect large tables](docs/large-tables.md)
+
+## Check a slow SSH response
+
+In **Live collection**, open **SSH timing**. The default quiet interval after a possible command prompt is now 500 ms. This gives more time for delayed output and increases per-command latency. Read the [limits and caveats](docs/ssh-responses.md). For a test using only this machine, run the following from a checkout.
+
+```powershell
+uv run --locked python -m tests.ssh_samples runs/ssh
+uv run --locked relaymap ssh-reads runs/ssh/idle
+Invoke-Item -LiteralPath .\runs\ssh\idle\report.html
+```
+
+Both loopback cases deliberately stop after two complete responses. The review returns 2. Open **SSH responses**, select **Version** and compare the buffered bytes with the captured body.
+
+![Loopback SSH read measurements, resumed output and one withheld selection](docs/ssh-responses.png)
 
 ## Review separate sites
 
@@ -364,6 +380,7 @@ The SSH session expects a stable ASCII prompt or a [supported profile-specific p
 | Task | CLI after `uv run --locked relaymap` |
 | --- | --- |
 | List supported platform and dataset names | `catalog` |
+| Inspect recorded SSH response timing | `ssh-reads RUN [--device NAME] [--expected SHA256]` |
 | Check an issued site plan | `sites review PLAN_FOLDER [--expected SHA256]` |
 | Match returned site folders | `sites build --plan PLAN_FOLDER --returns RETURNS --out NEW` |
 | Group existing snapshots by operator label | `sites build --run SITE SNAPSHOT --run SITE2 SNAPSHOT2 --out NEW` |

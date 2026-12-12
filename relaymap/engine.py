@@ -16,6 +16,7 @@ from . import (
     HISTORY_SEEDS,
     ROUTEROS,
     SITE_JOBS,
+    SSH_READS,
     SWITCHING,
     TIMED,
     TREE_QUERIES,
@@ -26,6 +27,7 @@ from . import (
     scheduling,
     seed_history,
     site_jobs,
+    ssh_response,
     switch_tables,
     tree_scopes,
     vedge_tables,
@@ -118,7 +120,7 @@ class Files:
 class SSH:
     mode = "ssh"
 
-    def __init__(self, username, password, pins, timeout, *, login_timeout=None):
+    def __init__(self, username, password, pins, timeout, *, login_timeout=None,ssh_policy=None):
         self.username = username
         self._password = password
         self.pins = pins
@@ -133,6 +135,7 @@ class SSH:
         self._trusted = HostPins(self.pin_bytes)
         self.ca_digest = ""
         self.timeout = timeout
+        self.ssh_policy=ssh_policy
         self.login_timeout = timeout if login_timeout is None else login_timeout
 
     def session(self, device, limit):
@@ -143,6 +146,7 @@ class SSH:
             raise ValueError("HTTPS device requires a verified HTTPS source")
         return SSHSession(device.host, device.port, username, password,
                           self._trusted, self.timeout, limit, login_timeout=self.login_timeout,
+                          ssh_policy=self.ssh_policy,
                           identity=identity,
                           routing_profile=device.platform,
                           reviewed=device,
@@ -154,8 +158,8 @@ class SSH:
 class Network(SSH):
     """Use only the transport reviewed for each device. Never fall back across protocols."""
 
-    def __init__(self, username, password, pins, timeout, *, ca_file=None, login_timeout=None):
-        super().__init__(username, password, pins, timeout, login_timeout=login_timeout)
+    def __init__(self, username, password, pins, timeout, *, ca_file=None, login_timeout=None,ssh_policy=None):
+        super().__init__(username, password, pins, timeout, login_timeout=login_timeout,ssh_policy=ssh_policy)
         self._load_ca(ca_file)
 
     def _load_ca(self,ca_file):
@@ -173,10 +177,10 @@ class Network(SSH):
 class BoundNetwork(Network):
     """One reviewed login per group with a single frozen trust configuration."""
 
-    def __init__(self,devices,logins,pins,timeout,*,ca_file=None,login_timeout=None,retained=()):
+    def __init__(self,devices,logins,pins,timeout,*,ca_file=None,login_timeout=None,retained=(),ssh_policy=None):
         try:
             self.bindings=Bindings(devices,logins,retained)
-            SSH.__init__(self,None,None,pins,timeout,login_timeout=login_timeout)
+            SSH.__init__(self,None,None,pins,timeout,login_timeout=login_timeout,ssh_policy=ssh_policy)
             if any(d.transport!="ssh" for d in self.bindings.devices):
                 self._load_ca(ca_file)
             elif ca_file is not None:
@@ -403,6 +407,15 @@ def _run(devices,source,out,workers,limit,progress,stop,resume,expected,refresh,
     plan["settings"] = {}
     if source.mode not in OFFLINE:
         plan["settings"].update(exchange_seconds=source.timeout, ssh_login_seconds=source.login_timeout)
+        policy=getattr(source,"ssh_policy",None)
+        if any(d.transport=="ssh" for d in devices):
+            if policy is None:
+                policy=ssh_response.limits(source.timeout)
+            if not isinstance(policy,ssh_response.Policy):
+                raise TypeError("expected reviewed SSH response settings")
+            plan["settings"]["ssh_response"]=policy.record()
+        elif policy is not None:
+            raise ValueError("SSH timing requires an SSH selection")
     kept = {}
     parent_settings = {}
     if refresh is not None and resume is not None:
@@ -547,7 +560,12 @@ def _check_settings(plan):
         if plan["schema"]!=3 or plan["versions"].get("relaymap") not in TIMED:
             raise ValueError("session limits require a compatible collector")
         scheduling.parse_limits(cfg["limits"],inventory({"devices":plan["inventory"]}))
-    if (set(cfg) != keys.union({"limits"} if "limits" in cfg else set())
+    additional={"limits"} if "limits" in cfg else set()
+    if (live and plan["schema"]==3 and plan["versions"]["relaymap"] in SSH_READS and
+            any(d.get("transport")=="ssh" for d in plan["inventory"])):
+        ssh_response.load(cfg.get("ssh_response"))
+        additional.add("ssh_response")
+    if (set(cfg) != keys.union(additional)
             or type(cfg["workers"]) is not int or not 1 <= cfg["workers"] <= 32
             or any(type(cfg[k]) not in {int, float} or not 0 < cfg[k] <= 86400 for k in keys - {"workers"})):
         raise ValueError("invalid collection settings")

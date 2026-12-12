@@ -1,5 +1,7 @@
 # Run RelayMap on Windows
 
+In **Live collection**, select **SSH timing** for the response deadline, optional silence limit and prompt wait. Choose **SSH responses** in a new SSH snapshot to inspect stalls and additional data after a possible prompt. See the [timing guide](../docs/ssh-responses.md).
+
 Choose **Compare snapshots → Site collection example** to inspect coverage and a reused management IP. **Prepare site jobs** creates independent collection files. **Review site returns** checks them against the manifest. **Combine named snapshots** groups prior reports without creating an assignment. See the [sites guide](../docs/sites.md).
 
 In **Routing demo**, select **Explore MikroTik RouterOS neighbors and routing marks**. Use **Review RouterOS** to examine bridge candidates and look up a destination in two different recorded contexts. See the [RouterOS guide](../docs/routeros.md).

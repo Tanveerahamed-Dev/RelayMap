@@ -1,0 +1,9 @@
+.readsPanel{padding-bottom:16px}
+.readsLinks,.readsLimits{display:flex;align-items:center;flex-wrap:wrap;gap:14px}
+.readsLinks{justify-content:space-between;margin:12px 0}
+.readsLimits{padding:16px 22px;background:#fff;border:1px solid var(--line);border-radius:13px}
+.readsLimits .stack{padding-right:32px;color:#183f58}
+.readsLimits .sub{font-size:12px}
+[data-view=sshReads] td .badge{white-space:nowrap}
+[data-view=sshReads] td .link{white-space:nowrap}
+@media(max-width:720px){.readsLimits{padding:11px 14px;gap:12px 20px}.readsLimits .stack{padding-right:0}}

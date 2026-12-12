@@ -14,6 +14,7 @@ from . import (
     scheduling,
     seed_history,
     site_jobs,
+    ssh_response,
     switching,
     timings,
     vedge,
@@ -65,6 +66,9 @@ from .workspace import (
 
 
 def _parents(parser):
+    parser.add_argument("--ssh-response-seconds",type=int,help="absolute SSH response deadline (1–10800 seconds)")
+    parser.add_argument("--ssh-idle-ms",type=int,help="optional maximum silence before or between SSH reads")
+    parser.add_argument("--ssh-quiet-ms",type=int,help="silence required after a prompt (100–5000 ms, default 500)")
     parser.add_argument("--job-sha256",help="trusted digest of a portable site job, required for live site collection")
     parser.add_argument("--seed-from",type=Path,help="verified historical basis for additional first-round devices")
     parser.add_argument("--seed-device",action="append",default=[],metavar="DEVICE",help="explicit non-seed name, repeat for each")
@@ -88,6 +92,10 @@ def _parser():
     parser = argparse.ArgumentParser(prog="relaymap", description="Collect and replay network snapshots")
     parser.add_argument("--version", action="version", version=__version__)
     sub = parser.add_subparsers(dest="action", required=True)
+    timing=sub.add_parser("ssh-reads",help="review recorded SSH response limits, gaps and prompt candidates offline")
+    timing.add_argument("run",type=Path)
+    timing.add_argument("--expected",help="trusted snapshot SHA-256")
+    timing.add_argument("--device",help="exact device name")
     sites=sub.add_parser("sites",help="prepare site jobs and review independently verified returns")
     tasks=sites.add_subparsers(dest="operation",required=True)
     prepare=tasks.add_parser("prepare")
@@ -383,6 +391,8 @@ def _summary(path, snapshot):
         info.update(collection_scope.summary(collection_scope.bind(snapshot)))
     if "site_job" in snapshot:
         info["site_job"]=snapshot["site_job"]
+    if "ssh_response" in snapshot.get("settings",{}):
+        info["ssh_reads"]=ssh_response.report(snapshot,include_rows=False)
     if "seed_history" in snapshot:
         evidence=seed_history.evidence(snapshot)
         info.update(history_seeds=len(evidence["decisions"]),identity_confirmed=evidence["confirmed"],
@@ -540,13 +550,18 @@ def _bound_source(devices,args,retained):
                 else:
                     logins[group.label]=Login(user,getpass.getpass("Password (hidden): "))
         return BoundNetwork(devices,logins,args.known_hosts,args.timeout,ca_file=args.ca_file,
-                            login_timeout=args.login_timeout,retained=retained)
+                            login_timeout=args.login_timeout,retained=retained,ssh_policy=args.ssh_policy)
     except BaseException:
         close_logins(logins)
         raise
 
 
 def _execute(args):
+    if args.action=="ssh-reads":
+        timing=ssh_response.report(verify(args.run,expected=args.expected),args.device)
+        _print(timing)
+        return 2 if (timing["unavailable"] or timing["earlier_or_recovered"]
+                     or timing["resumed_after_prompt"] or not timing["measured"]) else 0
     if args.action=="sites":
         from . import sites
         if args.operation=="prepare":
@@ -856,6 +871,12 @@ def _execute(args):
         raise ValueError("--select and --allow-retained-discovery require --refresh-from")
     needs_tls=any(d.transport!="ssh" for d in devices)
     kind="network" if needs_tls else "ssh"
+    args.ssh_policy=None
+    if any(v is not None for v in (args.ssh_response_seconds,args.ssh_quiet_ms,args.ssh_idle_ms)):
+        if args.action=="import" or job and job.method!="live" or not any(d.transport=="ssh" for d in devices):
+            raise ValueError("SSH timing requires a live SSH selection")
+        args.ssh_policy=ssh_response.limits(getattr(args,"timeout",20),seconds=args.ssh_response_seconds,
+                                           quiet=args.ssh_quiet_ms,idle=args.ssh_idle_ms)
     if job:
         mode=(None if args.action=="plan" else
               ("toolkit" if args.toolkit else "files") if args.action=="import" else kind)
@@ -879,6 +900,8 @@ def _execute(args):
             review=seed_history.annotate(review,starts)
         if job:
             review={**({"devices":review} if isinstance(review,list) else review),"site_job":assignment}
+        if args.ssh_policy:
+            review={**({"devices":review} if isinstance(review,list) else review),"ssh_response":args.ssh_policy.record()}
         workers,limits=scheduling.effective(devices,args.workers,limits,prior_settings)
         if limits or args.workers is not None:
             review={**({"devices":review} if isinstance(review,list) else review),
@@ -891,6 +914,8 @@ def _execute(args):
         workers,limits=scheduling.effective(devices,args.workers,limits,prior_settings)
         assessment=inspect_local(devices,known_hosts=args.known_hosts,ca_file=args.ca_file,retained=retained)
         assessment.update(collection_scope.summary(devices))
+        if any(d.transport=="ssh" for d in devices):
+            assessment["ssh_response"]=(args.ssh_policy or ssh_response.limits(20)).record()
         if job:
             assessment["site_job"]=assignment
         if starts:
@@ -926,10 +951,10 @@ def _execute(args):
                 raise ValueError("password required")
             if needs_tls:
                 source = Network(args.username, password, args.known_hosts, args.timeout,
-                                 login_timeout=args.login_timeout, ca_file=args.ca_file)
+                                 login_timeout=args.login_timeout, ca_file=args.ca_file,ssh_policy=args.ssh_policy)
             else:
                 source = SSH(args.username, password, args.known_hosts, args.timeout,
-                             login_timeout=args.login_timeout)
+                             login_timeout=args.login_timeout,ssh_policy=args.ssh_policy)
     else:
         if args.toolkit and any(d.platform not in {"cisco_ios", "cisco_nxos"} for d in devices):
             raise ValueError("toolkit import requires Cisco profiles")
