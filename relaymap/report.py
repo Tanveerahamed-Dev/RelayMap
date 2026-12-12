@@ -61,6 +61,9 @@ def _project(snapshot, checks):
     data.update(_select(snapshot, "schema original_source recovered_from"))
     if "collection_scope" in snapshot:
         data["collection_scope"]=collection_scope.decisions(snapshot)
+    if any(d["platform"]=="mikrotik_routeros" for d in snapshot["devices"]):
+        from .routeros import observations as routeros_observations
+        data["routeros"]=routeros_observations(snapshot,compact=True)
     wan=vedge.preview(snapshot)
     if wan:
         data["vedge"]=wan
@@ -258,6 +261,25 @@ def workspace(snapshot, baseline=None, *, checks=None, reference=None):
     if any(item.get("rounds") for item in payload["runs"]):
         script += "\n" + _asset("rounds.js")
         style += "\n" + _asset("rounds.css")
+    if any("routeros" in item for item in payload["runs"]):
+        for old,new in (
+            ("ok.some(r=>['lldp','cdp'].includes(r.dataset))",
+             "ok.some(r=>['lldp','cdp','ip_neighbors'].includes(r.dataset))"),
+            ("if (hardware) candidates.add(hardware);",
+             ("if(d.platform==='mikrotik_routeros'&&!rosArp(r)){gaps.push({...base,reason:'unconfirmed_arp'});return;}"
+              "if (hardware) candidates.add(hardware);")),
+            ("const ports=r.destination_port||r.ports",
+             ("if(d.platform==='mikrotik_routeros'&&!rosHost(r)){gaps.push({...base,reason:'local_or_invalid_bridge_host'});return;}"
+              "const ports=r.destination_port||r.ports")),
+            ("domain:r.bridge_domain_id","domain:d.platform==='mikrotik_routeros'?r.bridge:r.bridge_domain_id"),
+            ("col('Protocol','protocol'),col('Neighbor'",
+             "col('Source type','protocol',r=>r.protocol==='IP_NEIGHBORS'?'RouterOS neighbor':r.protocol),col('Neighbor'"),
+        ):
+            if script.count(old)!=1:
+                raise RuntimeError("unexpected RouterOS workspace binding")
+            script=script.replace(old,new)
+        script += "\n" + _asset("routeros.js")
+        style += "\n" + _asset("routeros.css")
     if reference is not None:
         script += "\n" + _asset("reference.js")
         style += "\n" + _asset("reference.css")

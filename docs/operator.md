@@ -1,5 +1,7 @@
 # Start a collection
 
+For [MikroTik RouterOS](routeros.md), use an explicit profile and plain root prompt. Choose `routeros_neighbor` under **Evidence sources** only for listed devices that may be reached from a generic neighbor report.
+
 To start a listed device from [prior evidence](history-seeds.md), choose **History seeds** under **Response files** or **Live collection**. Choose the same source method, set an age limit and explicitly mark each extra target. A later live review still requires the usual trust and credential checks.
 
 To check a collection against IP Fabric, open **Compare snapshots** and select **IP Fabric export**. Choose one verified local run, an inventory CSV or JSON and optional individual device JSON files. The [comparison guide](reference.md) lists the exact source fields. No connections are made.

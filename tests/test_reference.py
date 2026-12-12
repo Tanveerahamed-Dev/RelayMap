@@ -230,7 +230,7 @@ class InputTests(unittest.TestCase):
         self.assertEqual(compare_value("model", "device", ["unknown"]), "unknown")
         self.assertEqual(set(PROFILE_LABELS), set(COMMANDS))
         self.assertEqual(
-            len({s for values in PROFILE_LABELS.values() for s in values}), 22
+            len({s for values in PROFILE_LABELS.values() for s in values}), 23
         )
 
 

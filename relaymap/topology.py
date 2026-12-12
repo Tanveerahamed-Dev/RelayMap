@@ -3,6 +3,8 @@
 import ipaddress
 from collections import defaultdict
 
+from . import routeros_tables
+
 
 def _ip(value):
     try:
@@ -33,6 +35,17 @@ def neighbors(device):
     # truncated name, repeated row or different port is not sufficient evidence.
     summary = defaultdict(list)
     for result in device["results"]:
+        if (device.get("platform")==routeros_tables.PROFILE and result["dataset"]=="ip_neighbors"
+                and result["status"]=="ok"):
+            for index,row in enumerate(result["rows"],1):
+                address,_=routeros_tables.neighbor_address(row)
+                # Several protocols can contribute. Preserve the native table
+                # and do not infer a protocol from capabilities or software.
+                yield {"row":index,"source":device["name"],"local_port":row["interface"],
+                       "local_port_source":"detail","support":None,"protocol":"IP_NEIGHBORS",
+                       "remote_port":row.get("interface_name") or "",
+                       "neighbor":row["identity"],"address":address,
+                       "reported_name":row["identity"],"sha256":result["sha256"]}
         if result["status"] != "ok" or result["dataset"] != "lldp_summary":
             continue
         for index, row in enumerate(result["rows"], 1):
@@ -85,6 +98,8 @@ def links(devices, *, reserved=None):
         for result in d["results"]:
             if result["status"] == "ok" and result["dataset"] in {"version", "hostname"}:
                 for row in result["rows"]:
+                    if d.get("platform")==routeros_tables.PROFILE and result["dataset"]=="hostname":
+                        by_name[row["name"].casefold()].add(d["name"])
                     for field in ("hostname", "fqdn"):
                         if row.get(field):
                             by_name[row[field].casefold()].add(d["name"])
@@ -103,6 +118,8 @@ def links(devices, *, reserved=None):
                 target, reason = ip_match, "management_ip"
             elif obs["address"] and names:
                 target, reason = None, "address_conflict"
+            elif obs["protocol"]=="IP_NEIGHBORS" and not obs["address"]:
+                target,reason=None,"unresolved"
             elif len(names) == 1:
                 target, reason = next(iter(names)), "exact_name"
             else:

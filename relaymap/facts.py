@@ -24,6 +24,9 @@ VERSION_FIELDS = {
 }
 
 IDENTITY_INPUTS = {
+    ("mikrotik_routeros","system"): (None,"version",None,None),
+    ("mikrotik_routeros","hostname"): ("name",None,None,None),
+    ("mikrotik_routeros","inventory"): (None,None,"hardware_model","serial_number"),
     ("cisco_wlc_ssh","system"): ("system_name","product_version",None,None),
     ("cisco_wlc_ssh","inventory"): (None,None,"pid","sn"),
     ("hp_procurve","system"): ("name","software_version",None,"serial"),
@@ -37,6 +40,9 @@ IDENTITY_INPUTS = {
 # Label, administrative indication, link, protocol, addresses. Preserve the
 # reported words. In XR the NTC admin_state is captured from "line protocol is".
 INTERFACE_FIELDS = {
+    ("mikrotik_routeros","interfaces"):("name",None,"status",None,()),
+    ("mikrotik_routeros","ethernet"):("name",None,"status",None,()),
+    ("mikrotik_routeros","ip_interfaces"):("interface",None,None,None,("ip",)),
     ("cisco_sdwan_manager","interfaces"):("ifname","if-admin-status","if-oper-status",None,("ip-address","ipv6-address")),
     ("cisco_viptela","interfaces"):("interface","admin_status","oper_status",None,("ip_address",)),
     ("cisco_ios", "interfaces"): ("interface", None, "status", "proto", ("ip_address",)),
@@ -218,6 +224,10 @@ def interfaces(device):
             addresses = []
             for key in keys:
                 for text in _strings(row.get(key)):
+                    if device["platform"]=="mikrotik_routeros" and result["dataset"]=="ip_interfaces":
+                        if set(row["flags"]) & {"X","I"}:
+                            continue
+                        text=text+"/"+row["subnet"]
                     item = _address(text, row) if key == "ip_address" else _address(text, {})
                     if item:
                         addresses.append({**item, "field": key})
@@ -227,6 +237,7 @@ def interfaces(device):
                    "sha256": result["sha256"], "name": _label(row.get(label)),
                    "admin": _label(row.get(admin)), "link": _label(row.get(link)),
                    "protocol": _label(row.get(proto)), "vrf": _label(row.get("vrf")),
+                   **({"flags":row["flags"]} if device["platform"]=="mikrotik_routeros" and result["dataset"]=="ip_interfaces" else {}),
                    "mtu": _label(row.get("mtu")), "addresses": addresses}
 
 

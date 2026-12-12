@@ -2,6 +2,7 @@
 
 from collections import Counter, defaultdict
 
+from . import routeros_tables
 from .endpoint import _mac
 from .facts import observed
 from .reference_input import MAX_ARP, VERSION
@@ -23,7 +24,12 @@ def _seen_rows(device, remaining):
             {
                 **ref,
                 "ip": item.get("ip_address") or None,
-                "mac": _mac(item.get("mac_address")),
+                "mac": (
+                    _mac(item.get("mac_address"))
+                    if device["platform"] != routeros_tables.PROFILE
+                    or routeros_tables.usable_arp(item)
+                    else None
+                ),
                 "interface": interface,
                 "vrf": item.get("vrf") or item.get("vpn_instance") or None,
                 "vpn": item.get("vpn")

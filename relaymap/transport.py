@@ -12,7 +12,7 @@ import time
 from contextlib import contextmanager, suppress
 from pathlib import Path
 
-from . import tree_scopes
+from . import routeros_tables, tree_scopes
 from .catalog import COMMANDS, PAGER
 from .inventory import (
     DETECTABLE,
@@ -39,13 +39,14 @@ class TransportError(Exception):
 _PROMPT = re.compile(rb"(?:[A-Za-z0-9_][A-Za-z0-9_./:@-]{0,190} ?[#>]|<[A-Za-z0-9_.:/-]{1,190}>)")
 _EXOS = re.compile(rb"((?:\* )?[A-Za-z0-9_][A-Za-z0-9_.:-]{0,127})\.([1-9][0-9]{0,8}) ([#>=])")
 _PROFILE_PROMPTS = {
+    routeros_tables.PROFILE: re.compile(rb"\[[A-Za-z0-9._-]{1,64}@[A-Za-z0-9._-]{1,64}\] >"),
     "cisco_wlc_ssh": re.compile(rb"\((?:Cisco Controller|[A-Za-z0-9_.-]{1,64})\) >"),
     "aruba_os": re.compile(rb"\([A-Za-z0-9_.-]{1,64}\) \[[A-Za-z0-9_./:-]{1,128}\] #"),
     "extreme_exos": _EXOS,
 }
 _QUIET = 0.1
 PINS_LIMIT = 8 << 20
-_APPROVED = frozenset(PAGING.values()).union(*(c.values() for c in COMMANDS.values()))
+_APPROVED = frozenset(PAGING.values()).union(*(c.values() for p,c in COMMANDS.items() if p!=routeros_tables.PROFILE))
 _LOG = logging.getLogger(__name__ + ".wire")
 _LOG.addHandler(logging.NullHandler())
 _LOG.propagate = False
@@ -123,6 +124,10 @@ def _pins(ssh, filename, target):
 def _matches_prompt(prompt, expected, profile):
     if expected is None:
         extra = _PROFILE_PROMPTS.get(profile)
+        if profile==routeros_tables.PROFILE:
+            # Only a plain RouterOS root prompt. No submenu navigation,
+            # cursor control emulation or addition to the login name.
+            return bool(extra.fullmatch(prompt))
         return bool(_PROMPT.fullmatch(prompt) or (extra and extra.fullmatch(prompt)))
     if profile == "extreme_exos" and (previous := _EXOS.fullmatch(expected)):
         current = _EXOS.fullmatch(prompt)
@@ -338,7 +343,7 @@ class SSHSession:
             self.stage = "shell"
             channel = self._channel = t.open_session(timeout=self._login_timeout)
             channel.set_combine_stderr(True)
-            channel.get_pty(width=256, height=1000)
+            channel.get_pty(width=1024 if self._profile==routeros_tables.PROFILE else 256, height=1000)
             channel.invoke_shell()
             self.stage = "prompt"
             self._prompt, _ = _read(channel, self._limit, deadline, profile=self._profile)

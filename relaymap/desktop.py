@@ -47,6 +47,7 @@ from .transport import PINS_LIMIT
 from .workspace import (
     build_identification_demo,
     build_lab,
+    build_routeros_demo,
     build_routing_demo,
     build_scope_demo,
     build_switching_demo,
@@ -71,6 +72,7 @@ LAB, ANALYZE = "Change lab", "Compare snapshots"
 PAIR, REFERENCE, REFERENCE_DEMO = "RelayMap snapshots", "IP Fabric export", "IP Fabric comparison example"
 ROUTING_DEMO = "Routing demo"
 VEDGE_DEMO = "Viptela SD-WAN"
+ROUTEROS_DEMO = "MikroTik RouterOS"
 WIRELESS_DEMO = "Wireless campus"
 IDENTIFICATION_DEMO = "Profile selection"
 SWITCHING_DEMO = "VLAN evidence"
@@ -469,7 +471,7 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
             events.put(("refresh_review",baseline))
             return
         if existing is None and plan is None and request[0] in (
-            ROUTING_DEMO, WIRELESS_DEMO, IDENTIFICATION_DEMO, SWITCHING_DEMO, SCOPE, VEDGE_DEMO
+            ROUTING_DEMO, WIRELESS_DEMO, IDENTIFICATION_DEMO, SWITCHING_DEMO, SCOPE, VEDGE_DEMO, ROUTEROS_DEMO
         ):
             if stop.is_set():
                 raise InterruptedError
@@ -480,6 +482,8 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
                 data = build_scope_demo(folder,stop=stop)
             elif request[0] == VEDGE_DEMO:
                 data = build_vedge_demo(folder,stop=stop)
+            elif request[0]==ROUTEROS_DEMO:
+                data=build_routeros_demo(folder,stop=stop)
             elif request[0] == SWITCHING_DEMO:
                 data = build_switching_demo(folder, stop=stop, per_vlan=request[1]=="scoped")
             elif request[0] == IDENTIFICATION_DEMO:
@@ -797,6 +801,11 @@ class Desktop:
                          variable=self.vedge_example,anchor="w",bg="white",fg=NAVY,
                          command=lambda:self.select(ROUTING_DEMO))
         self.vedge_toggle.grid(row=5,columnspan=3,sticky="w")
+        self.routeros_example=tk.BooleanVar(root,False)
+        self.routeros_toggle=tk.Checkbutton(frame,text="Explore MikroTik RouterOS neighbors and routing marks",
+                         variable=self.routeros_example,anchor="w",bg="white",fg=NAVY,
+                         command=lambda:self.select(ROUTING_DEMO))
+        self.routeros_toggle.grid(row=6,columnspan=3,sticky="w")
         self.wireless_example = tk.BooleanVar(root,False)
         self.profile_example=tk.BooleanVar(root,False)
         self.switching_example=tk.BooleanVar(root,False)
@@ -900,14 +909,22 @@ class Desktop:
             self.refresh_button.configure(text="Selective refresh…")
             self.tip.configure(text="Each run creates a new folder. Keep network evidence in a private location.")
         if mode==ROUTING_DEMO:
-            self.vedge_toggle.grid()
+            if self.routeros_example.get():
+                self.vedge_toggle.grid_remove()
+            else:
+                self.vedge_toggle.grid()
             if self.vedge_example.get():
+                self.routeros_toggle.grid_remove()
+            else:
+                self.routeros_toggle.grid()
+            if self.vedge_example.get() or self.routeros_example.get():
                 self.account_toggle.grid_remove()
             else:
                 self.account_toggle.grid()
         else:
             self.account_toggle.grid_remove()
             self.vedge_toggle.grid_remove()
+            self.routeros_toggle.grid_remove()
         self.edit.configure(text="Build scope…" if mode in CONTROLLER_MODES else "Build inventory…")
         if mode==MANAGER:
             self.edit.configure(text="Build Manager plan…")
@@ -927,6 +944,10 @@ class Desktop:
             self.headline.configure(text=VEDGE_DEMO)
             self.info.configure(text="Open SD-WAN to compare two control records for one OMP peer. Find the same IP in VPNs 10 and 20. One target stays outside the observed VPN. No network access.")
             self.action.configure(text="Run vEdge demo")
+        if mode==ROUTING_DEMO and self.routeros_example.get():
+            self.headline.configure(text=ROUTEROS_DEMO)
+            self.info.configure(text="Follow neighbor and ARP observations to two devices. Compare routing marks for the same destination. No network access.")
+            self.action.configure(text="Run RouterOS demo")
         if mode==MERAKI_DEMO:
             self.network_toggle.grid()
             if self.network_example.get():
@@ -1198,6 +1219,7 @@ class Desktop:
         self.comparison_picker.configure(state="disabled")
         self.seed_button.configure(state="disabled")
         self.seed_example.configure(state="disabled")
+        self.routeros_toggle.configure(state="disabled")
         self.refresh_summary=None
         for widget in [self.open,self.edit,self.refresh_button,self.partial_toggle,self.account_toggle,self.vedge_toggle,self.wireless_toggle,self.query_toggle,
                        self.history_button,self.history_toggle,self.limits_button,self.limit_toggle,self.network_toggle,self.profile_toggle,self.switching_toggle,self.scope_toggle,
@@ -1251,7 +1273,8 @@ class Desktop:
         elif self.mode == RECOVER:
             request = (RECOVER, self.values["interrupted"].get(), "", self.values["out"].get())
         elif self.mode == ROUTING_DEMO:
-            request=((VEDGE_DEMO,False,"",self.values["out"].get()) if self.vedge_example.get()
+            request=((ROUTEROS_DEMO,False,"",self.values["out"].get()) if self.routeros_example.get()
+                      else (VEDGE_DEMO,False,"",self.values["out"].get()) if self.vedge_example.get()
                      else (ROUTING_DEMO,self.account_example.get(),"",self.values["out"].get()))
         elif self.mode in CONTROLLER_MODES:
             request = (self.mode, self.values["scope"].get(), self.values[MERAKI_FILES].get(), self.values["out"].get())
@@ -1386,12 +1409,15 @@ class Desktop:
         self.comparison_picker.configure(state="readonly")
         self.seed_button.configure(state="normal")
         self.seed_example.configure(state="normal")
+        self.routeros_toggle.configure(state="normal")
         if self.mode==ANALYZE and self.comparison_kind.get()==REFERENCE_DEMO:
             self.action.configure(text="Run example")
         if self.mode==MANAGER and self.manager_kind.get()!=manager_desktop.DEMO:
             self.action.configure(text="Review Manager plan" if self.manager_kind.get()==manager_desktop.LIVE else "Import offline")
         if self.mode==ROUTING_DEMO and self.vedge_example.get():
             self.action.configure(text="Run vEdge demo")
+        if self.mode==ROUTING_DEMO and self.routeros_example.get():
+            self.action.configure(text="Run RouterOS demo")
         if self.mode==SCOPE and not self.scope_example.get():
             self.action.configure(text="Edit filters…")
         if self.mode==DEMO and self.wireless_example.get():

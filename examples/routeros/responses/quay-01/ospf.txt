@@ -1,0 +1,1 @@
+ 0 instance=default router-id=192.0.2.2 address=192.0.2.2 interface=ether1 priority=128 dr-address=192.0.2.2 backup-dr-address=192.0.2.1 state="Full" state-changes=5 ls-retransmits=0 ls-requests=0 db-summaries=0 adjacency=1d8h40m21s

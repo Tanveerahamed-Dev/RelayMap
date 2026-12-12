@@ -89,6 +89,7 @@ The links point to IP Fabric 8.2.0 matrix titles. They support the profile conte
 | `alcatel_aos` | [alcatel@aos](https://matrix.ipfabric.io/8.2.0/family/200121728) |
 | `brocade_fastiron` | [brocade@fastiron](https://matrix.ipfabric.io/8.2.0/family/200121746) |
 | `cisco_viptela` | [cisco@viptela](https://matrix.ipfabric.io/8.2.0/family/200121782) |
+| `mikrotik_routeros` | [mikrotik@routeros](https://matrix.ipfabric.io/8.2.0/family/200121938) |
 
 ## Check the sources offline
 

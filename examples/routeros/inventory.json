@@ -1,0 +1,67 @@
+{
+  "devices": [
+    {
+      "name": "quay-01",
+      "host": "192.0.2.1",
+      "platform": "mikrotik_routeros",
+      "datasets": [
+        "system",
+        "inventory",
+        "hostname",
+        "clock",
+        "interfaces",
+        "ethernet",
+        "vlans",
+        "bundles",
+        "ip_interfaces",
+        "arp",
+        "ipv6_neighbors",
+        "mac",
+        "ip_neighbors",
+        "route_entries",
+        "ospf"
+      ]
+    },
+    {
+      "name": "quay-02",
+      "host": "192.0.2.2",
+      "platform": "mikrotik_routeros",
+      "seed": false,
+      "via": [
+        "routeros_neighbor"
+      ],
+      "datasets": [
+        "system",
+        "hostname",
+        "inventory",
+        "clock",
+        "interfaces",
+        "ip_interfaces",
+        "ip_neighbors"
+      ]
+    },
+    {
+      "name": "buoy-01",
+      "host": "198.51.100.55",
+      "platform": "mikrotik_routeros",
+      "seed": false,
+      "via": [
+        "arp"
+      ],
+      "datasets": [
+        "system",
+        "hostname",
+        "inventory"
+      ]
+    },
+    {
+      "name": "quiet-01",
+      "host": "192.0.2.40",
+      "platform": "mikrotik_routeros",
+      "seed": false,
+      "datasets": [
+        "system"
+      ]
+    }
+  ]
+}

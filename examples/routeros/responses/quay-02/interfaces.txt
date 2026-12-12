@@ -1,0 +1,6 @@
+Flags: D - dynamic, X - disabled, R - running, S - slave
+ 0 R   name="ether1" default-name="ether1" type="ether" mtu=1500 actual-mtu=1500 l2mtu=1598 max-l2mtu=2028 mac-address=02:00:00:00:02:01 link-downs=0
+ 1 R   name="ether2" default-name="ether2" type="ether" mtu=1500 actual-mtu=1500 l2mtu=1598 max-l2mtu=2028 mac-address=02:00:00:00:02:02 link-downs=0
+ 2 R   name="ether3" default-name="ether3" type="ether" mtu=1500 actual-mtu=1500 l2mtu=1598 max-l2mtu=2028 mac-address=02:00:00:00:02:03 link-downs=0
+ 3 R   name="ether4" default-name="ether4" type="ether" mtu=1500 actual-mtu=1500 l2mtu=1598 max-l2mtu=2028 mac-address=02:00:00:00:02:04 link-downs=0
+ 4 R   name="ether5" default-name="ether5" type="ether" mtu=1500 actual-mtu=1500 l2mtu=1598 max-l2mtu=2028 mac-address=02:00:00:00:02:05 link-downs=0

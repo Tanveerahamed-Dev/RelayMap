@@ -8,7 +8,7 @@ from importlib.resources import files
 import textfsm
 from textfsm import clitable
 
-from . import expanded, s300, switch_tables, vedge_tables
+from . import expanded, routeros_tables, s300, switch_tables, vedge_tables
 from .routing import prefix
 
 EXTENDED = {
@@ -265,6 +265,10 @@ SIGNATURES.update(expanded.GATES)
 EXTENDED[vedge_tables.PROFILE] = vedge_tables.COMMANDS
 SIGNATURES[vedge_tables.PROFILE] = vedge_tables.GATES
 DEFAULTS[vedge_tables.PROFILE] = tuple(vedge_tables.COMMANDS)
+EXTENDED[routeros_tables.PROFILE] = routeros_tables.COMMANDS
+SIGNATURES[routeros_tables.PROFILE] = routeros_tables.GATES
+DEFAULTS[routeros_tables.PROFILE] = routeros_tables.DEFAULTS
+SPECIAL.update({(routeros_tables.PROFILE,k):(v,) for k,v in routeros_tables.TEMPLATES.items()})
 
 for _profile, _additions in switch_tables.COMMANDS.items():
     EXTENDED[_profile]={**EXTENDED[_profile],**_additions}
@@ -329,6 +333,8 @@ def parse_table(platform, key, text):
     if not re.search(pattern, text, re.IGNORECASE | re.MULTILINE):
         raise ValueError("unrecognized_output")
     cells=None
+    if platform==routeros_tables.PROFILE:
+        numbered=routeros_tables.start(key,text)
     if platform==vedge_tables.PROFILE:
         cells,upstream=vedge_tables.display(key,text)
         if not upstream:
@@ -353,6 +359,8 @@ def parse_table(platform, key, text):
         raise ValueError("template_unavailable") from None
     except (textfsm.TextFSMError, clitable.CliTableError):
         raise ValueError("unrecognized_output") from None
+    if platform==routeros_tables.PROFILE:
+        routeros_tables.check(key,text,numbered,rows,tuple(c.lower() for c in parser.header))
     if not rows:
         raise ValueError("unrecognized_output")
     if cells is not None and rows!=cells:

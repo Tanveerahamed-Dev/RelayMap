@@ -21,6 +21,7 @@ In current direct-device reports, open **Discovery rounds**. Select a round or r
 | `route_next_hop` | An explicit next-hop address in a regular route table. Connected and local rows are excluded. This generic choice excludes the separate `routes.NAME` datasets. |
 | `route_next_hop.NAME` | An explicit next-hop IP from an accepted [named table](routing-scopes.md). The target must opt in to this exact scope. Connected, local and known cross-VRF next hops are excluded. |
 | `arp`, `ipv6_neighbors` | An exact observed IP with an individually addressed, nonzero MAC. An incomplete ARP entry or multicast adjacency cannot trigger a connection. |
+| `routeros_neighbor` | One distinct eligible address on a [RouterOS](routeros.md) neighbor row. Its device name must not contradict the target. A generic neighbor row cannot satisfy a request for LLDP or CDP. |
 
 Addresses from these sources are required to be literal IPs. The decision ignores self-references, link-local addresses, loopback, multicast, unspecified values and untrusted names. Address matching is limited to the supplied inventory. It does not establish identity or global routing-instance equivalence. Do not use the same management IP across tenants in one run. A switch's operational table must contain the relevant data. The collector does not add extra source commands to the plan.
 

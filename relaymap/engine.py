@@ -14,12 +14,14 @@ from . import (
     BRANCHED,
     FILTERED,
     HISTORY_SEEDS,
+    ROUTEROS,
     SWITCHING,
     TIMED,
     TREE_QUERIES,
     VEDGE,
     __version__,
     collection_scope,
+    routeros_tables,
     scheduling,
     seed_history,
     switch_tables,
@@ -592,6 +594,10 @@ def _validate_plan(plan):
         raise ValueError("invalid snapshot plan")
     devices = collection_scope.bind(plan)
     seed_history.validate(plan,devices)
+    if schema!=3 or versions["relaymap"] not in ROUTEROS:
+        source=plan.get("collection_scope",{}).get("source",plan["inventory"])
+        if any(d["platform"]==routeros_tables.PROFILE or routeros_tables.VIA in d.get("via",[]) for d in source):
+            raise ValueError("RouterOS evidence requires a compatible collector")
     if schema!=3 or versions["relaymap"] not in VEDGE:
         source=plan.get("collection_scope",{}).get("source",plan["inventory"])
         if any(d["platform"]==vedge_tables.PROFILE or

@@ -1,0 +1,20 @@
+.rosPanel{margin:0 0 16px}
+.rosTabs,.rosRouteTools{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+.rosTab,.rosJump,.rosClear{padding:9px 12px;color:#39536b;font-size:13px;border:1px solid transparent;border-radius:8px}
+.rosTab:hover,.rosJump:hover,.rosClear:hover{border-color:#abbdcb}
+.rosTab[aria-pressed=true]{background:var(--deep);color:#fff}
+.rosJump{margin-left:auto;font-weight:600;color:#0b7165}
+.rosRouteTools{margin-top:10px;align-items:end;gap:12px;padding:16px;background:white;border-radius:12px;border:1px solid var(--line)}
+.rosRouteTools .field{flex:1;min-width:120px;max-width:100%}
+.rosRouteTools .field:nth-child(2){flex:1.6;min-width:202px}
+.rosRouteTools .field input,.rosRouteTools .field select{width:100%;max-width:100%;min-width:0}
+.rosResult{padding:12px 16px;border-radius:10px;background:#e1f4ee;color:#195749;margin:12px 0 6px;font-size:13px}
+.rosResult p{margin:4px 0 0}
+[data-view=routeros] td .mono,[data-view=routeros] td .badge{white-space:nowrap}
+@media(max-width:640px){
+ table[data-view=inventory] .deviceCell .sub{display:block;font-size:11px;overflow-wrap:anywhere;white-space:normal}
+ .rosRouteTools .field,.rosRouteTools .field:nth-child(2){flex:1 1 100%;min-width:0}
+ .rosTab,.rosJump{padding:7px 9px;font-size:12px}
+ .rosTabs{gap:3px}
+ .rosJump{margin-left:0}
+}

@@ -47,6 +47,9 @@ def _index(snapshot):
 
 
 def _version_evidence(record):
+    if record["platform"]=="mikrotik_routeros":
+        return [(r["dataset"],r["sha256"]) for r in record["results"]
+                if r["dataset"] in {"system","inventory","hostname"} and r["status"]=="ok"]
     return [(r["dataset"], r["sha256"]) for r in record["results"]
             if r["dataset"] in {"version", "inventory","devices"} and r["status"] == "ok"]
 

@@ -1,0 +1,6 @@
+ 0 A S  dst-address=0.0.0.0/0 gateway=192.0.2.2 gateway-status=192.0.2.2 reachable via  ether1 distance=2 scope=30 target-scope=10 vrf-interface=ether1
+ 1 ADC  dst-address=192.0.2.0/30 pref-src=192.0.2.1 gateway=ether1 gateway-status=ether1 reachable distance=0 scope=10
+ 2 A S  comment=Test uplink dst-address=203.0.113.0/24 gateway=192.0.2.2 gateway-status=192.0.2.2 reachable via  ether1 distance=1 scope=30 target-scope=10 routing-mark=BLUE
+ 3 A S  dst-address=203.0.113.0/24 gateway=198.51.100.254 gateway-status=198.51.100.254 recursive via 192.0.2.2 ether1 distance=1 scope=30 target-scope=10 routing-mark=RED
+ 4 A SB dst-address=203.0.113.128/25 type=blackhole distance=100 routing-mark=RED
+ 5 ADC  dst-address=198.51.100.0/24 pref-src=198.51.100.1 gateway=bridge-lan gateway-status=bridge-lan reachable distance=0 scope=10

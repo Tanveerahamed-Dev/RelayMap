@@ -33,6 +33,7 @@ PROFILE_LABELS = {
     "alcatel_aos": ("alcatel@aos",),
     "brocade_fastiron": ("brocade@fastiron",),
     "cisco_viptela": ("cisco@viptela",),
+    "mikrotik_routeros": ("mikrotik@routeros",),
 }
 VALUE_KEYS = {"hostname": "reported_names", "model": "models", "version": "software"}
 UNAVAILABLE = {

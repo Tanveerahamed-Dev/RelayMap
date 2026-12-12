@@ -109,9 +109,9 @@ def complete_s300(name, raw, expected):
 
 class Profiles(unittest.TestCase):
     def test_default_scope_and_no_catalog_collisions(self):
-        self.assertEqual(len(COMMANDS), 21)
-        self.assertEqual(sum(map(len, COMMANDS.values())), 204)
-        self.assertEqual(len(all_templates()), 209)
+        self.assertEqual(len(COMMANDS), 22)
+        self.assertEqual(sum(map(len, COMMANDS.values())), 219)
+        self.assertEqual(len(all_templates()), 224)
         for p, choices in COMMANDS.items():
             with self.subTest(platform=p):
                 self.assertEqual(len(choices), len(set(choices.values())))
@@ -121,7 +121,12 @@ class Profiles(unittest.TestCase):
                 self.assertEqual(device.datasets, DEFAULT_DATASETS[p])
                 if p in CATALOG:
                     self.assertEqual(device.commands, CATALOG[p])
-                self.assertTrue(all(c.startswith(("show ", "display ", "get ")) for c in choices.values()))
+                if p=="mikrotik_routeros":
+                    self.assertEqual(len(choices),15)
+                    for c in choices.values():
+                        self.assertRegex(c,r"^/(?:interface|system|ip|ipv6|routing)(?: [a-z-]+){0,2} print(?: detail| terse without-paging| without-paging)?$")
+                else:
+                    self.assertTrue(all(c.startswith(("show ", "display ", "get ")) for c in choices.values()))
 
     def test_every_added_command_has_an_explicit_reference(self):
         text = (ROOT / "docs/profiles.md").read_text("utf-8")
@@ -133,7 +138,11 @@ class Profiles(unittest.TestCase):
                 if not line.startswith("| " + chr(96)):
                     continue
                 key, cmd, url = [s.strip(" " + chr(96)) for s in line.strip("|").split("|")]
-                self.assertRegex(url, r"\(https://(?:www\.(?:cisco|juniper|arista)\.(?:com|net)|matrix\.ipfabric\.io)/")
+                if name=="mikrotik_routeros":
+                    self.assertRegex(url,r"\(https://manual\.mikrotik\.com/docs/cli-reference/[a-z0-9/-]+/\)")
+                    self.assertIn("https://github.com/networktocode/ntc-templates/blob/"+COMMIT+"/ntc_templates/templates/index#L",url)
+                else:
+                    self.assertRegex(url, r"\(https://(?:www\.(?:cisco|juniper|arista)\.(?:com|net)|matrix\.ipfabric\.io)/")
                 self.assertNotIn(key, documented[name])
                 documented[name][key] = cmd
         self.assertEqual(documented, EXTENDED)
@@ -196,6 +205,7 @@ def verify_all(repo, wire=False):
 
     checks = unittest.TestCase()
     accepted = refused = crossed = excerpts = 0
+    restored = 0
     wrapped = set()
     selected = {}
     rejections = set()
@@ -226,6 +236,11 @@ def verify_all(repo, wire=False):
                 continue
             raw, expected = b"\n".join(lines[start:stop]), expected[:1]
             excerpts += 1
+        elif name=="mikrotik_routeros_interface_print_detail_01.raw":
+            from tests.verify_routeros import numbered_interface
+            checks.assertEqual(pair,("mikrotik_routeros","interfaces"))
+            expected=numbered_interface(raw,expected)
+            restored+=1
         elif name in CONTINUATIONS:
             checks.assertEqual(pair, ("cisco_s300", "vlans"))
             expected = complete_s300(name, raw, expected)
@@ -236,9 +251,9 @@ def verify_all(repo, wire=False):
         selected.setdefault(pair, (raw, expected))
     checks.assertEqual(rejections, set(REFUSED))
     checks.assertEqual(wrapped, set(CONTINUATIONS))
-    checks.assertEqual((accepted, len(wrapped), refused, excerpts, crossed, len(selected)), (515, 2, 24, 5, 7772, 204))
+    checks.assertEqual((accepted, len(wrapped), restored, refused, excerpts, crossed, len(selected)), (547, 2, 1, 24, 5, 8234, 219))
     print(f"{accepted} full YAML matches, {len(wrapped)} full wrapped tables with verified suffixes, "
-          f"{refused} expected refusals, {excerpts} separate excerpt checks.")
+          f"{restored} independently restored interface case, {refused} expected refusals, {excerpts} separate excerpt checks.")
     print(f"{crossed} wrong dataset selections refused. {len(selected)} combinations. {len(all_templates())} templates.")
     if wire:
         verify_transport(selected)
@@ -280,6 +295,7 @@ def verify_transport(selected):
         for platform, commands in COMMANDS.items():
             replies = {cmd: selected[platform, key][0] for key, cmd in commands.items()}
             prompt = {"cisco_wlc_ssh": b"(Cisco Controller) > ", "aruba_os": b"(host) [mynode] # ",
+                      "mikrotik_routeros": b"[operator@simulation] > ",
                       "extreme_exos": b"* laboratory.1 > "}.get(platform, PROMPT)
             if platform == "extreme_exos":
                 def numbered(raw, number):

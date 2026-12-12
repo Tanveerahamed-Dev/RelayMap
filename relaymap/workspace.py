@@ -146,6 +146,24 @@ def build_manager_demo(out, *, stop=None):
 
 
 @contextmanager
+def routeros_assets():
+    source=Path(getattr(sys,"_MEIPASS",Path(__file__).resolve().parents[1]))/"examples"/"routeros"
+    if source.is_dir():
+        yield source
+        return
+    with tempfile.TemporaryDirectory() as tmp:
+        copy_wheel_resources(Path(tmp),"relaymap_routeros",r"inventory\.json|responses/[\w-]+/[a-z_0-9]+\.txt")
+        yield Path(tmp)
+
+
+def build_routeros_demo(out, *, stop=None):
+    with routeros_assets() as assets:
+        devices=inventory(read_json(assets/"inventory.json"))
+        run(devices,Files(assets/"responses"),out,stop=stop)
+    return verify(out)
+
+
+@contextmanager
 def vedge_assets():
     source=Path(getattr(sys,"_MEIPASS",Path(__file__).resolve().parents[1]))/"examples"/"vedge"
     if source.is_dir():

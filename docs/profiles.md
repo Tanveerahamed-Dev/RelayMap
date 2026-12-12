@@ -1,6 +1,6 @@
 # Extended CLI coverage
 
-The [original four profiles](catalog.md) keep their previous defaults. This catalog adds 166 fixed selections, including 17 more families. The table below is an explicit allowlist for SSH or offline import. The [named VRF operation](routing-scopes.md) has a separate grammar and prerequisite. An inventory can also select NX-OS and EOS commands through the [documented HTTPS transports](vendor-api.md). Device release, model, enabled features and account privileges determine actual availability. The live compatibility of these selections remains unverified.
+The [original four profiles](catalog.md) keep their previous defaults. This catalog adds 181 fixed selections, including 18 more families. The table below is an explicit allowlist for SSH or offline import. The [named VRF operation](routing-scopes.md) has a separate grammar and prerequisite. An inventory can also select NX-OS and EOS commands through the [documented HTTPS transports](vendor-api.md). Device release, model, enabled features and account privileges determine actual availability. The live compatibility of these selections remains unverified.
 
 Use `relaymap catalog` for the whole command set and `relaymap plan INVENTORY` for the actual choices. The left column contains RelayMap dataset names. Specify them in the device's `datasets` list. Omission selects these defaults on new profiles.
 
@@ -23,6 +23,7 @@ Use `relaymap catalog` for the whole command set and `relaymap plan INVENTORY` f
 | `alcatel_aos` | system, inventory, port_states, lldp, vlans, mac |
 | `brocade_fastiron` | version, interfaces, lldp, arp |
 | `cisco_viptela` | interfaces, arp, control_connections, omp_peers |
+| `mikrotik_routeros` | system, hostname, inventory, interfaces, ip_interfaces, ip_neighbors, arp |
 
 Additional families require an explicit platform or inclusion in a [supported conditional plan](profile-branches.md). The original four retain their documented default `auto` scope. No inferred vendor fallback, configuration dump or privileged mode is used.
 
@@ -298,6 +299,28 @@ Use an explicit Viptela vEdge profile for the reviewed text layouts. The [guide]
 | `arp` | `show arp` | [Cisco vEdge ARP table](https://www.cisco.com/c/en/us/td/docs/routers/sdwan/command/sdwan-cr-book.pdf#page=780) |
 | `control_connections` | `show control connections` | [Cisco operational command reference](https://www.cisco.com/c/en/us/td/docs/routers/sdwan/command/sdwan-cr-book/operational-cmd.html) |
 | `omp_peers` | `show omp peers` | [Cisco operational command reference](https://www.cisco.com/c/en/us/td/docs/routers/sdwan/command/sdwan-cr-book/operational-cmd.html) |
+
+## `mikrotik_routeros`
+
+Each fixed display uses a published [RouterOS command path](https://manual.mikrotik.com/docs/cli-reference/), [print grammar](https://manual.mikrotik.com/docs/developer-guides/scripting/) and the exact full spelling from the pinned public index. Only the three additional matrix links mean the exact form was also present there. The [RouterOS guide](routeros.md) explains the plain root prompt, application-specific limits and the missing interface row.
+
+| Dataset | Literal command | Reference |
+| --- | --- | --- |
+| `system` | `/system resource print` | [MikroTik](https://manual.mikrotik.com/docs/cli-reference/system/resource/) · [NTC index 892](https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/ntc_templates/templates/index#L892) · [IP Fabric](https://matrix.ipfabric.io/8.2.0/family/200121938) |
+| `inventory` | `/system routerboard print` | [MikroTik](https://manual.mikrotik.com/docs/cli-reference/system/routerboard/) · [NTC index 886](https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/ntc_templates/templates/index#L886) · [IP Fabric](https://matrix.ipfabric.io/8.2.0/family/200121938) |
+| `hostname` | `/system identity print` | [MikroTik](https://manual.mikrotik.com/docs/cli-reference/system/identity/) · [NTC index 891](https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/ntc_templates/templates/index#L891) |
+| `clock` | `/system clock print` | [MikroTik](https://manual.mikrotik.com/docs/cli-reference/system/clock/) · [NTC index 894](https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/ntc_templates/templates/index#L894) |
+| `interfaces` | `/interface print detail` | [MikroTik](https://manual.mikrotik.com/docs/cli-reference/interface/) · [NTC index 888](https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/ntc_templates/templates/index#L888) · [IP Fabric](https://matrix.ipfabric.io/8.2.0/family/200121938) |
+| `ethernet` | `/interface ethernet print` | [MikroTik](https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/) · [NTC index 884](https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/ntc_templates/templates/index#L884) |
+| `vlans` | `/interface vlan print detail` | [MikroTik](https://manual.mikrotik.com/docs/cli-reference/interface/vlan/) · [NTC index 879](https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/ntc_templates/templates/index#L879) |
+| `bundles` | `/interface bonding print detail` | [MikroTik](https://manual.mikrotik.com/docs/cli-reference/interface/bonding/) · [NTC index 877](https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/ntc_templates/templates/index#L877) |
+| `ip_interfaces` | `/ip address print` | [MikroTik](https://manual.mikrotik.com/docs/cli-reference/ip/address/) · [NTC index 896](https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/ntc_templates/templates/index#L896) |
+| `arp` | `/ip arp print without-paging` | [MikroTik](https://manual.mikrotik.com/docs/cli-reference/ip/arp/) · [NTC index 880](https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/ntc_templates/templates/index#L880) |
+| `ipv6_neighbors` | `/ipv6 neighbor print without-paging` | [MikroTik](https://manual.mikrotik.com/docs/cli-reference/ipv6/neighbor/) · [NTC index 873](https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/ntc_templates/templates/index#L873) |
+| `mac` | `/interface bridge host print terse without-paging` | [MikroTik](https://manual.mikrotik.com/docs/cli-reference/interface/bridge/host/) · [NTC index 857](https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/ntc_templates/templates/index#L857) |
+| `ip_neighbors` | `/ip neighbor print detail` | [MikroTik](https://manual.mikrotik.com/docs/cli-reference/ip/neighbor/) · [NTC index 885](https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/ntc_templates/templates/index#L885) |
+| `route_entries` | `/ip route print terse without-paging` | [MikroTik](https://manual.mikrotik.com/docs/cli-reference/ip/route/) · [NTC index 871](https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/ntc_templates/templates/index#L871) |
+| `ospf` | `/routing ospf neighbor print` | [MikroTik](https://manual.mikrotik.com/docs/cli-reference/routing/ospf/neighbor/) · [NTC index 881](https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/ntc_templates/templates/index#L881) |
 
 ## What was checked
 

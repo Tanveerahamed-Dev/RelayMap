@@ -1,0 +1,5 @@
+Flags: R - router
+ 0   address=2001:db8:20::53 interface=bridge-lan mac-address=02:00:00:00:20:53 status="noarp"
+ 1   address=2001:db8:20::54 interface=bridge-lan mac-address=02:00:00:00:20:54 status="noarp"
+ 2 R address=2001:db8:20::55 interface=bridge-lan mac-address=02:00:00:00:20:55 status="stale"
+ 3   address=2001:db8:20::56 interface=bridge-lan status="failed"

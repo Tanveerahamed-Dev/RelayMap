@@ -1,0 +1,1 @@
+ 0 interface=ether1 address=192.0.2.1 address4=192.0.2.1 mac-address=02:00:00:00:01:01 identity="quay-01" platform="MikroTik" version="6.48.6 (long-term)" unpack=none age=17s uptime=1w5d2h31m30s software-id="DEMO-0002" board="RB750UPr2" interface-name="ether1" system-description="RelayMap simulation" system-caps=bridge,router system-caps-enabled=bridge,wlan-ap,router

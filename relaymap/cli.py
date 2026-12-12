@@ -53,6 +53,7 @@ from .workspace import (
     build_identification_demo,
     build_lab,
     build_manager_demo,
+    build_routeros_demo,
     build_routing_demo,
     build_scope_demo,
     build_switching_demo,
@@ -85,6 +86,17 @@ def _parser():
     parser = argparse.ArgumentParser(prog="relaymap", description="Collect and replay network snapshots")
     parser.add_argument("--version", action="version", version=__version__)
     sub = parser.add_subparsers(dest="action", required=True)
+    ros=sub.add_parser("routeros",help="inspect MikroTik RouterOS observations offline")
+    tasks=ros.add_subparsers(dest="operation",required=True)
+    tasks.add_parser("demo").add_argument("--out",type=Path,required=True)
+    for operation in ("evidence","route"):
+        cmd=tasks.add_parser(operation)
+        cmd.add_argument("run",type=Path)
+        cmd.add_argument("--expected",help="separately retained snapshot SHA-256")
+        if operation=="route":
+            cmd.add_argument("device")
+            cmd.add_argument("address")
+            cmd.add_argument("--context-row",type=int,help="one-based row with the desired routing table and mark")
     seeds=sub.add_parser("seeds",help="inspect evidence for reviewed starts from an earlier direct-device run")
     tasks=seeds.add_subparsers(dest="operation",required=True)
     tasks.add_parser("demo").add_argument("--out",type=Path,required=True)
@@ -508,6 +520,18 @@ def _bound_source(devices,args,retained):
 
 
 def _execute(args):
+    if args.action=="routeros":
+        from . import routeros
+        if args.operation=="demo":
+            return _summary(args.out,build_routeros_demo(args.out))
+        snapshot=verify(args.run,expected=args.expected)
+        if args.operation=="route":
+            answer=routeros.lookup(snapshot,args.device,args.address,args.context_row)
+            _print(answer)
+            return 0 if answer["status"]=="matched" and answer["transaction"]=="selected" else 2
+        data=routeros.observations(snapshot)
+        _print(data)
+        return 2 if not data["devices"] or any(d["gaps"] or d["transaction"]!="selected" for d in data["devices"]) else 0
     if args.action=="seeds":
         if args.operation=="demo":
             return _summary(args.out/"after",seed_history.demo(args.out))

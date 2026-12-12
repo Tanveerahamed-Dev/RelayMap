@@ -1,5 +1,7 @@
 # Run RelayMap on Windows
 
+In **Routing demo**, select **Explore MikroTik RouterOS neighbors and routing marks**. Use **Review RouterOS** to examine bridge candidates and look up a destination in two different recorded contexts. See the [RouterOS guide](../docs/routeros.md).
+
 Under **Discovery history**, select **Run historical seeds example**. The second run has no LLDP response from the core. In **Discovery rounds**, compare the changed serial with the successful additional start. See the [history seeds guide](../docs/history-seeds.md) for date controls, supported profiles and review.
 
 Under **Compare snapshots**, choose **IP Fabric comparison example** or **IP Fabric export**. The [comparison guide](../docs/reference.md) explains how to check a serial conflict, verify an original file and inspect ARP observations. The device file chooser supports multiple selections. Use **Clear files** before choosing a different set.

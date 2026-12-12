@@ -6,7 +6,7 @@ import re
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from . import tree_scopes, vedge_tables
+from . import routeros_tables, tree_scopes, vedge_tables
 from .accounts import DEFAULT, PASSWORD, groups
 from .catalog import COMMANDS, DEFAULT_DATASETS, command_for
 from .identification import VERSION_PROFILES, boundaries
@@ -19,7 +19,7 @@ DETECTABLE = ("cisco_ios", "cisco_nxos", "arista_eos", "juniper_junos")
 SHARED = ("version", "inventory", "interfaces", "lldp", "vlans", "arp", "mac")
 API_PROFILES = {"nxapi": "cisco_nxos", "eapi": "arista_eos"}
 DEFAULT_VIA = ("lldp", "cdp")
-VIA = (*DEFAULT_VIA, "bgp", "ospf", "eigrp", "route_next_hop", "arp", "ipv6_neighbors")
+VIA = (*DEFAULT_VIA, "bgp", "ospf", "eigrp", "route_next_hop", "arp", "ipv6_neighbors",routeros_tables.VIA)
 # Session-only commands require specific operator selection. See docs/sessions.md.
 PAGING = {
     "cisco_ios": "terminal length 0",

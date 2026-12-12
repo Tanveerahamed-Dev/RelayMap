@@ -3,6 +3,8 @@
 import ipaddress
 import re
 
+from . import routeros_tables
+
 _MAC = re.compile(
     r"[0-9a-f]{12}|[0-9a-f]{6}-[0-9a-f]{6}|(?:[0-9a-f]{4}\.){2}[0-9a-f]{4}|(?:[0-9a-f]{4}-){2}[0-9a-f]{4}|"
     r"(?:[0-9a-f]{2}:){5}[0-9a-f]{2}|(?:[0-9a-f]{2}-){5}[0-9a-f]{2}",
@@ -65,6 +67,9 @@ def locate(snapshot, query: str) -> dict:
         address = _mac(row["mac_address"])
         if (row["ip_address"] if kind == "ipv4" else address) != target:
             continue
+        if source["platform"]==routeros_tables.PROFILE and not routeros_tables.usable_arp(row):
+            gaps.append({**source,"reason":"unconfirmed_arp"})
+            continue
         arp.append({**source, "ip": row["ip_address"], "mac": address,
                     **({"vpn":row["vpn"]} if source["platform"]=="cisco_viptela" else {}),
                     "vrf": row.get("vrf") or row.get("vpn_instance") or None,
@@ -83,12 +88,17 @@ def locate(snapshot, query: str) -> dict:
         if row.get("address_not_valid"):
             gaps.append({**source, "reason":"invalid_mac_observation"})
             continue
+        if source["platform"]==routeros_tables.PROFILE and not routeros_tables.remote_mac(row):
+            gaps.append({**source,"reason":"local_or_invalid_bridge_host"})
+            continue
         ports = _ports(row)
         port_keys.update((source["device"], port) for port in ports)
         mac.append({**source, "mac": address, "ports": ports,
                     "relation": "arp_mac_candidate" if kind == "ipv4" else "exact_mac",
                     "vlan": row.get("vlan_id") or None,
-                    "bridge_domain": row.get("bridge_domain_id") or None,
+                    "bridge_domain": (row.get("bridge") if source["platform"]==routeros_tables.PROFILE
+                                      else row.get("bridge_domain_id")) or None,
+                    **({"on_interface": row["on_interface"] or None} if source["platform"]==routeros_tables.PROFILE else {}),
                     "type": row.get("type") or None, "flags": row.get("mac_flag") or None})
         if not ports:
             gaps.append({**source, "reason": "unreported_port"})

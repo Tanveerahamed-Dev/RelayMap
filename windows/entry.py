@@ -29,6 +29,7 @@ def check_desktop():
     from relaymap.paths import route_candidates
     from relaymap.reference import build_demo as reference_demo
     from relaymap.reference import verify_reference
+    from relaymap.routeros import lookup as routeros_lookup
     from relaymap.scheduling import summary
     from relaymap.seed_history import demo as seed_demo
     from relaymap.seed_history import evidence as seed_evidence
@@ -40,6 +41,7 @@ def check_desktop():
         build_identification_demo,
         build_lab,
         build_manager_demo,
+        build_routeros_demo,
         build_routing_demo,
         build_scope_demo,
         build_switching_demo,
@@ -70,6 +72,11 @@ def check_desktop():
                     sum(len(r["rows"]) for r in results), len(snapshot["links"])) != (20, 19, 48, 6):
                 raise RuntimeError("Unexpected bundled demo results")
             seed_folder=Path(destination)/"seed-history"
+            ros=build_routeros_demo(Path(destination)/"routeros")
+            if ([d["depth"] for d in ros["devices"]]!=[0,1,1,None]
+                    or len(ros["links"])!=3
+                    or not routeros_lookup(ros,"quay-01","203.0.113.140",4)["matches"][0]["blackhole"]):
+                raise RuntimeError("Unexpected RouterOS observations")
             seed_result=seed_demo(seed_folder)
             selected=seed_evidence(seed_result,seed_folder/"before")
             if (selected["confirmed"]!=1 or selected["decisions"][1]["after_version"]!=0

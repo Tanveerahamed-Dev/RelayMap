@@ -3,7 +3,7 @@
 import ipaddress
 from collections import Counter
 
-from . import vedge_tables
+from . import routeros_tables, vedge_tables
 from .endpoint import _mac
 from .facts import observed, peers
 from .inventory import DEFAULT_VIA
@@ -30,6 +30,11 @@ def _values(value):
 
 
 def _evidence(device, enabled):
+    if routeros_tables.VIA in enabled and device.get("platform")==routeros_tables.PROFILE:
+        for row,ref in observed(device,"ip_neighbors"):
+            address,column=routeros_tables.neighbor_address(row)
+            if address:
+                yield routeros_tables.VIA,address,ref,row["identity"],column
     if enabled & {"lldp", "cdp"}:
         for row, ref in observed(device, "lldp", "cdp"):
             name = row.get("neighbor_name") or row.get("neighbor")
@@ -54,6 +59,8 @@ def _evidence(device, enabled):
     elif enabled & {"arp", "ipv6_neighbors"}:
         for row, ref in observed(device, "arp", "ipv6_neighbors"):
             if ref["dataset"] not in enabled:
+                continue
+            if device.get("platform")==routeros_tables.PROFILE and not routeros_tables.usable_arp(row):
                 continue
             mac = _mac(row.get("mac_address"))
             if not mac or mac == "00:00:00:00:00:00" or int(mac[:2], 16) & 1:

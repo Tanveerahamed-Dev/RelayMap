@@ -1,12 +1,14 @@
 # RelayMap
 
-Collect a network snapshot from a defined inventory, inspect the evidence behind each table, and compare two runs offline. The collector supports 204 fixed platform and dataset combinations across 21 device profiles, [named VRF routes](docs/routing-scopes.md) on three profiles, 16 [Meraki Dashboard GET operations](docs/meraki.md) and five [Cisco SD-WAN Manager GET operations](docs/manager.md). Device sessions use SSH or [Nexus NX-API and Arista eAPI over HTTPS](docs/vendor-api.md).
+Collect a network snapshot from a defined inventory, inspect the evidence behind each table, and compare two runs offline. The collector supports 219 fixed platform and dataset combinations across 22 device profiles, [named VRF routes](docs/routing-scopes.md) on three profiles, 16 [Meraki Dashboard GET operations](docs/meraki.md) and five [Cisco SD-WAN Manager GET operations](docs/manager.md). Device sessions use SSH or [Nexus NX-API and Arista eAPI over HTTPS](docs/vendor-api.md).
 
 **Status** — Independent implementation. Tested with local SSH and TLS simulators and pinned public parser fixtures. Physical-device compatibility, production scale and full IP Fabric parity remain unverified. The offline demo needs no appliance, credentials or production data.
 
 [Start with a simulated collection](#try-the-offline-campus) · [Choose a profile](#choose-a-collection-profile) · [Prepare an inventory](docs/operator.md) · [Build for Windows](windows/README.md) · [Check the command sources](docs/catalog.md)
 
-**New in 0.19** — [Review discovery rounds and historical seeds](docs/history-seeds.md). Choose additional first-round entries from a verified earlier collection. Stop follow-ups when the first response does not confirm the same profile and hardware serial.
+**New in 0.20** — [Inspect MikroTik RouterOS](docs/routeros.md) across fifteen fixed selections. Review neighbor evidence, compare ARP entries with bridge hosts, and choose a routing context before looking up an IPv4 prefix.
+
+[Review discovery rounds and historical seeds](docs/history-seeds.md). Choose additional first-round entries from a verified earlier collection. Stop follow-ups when the first response does not confirm the same profile and hardware serial.
 
 [Compare IP Fabric exports](docs/reference.md) against a verified RelayMap snapshot. Check IP addresses and hardware serials independently. Follow model, version and ARP differences back to the recorded rows.
 
@@ -25,6 +27,20 @@ Collect a network snapshot from a defined inventory, inspect the evidence behind
 **Automatic identification** rejects known mixed or duplicated version sections before follow-up commands. Use the [identification guide](docs/sessions.md#optional-platform-identification) to review the default scope and limitations. Builds before 0.11 can accept some joined version responses.
 
 [Review history](docs/history.md) · [Refresh selected devices](docs/refresh.md) · [Assign account groups](docs/accounts.md) · [Follow discovery](docs/discovery.md) · [Recover interrupted work](docs/recovery.md) · [Inspect large tables](docs/large-tables.md)
+
+## Explore RouterOS
+
+In **Routing demo**, check **Explore MikroTik RouterOS neighbors and routing marks**. Run the example and choose **Review RouterOS**. Follow the two candidate bridge ports to their response rows. In **Route lookup**, compare BLUE and RED for `203.0.113.140`.
+
+```powershell
+uv run --locked relaymap routeros demo --out runs/quay
+uv run --locked relaymap routeros route runs/quay quay-01 203.0.113.140 --context-row 4
+Invoke-Item -LiteralPath .\runs\quay\report.html
+```
+
+The [simulation](examples/routeros/README.md) returns 2 because one listed device lacks an approved discovery trigger. The scoped query returns one recorded blackhole route. The [guide](docs/routeros.md) describes the supported output formats and interface correction.
+
+![A RouterOS marked route and longest matching active prefix](docs/routeros.png)
 
 ## Check discovery decisions
 
@@ -272,6 +288,7 @@ A deliberate failed rule makes this lab return **exit code 3**. The [expected re
 | Alcatel AOS | `alcatel_aos` | 8 |
 | Brocade FastIron | `brocade_fastiron` | 5 |
 | [Cisco Viptela vEdge](docs/vedge.md) | `cisco_viptela` | 4 |
+| [MikroTik RouterOS](docs/routeros.md) | `mikrotik_routeros` | 15 |
 
 Review the [base command references](docs/catalog.md), [extended commands and defaults](docs/profiles.md) and [session controls](docs/sessions.md). For supported version transcripts the `auto` profile selects among the first four families by default. [Explicit branches](docs/profile-branches.md) can include four more. Review the [Nexus 9000 release caveat](docs/sessions.md#optional-platform-identification) before selecting a version command.
 
@@ -331,6 +348,8 @@ The SSH session expects a stable ASCII prompt or a [supported profile-specific p
 | Task | CLI after `uv run --locked relaymap` |
 | --- | --- |
 | List supported platform and dataset names | `catalog` |
+| Review [RouterOS evidence](docs/routeros.md) | `routeros evidence RUN` |
+| Match an IPv4 prefix in one recorded RouterOS context | `routeros route RUN DEVICE IP [--context-row ROW]` |
 | Review possible additional starts offline | `seeds review INVENTORY PRIOR_RUN --days 7` |
 | Recheck the historical basis for a collection | `seeds evidence RUN --basis PRIOR_RUN` |
 | Compare an [IP Fabric export](docs/reference.md) | `reference compare RUN EXPORT --out NEW [--device-json FILE]` |
