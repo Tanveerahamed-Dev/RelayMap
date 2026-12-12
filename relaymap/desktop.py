@@ -11,7 +11,7 @@ from datetime import datetime
 from importlib.metadata import files
 from pathlib import Path
 
-from . import history, history_dialog
+from . import history, history_dialog, limits_dialog, scheduling
 from .accounts import close_logins, groups, uses_accounts
 from .editor import edit_inventory, read_inventory
 from .engine import (
@@ -97,6 +97,8 @@ class Plan:
     local_trust: tuple[str, ...] = ()
     selection: Choice | None = None
     continuation_history: bool | None = None
+    workers: int = 4
+    limits: scheduling.Limits | None = None
 
 
 @dataclass(frozen=True)
@@ -144,7 +146,7 @@ def _source_kind(mode,devices):
     return {RAW:"files",TOOLKIT:"toolkit"}[mode]
 
 
-def prepare(mode, config, source, destination, ca_file=None, resume=None, selection=None, *, demo_path=None):
+def prepare(mode, config, source, destination, ca_file=None, resume=None, selection=None, options=None, *, demo_path=None):
     if mode not in MODES or not destination:
         raise ValueError
     if mode == DEMO:
@@ -155,17 +157,26 @@ def prepare(mode, config, source, destination, ca_file=None, resume=None, select
     devices = tuple(read_inventory(config))
     folder=anchor=history=None
     kept={}
+    parent_settings={}
     if selection is not None:
         if resume or mode not in REFRESH_MODES or not isinstance(selection,Choice):
             raise ValueError("invalid refresh selection")
         parent,kept=refresh_selection(selection.folder,devices,selection.names,source=_source_kind(mode,devices),
-                                      expected=selection.expected,limit=4<<20,allow_retained=selection.allow_retained)
+                                      expected=selection.expected,limit=4<<20,allow_retained=selection.allow_retained,
+                                      parent_settings=parent_settings)
         anchor=parent["parent_sha256"]
     elif resume and mode in REFRESH_MODES:
         folder = local_folder(resume, strict=True)
-        parent,kept = continuation(folder,devices,source=_source_kind(mode,devices),limit=4 << 20)
+        parent,kept = continuation(folder,devices,source=_source_kind(mode,devices),limit=4 << 20,
+                                   parent_settings=parent_settings)
         anchor=parent["parent_sha256"]
         history=parent.get("refresh",{}).get("allow_retained_discovery")
+    if options is not None:
+        if mode not in REFRESH_MODES or not isinstance(options,limits_dialog.Options):
+            raise ValueError("invalid collection limits")
+        workers,limits=options.bind(devices,parent_settings)
+    else:
+        workers,limits=scheduling.effective(devices,parent=parent_settings)
     if mode == TOOLKIT and any(d.platform not in {"cisco_ios", "cisco_nxos"} for d in devices):
         raise ValueError
     path = Path(source) if source else None
@@ -188,7 +199,8 @@ def prepare(mode, config, source, destination, ca_file=None, resume=None, select
         checks=tuple(row["local_trust"] for row in inspected["devices"])
     else:
         path = local_folder(path, strict=True)
-    return Plan(mode,devices,path,_output(destination),pins,ca,ca_digest,folder,anchor,tuple(kept),checks,selection,history)
+    return Plan(mode,devices,path,_output(destination),pins,ca,ca_digest,folder,anchor,tuple(kept),checks,selection,
+                history,workers,limits)
 
 
 def preview(plan):
@@ -206,7 +218,14 @@ def preview(plan):
             "", "Conditional GET paths for assigned devices or listed networks",
             *review["conditional_requests"],
         ])
-    lines = []
+    lines = [f"Overall limit  ·  {plan.workers} concurrent device transactions"]
+    if plan.limits:
+        if plan.limits.per_account is not None:
+            lines.append(f"Per account  ·  {plan.limits.per_account} across all sites")
+        for site in plan.limits.sites:
+            lines.append(f"Site {site.name}  ·  {site.limit} at once  ·  {len(site.devices)} listed")
+    lines.append("")
+    sites={name:s.name for s in plan.limits.sites for name in s.devices} if plan.limits else {}
     if plan.selection:
         choice=plan.selection
         lines.extend([f"Selective refresh  ·  {len(choice.names)} selected  ·  {len(plan.retained)} retained",
@@ -240,6 +259,8 @@ def preview(plan):
         plan_entry = device.preview()
         label = "seed" if device.seed else "only via " + ", ".join(plan_entry["via"])
         lines.append(f"{device.name}   {device.host}   port {device.port}   {device.platform}   {label}   {device.transport}")
+        if device.name in sites:
+            lines.append(f"    Site {sites[device.name]}")
         if assigned:
             lines.append(f"    Account {device.account}   ·   {device.auth_method}")
         if plan.local_trust:
@@ -402,7 +423,8 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
             out = _output(request[3])
             if request[0] == LAB:
                 error = "Could not verify the change lab resources. Check the installation and destination."
-                info = build_lab(out,stop=stop,refresh=request[1] is True)
+                info = build_lab(out,stop=stop,refresh=request[1] is True,
+                                 site_limits=len(request)>4 and request[4] is True)
             else:
                 error = "Select a verified current run, a distinct optional baseline and a valid rule file."
                 if not request[1]:
@@ -425,6 +447,8 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
                     error = "Check the recovery folder, original inventory, session settings and input source."
                 if len(request)>6 and request[6]:
                     error="Check the selected devices, verified parent, original inventory and trust files."
+                if len(request)>7 and request[7]:
+                    error="Check the inventory, trust files and source. Review session limits again if the inventory changed."
                 plan = prepare(*request, demo_path=Path(temp.name) if temp else None)
                 if plan.mode == LIVE:
                     events.put(("review", plan))
@@ -464,7 +488,7 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
             local_folder(plan.output.parent, strict=True)
             events.put(("starting", plan.output))
             pick=plan.selection
-            run(plan.devices, source, plan.output, progress=progress, stop=stop,
+            run(plan.devices, source, plan.output, progress=progress, stop=stop,workers=plan.workers,limits=plan.limits,
                 resume=plan.resume,expected=plan.anchor,refresh=pick.folder if pick else None,
                 selected=pick.names if pick else (),allow_retained=pick.allow_retained if pick else False)
             existing = plan.output
@@ -587,6 +611,8 @@ class Desktop:
         self.edit = ttk.Button(header, text="Build inventory…", command=self.edit_devices)
         self.edit.pack(side="right", padx=6)
         self.selections={}
+        self.limits={}
+        self.limits_button=ttk.Button(header,text="Session limits…",command=self.choose_limits)
         self.refresh_button=ttk.Button(header,text="Selective refresh…",command=self.choose_refresh)
         self.book=None
         self.history_button=ttk.Button(header,text="Use snapshots…",command=self.choose_history)
@@ -610,6 +636,10 @@ class Desktop:
         self.partial_toggle=tk.Checkbutton(frame,text="Refresh only the core and border in the second run",
                                            variable=self.partial_lab,anchor="w",bg="white",fg=NAVY)
         self.partial_toggle.grid(row=4,columnspan=3,sticky="w")
+        self.limit_lab=tk.BooleanVar(root,False)
+        self.limit_toggle=tk.Checkbutton(frame,text="Limit simultaneous work by site and account",
+                                          variable=self.limit_lab,anchor="w",bg="white",fg=NAVY)
+        self.limit_toggle.grid(row=5,columnspan=3,sticky="w")
         self.history_example=tk.BooleanVar(root,True)
         self.history_toggle=tk.Checkbutton(frame,text="Use five simulated snapshots",variable=self.history_example,
                            command=lambda:self.select(HISTORY),anchor="w",bg="white",fg=NAVY)
@@ -646,12 +676,17 @@ class Desktop:
             self.history_button.pack_forget()
         if mode==LAB:
             self.partial_toggle.grid()
+            self.limit_toggle.grid()
         else:
             self.partial_toggle.grid_remove()
+            self.limit_toggle.grid_remove()
         if mode in REFRESH_MODES:
             self.refresh_button.pack(side="right",padx=3)
+            self.limits_button.configure(text="Limits set…" if self.limits.get(mode) else "Session limits…")
+            self.limits_button.pack(side="right",padx=3)
         else:
             self.refresh_button.pack_forget()
+            self.limits_button.pack_forget()
         choice=self.selections.get(mode)
         if choice:
             self.refresh_button.configure(text="Clear refresh")
@@ -738,6 +773,31 @@ class Desktop:
         if path:
             self.values[key].set(path)
 
+    def choose_limits(self):
+        if self.mode not in REFRESH_MODES or self.busy:
+            return
+        if not self.values["inventory"].get():
+            self.pick("inventory")
+        config=self.values["inventory"].get()
+        if not config:
+            return
+        try:
+            devices=tuple(read_inventory(Path(config)))
+            options=limits_dialog.choose(self.root,devices,self.limits.get(self.mode))
+        except (OSError,ValueError,TypeError):
+            self.status.configure(text="Check the local inventory before assigning limits.")
+            return
+        if options is None:
+            return
+        if options.workers is None and options.limits is None:
+            self.limits.pop(self.mode,None)
+            message="Using inherited limits or defaults."
+        else:
+            self.limits[self.mode]=options
+            message="Session limits set for this mode and inventory."
+        self.select(self.mode)
+        self.status.configure(text=message)
+
     def choose_refresh(self):
         if self.mode not in REFRESH_MODES or self.busy:
             return
@@ -787,7 +847,7 @@ class Desktop:
         self.controller_summary = None
         self.refresh_summary=None
         for widget in [self.open,self.edit,self.refresh_button,self.partial_toggle,self.account_toggle,self.wireless_toggle,
-                       self.history_button,self.history_toggle,
+                       self.history_button,self.history_toggle,self.limits_button,self.limit_toggle,
                        *self.tabs.values(), *(row[2] for row in self.fields)]:
             widget.configure(state="disabled")
         self.action.configure(text="Stop")
@@ -796,6 +856,8 @@ class Desktop:
         request = (self.mode, self.values["inventory"].get(), self.values.get(self.mode, self.values["out"]).get(),
                    self.values["out"].get(), self.values["ca"].get(),
                    self.values["resume"].get() if self.mode in REFRESH_MODES else "",self.selections.get(self.mode))
+        if self.mode in self.limits:
+            request=(*request,self.limits[self.mode])
         if history_request:
             request=history_request
         elif self.mode == DEMO and self.wireless_example.get():
@@ -806,6 +868,8 @@ class Desktop:
             request=(REVIEW_REFRESH,self.mode,self.values["inventory"].get(),refresh_parent)
         elif self.mode==LAB:
             request=(LAB,self.partial_lab.get(),"",self.values["out"].get())
+            if self.limit_lab.get():
+                request=(*request,True)
         elif self.mode == ANALYZE:
             request = (ANALYZE, *(self.values[k].get() for k in ("current", "before", "out", "rules")))
         elif self.mode == RECOVER:
@@ -907,10 +971,14 @@ class Desktop:
     def finish(self, message):
         self.busy = False
         for widget in [self.open,self.edit,self.refresh_button,self.partial_toggle,self.account_toggle,self.wireless_toggle,
-                       self.history_button,self.history_toggle,
+                       self.history_button,self.history_toggle,self.limits_button,self.limit_toggle,
                        *self.tabs.values(), *(row[2] for row in self.fields)]:
             widget.configure(state="normal")
         self.action.configure(text=MODES[self.mode][1], state="normal")
+        if self.mode==DEMO and self.wireless_example.get():
+            self.action.configure(text="Run wireless demo")
+        if self.mode==HISTORY and self.history_example.get():
+            self.action.configure(text="Run example")
         self.status.configure(text=message)
 
 

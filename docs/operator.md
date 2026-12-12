@@ -14,6 +14,8 @@ For [named IPv4 routing tables](routing-scopes.md), select Cisco IOS, NX-OS or A
 
 Choose **Build inventory**. Add a name, individual IP, platform and optional transport for each target. Select whether to start with that device. Datasets are selectable and their [default scope](profiles.md) varies by profile. Applying a change edits the draft. **Save new inventory** writes a separate JSON file and selects it in the launcher. No device is contacted by the editor.
 
+Choose **Session limits** to restrict [concurrent work by site and account](session-limits.md). Confirm the site memberships and effective limits in the live review. **Connections → Command timings** shows how much time was spent receiving data and processing each complete response.
+
 You can also load an existing local JSON or UTF-8 CSV. The following is the RelayMap CSV schema. Example IPs are reserved for documentation.
 
 ```csv

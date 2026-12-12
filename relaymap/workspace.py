@@ -50,7 +50,7 @@ def lab_assets():
         return
     with tempfile.TemporaryDirectory() as tmp:
         copy_wheel_resources(Path(tmp), "relaymap_lab",
-                             r"(?:(?:inventory|checks)\.json|(?:before|after)/[\w-]+/[a-z_]+\.txt)")
+                             r"(?:(?:inventory|checks|session-limits)\.json|(?:before|after)/[\w-]+/[a-z_]+\.txt)")
         yield Path(tmp)
 
 
@@ -174,15 +174,16 @@ def build_workspace(current, out, *, before=None, rules=None):
     return _save(out, after_record, prior, conditions)
 
 
-def build_lab(out, *, stop=None, progress=None, refresh=False):
+def build_lab(out, *, stop=None, progress=None, refresh=False, site_limits=False):
     """Two independent, isolated file imports. A missing after file stays missing."""
     with lab_assets() as assets:
         spec = inventory(read_json(assets / "inventory.json"))
+        limits=read_json(assets / "session-limits.json") if site_limits else None
         rules = read_json(assets / "checks.json")
         validate_rules(rules)
         out.mkdir(parents=True, exist_ok=False, mode=0o700)
-        run(spec,Files(assets/"before"),out/"before",stop=stop,progress=progress)
-        run(spec,Files(assets/"after"),out/"after",stop=stop,progress=progress,
+        run(spec,Files(assets/"before"),out/"before",stop=stop,progress=progress,limits=limits)
+        run(spec,Files(assets/"after"),out/"after",stop=stop,progress=progress,limits=limits,
             refresh=out/"before" if refresh else None,selected=("core-01","border-01") if refresh else ())
     return _save(out, verify(out / "after"), verify(out / "before"), rules)
 

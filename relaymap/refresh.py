@@ -171,6 +171,7 @@ def prepare(
     source=None,
     limit=None,
     allow_retained=False,
+    parent_settings=None,
 ):
     from .engine import digest, encode
 
@@ -191,6 +192,8 @@ def prepare(
         "retained": {str(i): digest(encode(row)) for i, row in old.items()},
         "origins": {str(i): prior_origin(baseline, i) or parent for i in old},
     }
+    if parent_settings is not None:
+        parent_settings.update(baseline["settings"])
     return info, old
 
 

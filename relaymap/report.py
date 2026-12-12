@@ -4,7 +4,7 @@ import json
 from functools import lru_cache
 from importlib.resources import files
 
-from . import legacy_report
+from . import legacy_report, scheduling, timings
 from .changes import changes
 from .checks import assurance, columns, evaluate, validate_rules
 from .connections import connections
@@ -47,6 +47,10 @@ def _project(snapshot, checks):
     data.update(_select(snapshot, "schema original_source recovered_from"))
     if snapshot.get("schema") == 3:
         data["discovery"] = snapshot.get("discovery", [])
+    if "limits" in snapshot.get("settings",{}):
+        data["schedule"]=scheduling.summary(snapshot)
+    if not snapshot.get("provider") and snapshot.get("versions",{}).get("relaymap")=="0.10.0":
+        data["timings"]=timings.summarize(snapshot,include_rows=False)
     if "refresh" in snapshot:
         data["refresh"]=_select(snapshot["refresh"],"parent_id parent_sha256 parent_finished selected allow_retained_discovery")
         data["freshness"]=freshness(snapshot)
@@ -64,7 +68,7 @@ def _project(snapshot, checks):
         if "controller" in data:
             device.update(_select(original, "networkId organizationId"))
         for raw, result in zip(original["results"], device["results"], strict=True):
-            result.update(_select(raw, "captured phase delivery elapsed_ms http_status"))
+            result.update(_select(raw, "captured phase delivery elapsed_ms http_status processing"))
             if name_of(raw["dataset"]):
                 result["routing_scope"]=decision(original["platform"],raw["dataset"],original["results"])
             if "controller" in data:
@@ -167,6 +171,12 @@ def workspace(snapshot, baseline=None, *, checks=None):
     if any("wireless" in item for item in payload["runs"]):
         script += "\n" + _asset("wireless.js")
         style += "\n" + _asset("wireless.css")
+    if any("schedule" in item for item in payload["runs"]):
+        script += "\n" + _asset("schedule.js")
+        style += "\n" + _asset("schedule.css")
+    if any("timings" in item for item in payload["runs"]):
+        script += "\n" + _asset("timings.js")
+        style += "\n" + _asset("timings.css")
     if packed_size:
         initializer = "const payload = JSON.parse($('snapshot').textContent);"
         if script.count(initializer) != 1:

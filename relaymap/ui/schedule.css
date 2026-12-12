@@ -1,0 +1,13 @@
+.slotTools,.slotChoice{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.slotTools{justify-content:space-between;margin:0 0 15px}
+.slotChoice{padding:4px;background:#e5edf2;border-radius:10px}
+.slotTab{padding:7px 13px;font-size:13px;font-weight:620;color:#3f596b;border-radius:7px;border:0;background:none}
+.slotTab[aria-pressed=true]{background:#fff;color:var(--sea);box-shadow:0 1px 3px #18354524}
+.slotTab:not([disabled]):hover{color:#0b5149;background:#f8fbfd}
+.slotClock{font-size:12px;color:#405f74}
+.slotChart{display:block;max-width:20vw;min-width:160px}
+#extra .link{white-space:nowrap}
+@media(max-width:600px){
+  .slotTab{padding:6px 10px;font-size:12px}
+  .slotTools{gap:10px}
+}

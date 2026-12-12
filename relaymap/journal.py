@@ -5,6 +5,7 @@ from datetime import datetime
 
 from .acquire import digest, interpret, selected, setup_error, status
 from .inventory import API_PROFILES, PAGING, read_file
+from .refresh import carried
 from .scopes import withheld
 from .transport import TransportError
 from .vendor_api import Reply, decode, receipt
@@ -91,6 +92,7 @@ def _envelope(raw, i, limit, device, row, text):
                 "API text or request mismatch")
     except TransportError:
         raise ValueError("invalid API response evidence") from None
+    return len(packet)
 
 
 def reconstruct(raw, i, device, plan, record):
@@ -117,6 +119,9 @@ def reconstruct(raw, i, device, plan, record):
         require(device.seed == (record["depth"] == 0) and _duration(record["elapsed_ms"])
                 and _time(record["started"]) and _time(record["finished"]) and audit["stage"] != "skipped")
     partial = audit["stage"] == "interrupted"
+    measured = plan["schema"]==3 and plan["versions"]["relaymap"]=="0.10.0"
+    inherited = str(i) in carried(plan)
+    processing_us=0
     if partial:
         require(plan["schema"] >= 3 and plan["source"] == "recovery" and audit["error"] == "interrupted")
         require(record["results"][-1]["phase"] in {"interrupted", "skipped"})
@@ -124,8 +129,11 @@ def reconstruct(raw, i, device, plan, record):
     gap = audit["error"] if audit["stage"] == "skipped" else None
     for pos,row in enumerate(record["results"]):
         key = row["dataset"]
-        require(set(row) == {"dataset", "command", "status", "error", "captured", "sha256",
-                             "delivery", "phase", "api", "http_status", "elapsed_ms"})
+        fields={"dataset", "command", "status", "error", "captured", "sha256",
+                "delivery", "phase", "api", "http_status", "elapsed_ms"}
+        if measured and row["sha256"] is not None and (not inherited or "processing" in row):
+            fields.add("processing")
+        require(set(row)==fields)
         require(row["command"] == selected(effective, key), "command does not match catalog")
         how, phase = row["delivery"], row["phase"]
         require(how in DELIVERY and phase in STAGES | {"parsed", "rejected", "parse", "file","dependency"})
@@ -169,9 +177,18 @@ def reconstruct(raw, i, device, plan, record):
             require(how in {"sent", "offline"})
             if api:
                 require(row["http_status"] == 200 and audit["authenticated"])
-                _envelope(raw, i, limit, device, row, body)
+                envelope_size=_envelope(raw, i, limit, device, row, body)
             else:
                 require(row["api"] is None)
+                envelope_size=0
+            if "processing" in row:
+                detail=row["processing"]
+                require(isinstance(detail,dict) and set(detail)=={
+                    "body_bytes","envelope_bytes","capture_us","parse_us","table_us"}
+                    and all(_duration(value) for value in detail.values())
+                    and detail["body_bytes"]==len(body) and detail["envelope_bytes"]==envelope_size,
+                    "invalid processing evidence")
+                processing_us+=sum(detail[name] for name in ("capture_us","parse_us","table_us"))
             effective, rows, error = interpret(device, effective, key, body)
             expected_phase = "rejected" if error == "command_rejected" else "parse" if error else "parsed"
             require(row["error"] == error and row["status"] == ("failed" if error else "ok")
@@ -190,6 +207,10 @@ def reconstruct(raw, i, device, plan, record):
                 and (device.platform == "auto" or device.confirm_platform)):
             gap = "identification_failed"
         row["rows"] = rows
+    if measured and record["depth"] is not None and any("processing" in r for r in record["results"]):
+        measured_us = processing_us + sum((r["elapsed_ms"] or 0)*1000 for r in record["results"])
+        # The enclosing device duration is rounded down to whole milliseconds.
+        require(measured_us//1000<=record["elapsed_ms"], "command times exceed device time")
     require(effective == record["platform"] and status(record["results"]) == record["status"],
             "device status mismatch")
     return record

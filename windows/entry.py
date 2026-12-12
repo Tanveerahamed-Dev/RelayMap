@@ -24,6 +24,8 @@ def check_desktop():
     from relaymap.meraki_contract import parse_scope
     from relaymap.meraki_input import Responses
     from relaymap.paths import route_candidates
+    from relaymap.scheduling import summary
+    from relaymap.timings import summarize
     from relaymap.wireless import wireless_facts
     from relaymap.workspace import (
         build_lab,
@@ -58,10 +60,15 @@ def check_desktop():
                     or info["checks"] != {"pass": 3, "fail": 1, "unknown": 2}):
                 raise RuntimeError("Paired demo or intent checks differ from expected results")
             subset=Path(destination)/"refresh-lab"
-            sample=build_lab(subset,refresh=True)
+            sample=build_lab(subset,refresh=True,site_limits=True)
             if (verify_lab(subset)!=sample or sample["changes"].get("not_refreshed")!=32
                     or sample["lineage"]["retained_verified"]!=4):
                 raise RuntimeError("Selective refresh differs from expected results")
+            before=verify(subset/"before")
+            after=verify(subset/"after")
+            if (summary(before)["peak"]!=3 or summary(after)["processed"]!=2
+                    or summarize(after)["earlier"]!=32 or summarize(after)["current"]["responses_measured"]!=19):
+                raise RuntimeError("Unexpected slot or command timing evidence")
             timeline=Path(destination)/"timeline"
             record=build_history(subset,timeline)
             if (verify_history(timeline,source=subset)!=record or len(record["runs"])!=2

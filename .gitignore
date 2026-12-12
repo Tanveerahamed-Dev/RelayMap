@@ -49,6 +49,7 @@ inventory*.json
 *.json.gz
 *.whl
 **/plan.json
+**/schedule.json
 **/snapshot.pending
 **/snapshot.*.json
 outputs/

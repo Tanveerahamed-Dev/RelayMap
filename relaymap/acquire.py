@@ -224,7 +224,12 @@ def acquire(device, source, depth, limit, stop, save, checkpoint=None, store_row
                 captured = None if phase=="dependency" else timestamp()
                 meta = sha = None
                 rows = []
+                # These measurements belong to RelayMap. The existing exchange
+                # duration ends when a response or offline read is available.
+                processing_start=time.monotonic_ns()
+                envelope_bytes=0
                 if isinstance(response, Reply):
+                    envelope_bytes=len(response.envelope)
                     save(key, response.envelope, "json")
                     meta = receipt(mode, key, response)
                     response = response.body
@@ -233,7 +238,9 @@ def acquire(device, source, depth, limit, stop, save, checkpoint=None, store_row
                         raise ValueError("source exceeded byte limit")
                     save(key, response, "bin")
                     sha = digest(response)
+                    parser_start=time.monotonic_ns()
                     platform, rows, error = interpret(device, platform, key, response)
+                    parser_end=time.monotonic_ns()
                     audit["effective"] = platform
                     if error == "command_rejected":
                         phase = "rejected"
@@ -249,9 +256,17 @@ def acquire(device, source, depth, limit, stop, save, checkpoint=None, store_row
                 results.append({"dataset": key, "command": command, "status": state, "error": error,
                                 "sha256": sha, "captured": captured, "elapsed_ms": ms, "delivery": delivery,
                                 "phase": phase, "api": meta, "http_status": http_status, "rows": rows})
+                paging_start=time.monotonic_ns()
                 if store_rows is not None:
                     store_rows(platform, results[-1])
                     del rows
+                if sha is not None:
+                    results[-1]["processing"]={
+                        "body_bytes":len(response),"envelope_bytes":envelope_bytes,
+                        "capture_us":(parser_start-processing_start)//1000,
+                        "parse_us":(parser_end-parser_start)//1000,
+                        "table_us":(time.monotonic_ns()-paging_start)//1000 if store_rows is not None else None,
+                    }
                 if key == "version" and (device.platform == "auto" or device.confirm_platform) and error:
                     skip = "identification_failed"
                     if audit["error"] is None:

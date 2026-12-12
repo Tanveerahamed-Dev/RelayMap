@@ -1,0 +1,23 @@
+{
+  "per_account": 3,
+  "sites": [
+    {
+      "name": "Backbone",
+      "limit": 2,
+      "devices": [
+        "core-01",
+        "border-01",
+        "lab-01"
+      ]
+    },
+    {
+      "name": "Access",
+      "limit": 1,
+      "devices": [
+        "floor-01",
+        "floor-02",
+        "floor-03"
+      ]
+    }
+  ]
+}

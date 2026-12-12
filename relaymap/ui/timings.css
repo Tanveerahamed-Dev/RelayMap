@@ -1,0 +1,6 @@
+.timingTools{margin-bottom:15px}
+.timeTabs{display:inline-flex;flex-wrap:wrap;gap:6px;padding:4px;background:#e5edf2;border-radius:10px}
+.timeTab{padding:7px 13px;font-size:13px;font-weight:620;color:#3f596b;border-radius:7px;border:0;background:none}
+.timeTab[aria-pressed=true]{background:#fff;color:var(--sea);box-shadow:0 1px 3px #18354524}
+.timeTab:hover{color:#0b5149;background:#f8fbfd}
+#detail .processTime{background:#eff7f8;padding:11px 12px;color:#294856;border-radius:7px;flex-wrap:wrap;margin:7px 0}

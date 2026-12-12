@@ -18,11 +18,13 @@ from .scopes import decision
 from .storage import local_folder
 
 
-def preview(devices, recovery=None, *, expected=None,refresh=None,selected=(),allow_retained=False):
+def preview(devices, recovery=None, *, expected=None,refresh=None,selected=(),allow_retained=False,
+            parent_settings=None):
     if refresh is not None:
         if recovery is not None:
             raise ValueError("choose either refresh or continuation")
-        info,retained=refresh_selection(refresh,devices,selected,expected=expected,allow_retained=allow_retained)
+        info,retained=refresh_selection(refresh,devices,selected,expected=expected,allow_retained=allow_retained,
+                                        parent_settings=parent_settings)
         items=[]
         for i,d in enumerate(devices):
             if i in retained:
@@ -38,7 +40,7 @@ def preview(devices, recovery=None, *, expected=None,refresh=None,selected=(),al
         if expected:
             raise ValueError("a parent digest requires a continuation")
         return [device.preview() for device in devices]
-    info, retained = continuation(recovery, devices, expected=expected)
+    info, retained = continuation(recovery, devices, expected=expected, parent_settings=parent_settings)
     items = []
     for i, device in enumerate(devices):
         if i in retained:

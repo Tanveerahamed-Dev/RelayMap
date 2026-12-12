@@ -4,9 +4,24 @@ Collect a network snapshot from a defined inventory, inspect the evidence behind
 
 **Status** — Independent implementation. Tested with local SSH and TLS simulators and pinned public parser fixtures. Physical-device compatibility, production scale and full IP Fabric parity remain unverified. The offline demo needs no appliance, credentials or production data.
 
-**New in 0.9** — [Ten more collection profiles](docs/expanded.md) and a wireless inventory that links Cisco AireOS APs to image records, WLANs to logical interfaces and AP Ethernet addresses to captured switch observations.
+**New in 0.10** — [Limit simultaneous collection by site and account](docs/session-limits.md), inspect the transaction timeline and compare command acquisition time with local parsing and evidence writes. Existing inventories still work.
 
 [Review history](docs/history.md) · [Refresh selected devices](docs/refresh.md) · [Assign account groups](docs/accounts.md) · [Follow discovery](docs/discovery.md) · [Recover interrupted work](docs/recovery.md) · [Inspect large tables](docs/large-tables.md)
+
+## Control collection load
+
+In **Change lab**, enable **Limit simultaneous work by site and account** and **Refresh only the core and border in the second run**. Start the lab. Open **Session limits** and switch to the first snapshot to see how six devices shared three available account slots. Choose **Connections** and **Command timings** to inspect individual responses.
+
+```powershell
+uv run --locked relaymap lab --site-limits --refresh --out runs/limited
+uv run --locked relaymap schedule runs/limited/before
+uv run --locked relaymap timings runs/limited/after --device core-01
+Invoke-Item -LiteralPath .\runs\limited\report.html
+```
+
+The first command returns code 3 for an intentional rule failure. The [example](examples/lab/session-limits.json) uses only local files. Each bar covers a reservation through the device journal write. Overlap cannot establish simultaneous logins. The [guide](docs/session-limits.md) covers planning, live use, recovery and timing limits.
+
+![Session timeline for a six-device simulation with two site caps](docs/schedule.png)
 
 ## Explore wireless and wired evidence
 
@@ -190,6 +205,8 @@ The SSH session expects a stable ASCII prompt or a [supported profile-specific p
 | Review [discovery evidence](docs/discovery.md) | `discovery RUN` |
 | Retrieve a range of verified rows | `inspect RUN DEVICE DATASET --offset 0 --limit 100` |
 | Inspect [device attempts and delivery](docs/sessions.md) | `connections RUN` |
+| Inspect reserved worker slots by device, account and site | `schedule RUN [--expected DIGEST]` |
+| Inspect acquisition, parsing and local storage time | `timings RUN [--device NAME] [--dataset DATASET]` |
 | Import one response file per device and dataset | `import INVENTORY FOLDER --out NEW` |
 | Import [indexed Cisco migration toolkit archives](docs/toolkit.md) | `import INVENTORY FOLDER --toolkit --out NEW` |
 | Check a run against a separately retained SHA-256 | `replay RUN --expected DIGEST` |
@@ -216,7 +233,7 @@ Use a new output directory for each run. A plain import reads `FOLDER/<device na
 
 The raw response files, parsed values and generated HTML can contain sensitive network details. Restrict access to the output folder. RelayMap does not encrypt files at rest. The report embeds parsed data and hashes. Raw device text stays out of the HTML. Choose a matching local file to verify its SHA-256 before viewing a bounded preview.
 
-Device reports use a local plan, per-device journals, raw response bodies and SHA-256 digests. Dashboard runs retain selected native fields, request records and separate input and projection hashes. Replay checks the applicable version and parsing contract. Version 0.9 can verify earlier materials when their interpretation still matches exactly. Retain the reported snapshot digest separately when custody matters. Adjacent checksums alone cannot establish authenticity. Recovered journals lack a verified original seal.
+Device reports use a local plan, per-device journals, raw response bodies and SHA-256 digests. Dashboard runs retain selected native fields, request records and separate input and projection hashes. Replay checks the applicable version and parsing contract. Version 0.10 can verify earlier materials when their interpretation still matches exactly. Retain the reported snapshot digest separately when custody matters. Adjacent checksums alone cannot establish authenticity. Recovered journals lack a verified original seal.
 
 Comparison preserves duplicate rows and flags changed identity bindings and missing evidence separately. Volatile values such as ages and uptimes can appear as changes. A longest-prefix result describes captured routing information. It cannot prove packet delivery. A neighbor report describes one direction of observation.
 

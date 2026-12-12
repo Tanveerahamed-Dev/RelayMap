@@ -18,10 +18,11 @@ The [IP Fabric discovery overview](https://docs.ipfabric.io/main/overview/How_Di
 | File | Use |
 | --- | --- |
 | `plan.json` | Requested devices and datasets, source, parser versions and response limit |
+| `schedule.json` | Ordered slot reservations and releases, bound to the reviewed plan for [runs with session limits](session-limits.md) |
 | `raw/<index>-<dataset>.bin` | Complete received body, possibly empty or unparsable. Zero-based inventory index |
 | `raw/<index>-<dataset>.json` | Validated vendor API response envelope, if applicable |
 | `raw/<index>-paging.bin` | Terminal setup response when requested and received |
-| `journal/<index>.json` | Completion record with command, status, time and digest per request |
+| `journal/<index>.json` | Completion record with command, status, time and digest per request. New device captures include local byte and processing measurements. |
 | `tables/*.json.gz` | Large parsed tables stored in verified [pages](large-tables.md) |
 | `snapshot.json` | Coverage, inline rows, page references, discovery and directed observations |
 | `snapshot.sha256` | SHA-256 of the materialized snapshot |
@@ -70,6 +71,7 @@ uv run --isolated --no-project --with playwright python tests/check_report_brows
 | [Wireless and switching](expanded.md) | The 148 added full inputs were also replayed through the file collector. They produced 1,007 checked rows including nine S300 rows with restored suffixes, and three deliberate refusals. The separate campus demo includes a reciprocal wired link and eight wired matches for four APs. |
 | [Routing scopes](routing-scopes.md) | Each named request requires a matching inventory observation. Ten named route sections matched 105 rows. A section with no expected records remained unverified. |
 | [Selective refresh](refresh.md) | A 96-device synthetic file run replaced only two transactions, preserved 94 parent records and replayed 1,152,000 distinct MAC rows. A separate loopback test verified device and account selection. |
+| [Session limits and timings](session-limits.md) | Four loopback SSH servers confirmed two concurrent compatible exchanges with one per site and account. Another test serialized HTTPS and SSH for one account. A 96-device file replay peaked at six active readers with 12 available workers, four sites and three accounts. The follow-up processed 12 devices and verified the 84 retained ones. |
 | Recovery and evidence | A simulated interruption during the final checksum write is recoverable. Altered response bytes, parsed rows, journals and HTML are rejected by replay. |
 | Offline report | Browser checks cover 1420 × 915 and 390 × 844 layouts, filtering, refocusing, LLDP and MAC evidence, and the missing capture. Only the local report file is requested. |
 

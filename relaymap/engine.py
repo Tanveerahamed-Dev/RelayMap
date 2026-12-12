@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from importlib.metadata import version
 from pathlib import Path
 
-from . import __version__
+from . import __version__, scheduling
 from .accounts import Bindings, close_logins, uses_accounts
 from .acquire import acquire, digest, status, timestamp, uncollected
 from .catalog import parse
@@ -204,10 +204,13 @@ def _versions():
             "textfsm": version("textfsm"), "paramiko": version("paramiko")}
 
 
-def _build(plan, records, finished):
+def _build(plan, records, finished, *, schedule=None):
     data = {**plan, "finished": finished, "devices": records, "links": links(records)}
     if plan["schema"] == 3:
         devices = inventory({"devices": plan["inventory"]})
+        if "limits" in plan["settings"] and plan["source"] != "recovery":
+            scheduling.audit(devices,plan,records,schedule)
+            data["schedule"]=schedule
         data["discovery"] = trail(devices, records, recovery=plan["source"] == "recovery",
                                   refresh=plan.get("refresh"))
     return data
@@ -245,7 +248,7 @@ def _copy_record(root, out, index, record, limit, *, paged=True):
     _journal(out, index, record)
 
 
-def continuation(root, devices, *, expected=None, source=None, limit=None):
+def continuation(root, devices, *, expected=None, source=None, limit=None, parent_settings=None):
     """Bind a verified recovery to an independent, operator-supplied inventory."""
     prior = verify(root, expected=expected)
     if prior["schema"] != 3 or prior["source"] != "recovery":
@@ -279,6 +282,8 @@ def continuation(root, devices, *, expected=None, source=None, limit=None):
             "retained": {str(i): digest(encode(r)) for i, r in kept.items()}}
     if "refresh" in prior:
         info["refresh"]=prior["refresh"]
+    if parent_settings is not None:
+        parent_settings.update(prior["settings"])
     return info, {**history,**kept}
 
 
@@ -299,19 +304,19 @@ def _bounded_batch(pool, indices, workers, submit, stop):
             yield active.pop(future), future.result()
 
 
-def run(devices: list[Device], source, out: Path, *, workers=4, limit=4 << 20, progress=None, stop=None,
-        resume=None, expected=None, refresh=None, selected=(), allow_retained=False):
+def run(devices: list[Device], source, out: Path, *, workers=None, limit=4 << 20, progress=None, stop=None,
+        resume=None, expected=None, refresh=None, selected=(), allow_retained=False, limits=None):
     """Process seeds first. Evidence sources can select only listed non-seeds."""
     try:
-        return _run(devices,source,out,workers,limit,progress,stop,resume,expected,refresh,selected,allow_retained)
+        return _run(devices,source,out,workers,limit,progress,stop,resume,expected,refresh,selected,allow_retained,limits)
     finally:
         if isinstance(source,BoundNetwork):
             source.close()
 
 
-def _run(devices,source,out,workers,limit,progress,stop,resume,expected,refresh,selected,allow_retained):
+def _run(devices,source,out,workers,limit,progress,stop,resume,expected,refresh,selected,allow_retained,limits):
     devices = inventory({"devices": [d.record() for d in devices]})
-    if (type(workers) is not int or not 1 <= workers <= 32
+    if (workers is not None and (type(workers) is not int or not 1 <= workers <= 32)
             or type(limit) is not int or not 1 <= limit <= MAX_BODY):
         raise ValueError("workers must be 1..32 and bytes must be 1..16777216")
     if source.mode == "ssh" and any(d.transport != "ssh" for d in devices):
@@ -321,24 +326,30 @@ def _run(devices,source,out,workers,limit,progress,stop,resume,expected,refresh,
     plan = {"schema": 3, "id": uuid.uuid4().hex, "started": timestamp(),
             "source": source.mode, "versions": _versions(), "max_bytes": limit,
             "inventory": [d.record() for d in devices]}
-    plan["settings"] = {"workers": workers}
+    plan["settings"] = {}
     if source.mode not in OFFLINE:
         plan["settings"].update(exchange_seconds=source.timeout, ssh_login_seconds=source.login_timeout)
     kept = {}
+    parent_settings = {}
     if refresh is not None and resume is not None:
         raise ValueError("choose either refresh or continuation")
     if refresh is None and (selected or allow_retained):
         raise ValueError("a selection or prior evidence permission requires a refresh parent")
     if resume is not None:
         plan["continuation"], kept = continuation(
-            resume, devices, expected=expected, source=source.mode, limit=limit)
+            resume, devices, expected=expected, source=source.mode, limit=limit, parent_settings=parent_settings)
         if "refresh" in plan["continuation"]:
             plan["refresh"]=plan["continuation"].pop("refresh")
     elif refresh is not None:
         plan["refresh"],kept=refresh_selection(refresh,devices,selected,expected=expected,
-                                               source=source.mode,limit=limit,allow_retained=allow_retained)
+                                               source=source.mode,limit=limit,allow_retained=allow_retained,
+                                               parent_settings=parent_settings)
     elif expected is not None:
         raise ValueError("an expected parent digest requires a continuation")
+    workers,limits=scheduling.effective(devices,workers,limits,parent_settings)
+    plan["settings"]["workers"]=workers
+    if limits is not None:
+        plan["settings"]["limits"]=limits.record()
     if (source.mode not in OFFLINE and any(d.transport=="ssh" and i not in kept
                                             for i,d in enumerate(devices)) and not source.pins):
         raise ValueError("a known-hosts file is required for SSH")
@@ -395,6 +406,7 @@ def _run(devices,source,out,workers,limit,progress,stop,resume,expected,refresh,
     def submit(executor, index):
         return executor.submit(_acquire, out, index, devices[index], source, limit, depth, stop, plan_hash)
 
+    dispatcher=scheduling.Dispatcher(devices,limits,workers) if limits is not None else None
     with ThreadPoolExecutor(max_workers=workers) as pool:
         try:
             while pending:
@@ -413,7 +425,11 @@ def _run(devices,source,out,workers,limit,progress,stop,resume,expected,refresh,
                             progress(index, record)
                         allowed.update(policy.accepted(record))
                 remaining = (i for i in batch if i not in kept)
-                for index, record in _bounded_batch(pool, remaining, workers, submit, stop):
+                # Skipped devices write a journal only. They use no device slot.
+                completed=(dispatcher.batch(pool,remaining,submit,stop)
+                           if dispatcher and depth is not None
+                           else _bounded_batch(pool,remaining,workers,submit,stop))
+                for index, record in completed:
                     records[index] = record
                     estimated += len(encode(record))
                     if estimated > MAX_MANIFEST:
@@ -431,6 +447,10 @@ def _run(devices,source,out,workers,limit,progress,stop,resume,expected,refresh,
             raise
     if stop.is_set():
         raise InterruptedError
+    if dispatcher:
+        receipt={"plan_sha256":plan_hash,"events":dispatcher.events}
+        write(out/"schedule.json",encode(receipt))
+        return _seal(out, _build(plan, records, timestamp(),schedule=dispatcher.events))
     return _seal(out, _build(plan, records, timestamp()))
 
 
@@ -443,7 +463,12 @@ def _check_settings(plan):
     cfg = plan["settings"]
     live = plan.get("original_source", plan["source"]) not in OFFLINE
     keys = {"workers", "exchange_seconds", "ssh_login_seconds"} if live else {"workers"}
-    if (set(cfg) != keys or type(cfg["workers"]) is not int or not 1 <= cfg["workers"] <= 32
+    if "limits" in cfg:
+        if plan["schema"]!=3 or plan["versions"].get("relaymap")!=__version__:
+            raise ValueError("session limits require a compatible collector")
+        scheduling.parse_limits(cfg["limits"],inventory({"devices":plan["inventory"]}))
+    if (set(cfg) != keys.union({"limits"} if "limits" in cfg else set())
+            or type(cfg["workers"]) is not int or not 1 <= cfg["workers"] <= 32
             or any(type(cfg[k]) not in {int, float} or not 0 < cfg[k] <= 86400 for k in keys - {"workers"})):
         raise ValueError("invalid collection settings")
 
@@ -487,7 +512,7 @@ def _validate_plan(plan):
         _check_settings(plan)
         if schema == 2:
             versions["relaymap"] = "0.2.0"
-        elif plan["versions"].get("relaymap") in ("0.3.0","0.4.0","0.5.0","0.6.0","0.7.0","0.8.0"):
+        elif plan["versions"].get("relaymap") in ("0.3.0","0.4.0","0.5.0","0.6.0","0.7.0","0.8.0","0.9.0"):
             versions["relaymap"] = plan["versions"]["relaymap"]
     elif schema == 1:
         versions["relaymap"] = "0.1.0"
@@ -495,13 +520,13 @@ def _validate_plan(plan):
             or not re.fullmatch("[0-9a-f]{32}", plan["id"])):
         raise ValueError("invalid snapshot plan")
     devices = inventory({"devices": plan["inventory"]})
-    if any(d.platform in ADDITIONAL for d in devices) and (schema!=3 or versions["relaymap"]!=__version__):
+    if any(d.platform in ADDITIONAL for d in devices) and (schema!=3 or versions["relaymap"] not in ("0.9.0",__version__)):
         raise ValueError("additional device profile requires the current collector")
     if "refresh" in plan:
-        if versions["relaymap"] not in ("0.7.0","0.8.0",__version__):
+        if versions["relaymap"] not in ("0.7.0","0.8.0","0.9.0",__version__):
             raise ValueError("selective collection requires a compatible collector")
         validate_refresh(plan,devices)
-    if uses_accounts(devices) and (schema!=3 or versions["relaymap"] not in ("0.6.0","0.7.0","0.8.0",__version__)):
+    if uses_accounts(devices) and (schema!=3 or versions["relaymap"] not in ("0.6.0","0.7.0","0.8.0","0.9.0",__version__)):
         raise ValueError("account selection requires the current collector")
     scoped = any(any(name_of(k) for k in d.datasets) or
                  any(name_of(v, VIA_PREFIX) for v in d.via) or
@@ -640,7 +665,14 @@ def verify(root: Path, *, expected=None, check_report=True):
             replay = replay_controller(root, plan, snapshot["finished"])
         else:
             records = _reconstruct(root, plan, True)
-            replay = _build(plan, records, snapshot["finished"])
+            events=None
+            if "limits" in plan.get("settings",{}) and plan["source"]!="recovery":
+                receipt=read_json(root/"schedule.json",2 << 20)
+                if (not isinstance(receipt,dict) or set(receipt)!={"plan_sha256","events"}
+                        or receipt["plan_sha256"]!=digest(encode(plan))):
+                    raise ValueError("schedule does not match collection plan")
+                events=receipt["events"]
+            replay = _build(plan, records, snapshot["finished"],schedule=events)
         if encode(replay) != data:
             raise ValueError("replay differs from snapshot")
         if check_report and read_file(root / "report.html", MAX_MANIFEST * 3) != render(replay).encode():

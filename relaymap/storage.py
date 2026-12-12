@@ -55,6 +55,13 @@ def local_folder(folder, *, strict=False):
     return folder
 
 
+def local_output(path):
+    """Validate a user-chosen local basename as well as its existing parent."""
+    target=_folder_path(path,strict=True)
+    _check_dirs(target.parent)
+    return target
+
+
 def create_local_folder(folder):
     """Create a new local output directory, checking ancestors before any write."""
     path = _folder_path(folder)

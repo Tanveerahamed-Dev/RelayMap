@@ -397,6 +397,13 @@ class RoutingTests(unittest.TestCase):
         record = read_json(entry)
         record["results"][0]["sha256"] = digest(vrfs.read_bytes())
         entry.write_bytes(encode(record))
+        with self.assertRaisesRegex(ValueError, "invalid processing evidence"):
+            recover(pending, self.base / "wrong-size")
+        self.assertFalse((self.base / "wrong-size").exists())
+        # The replacement also changed the recorded input size. Even after
+        # aligning that measurement, the original scope gate must still reject it.
+        record["results"][0]["processing"]["body_bytes"] = vrfs.stat().st_size
+        entry.write_bytes(encode(record))
         with self.assertRaisesRegex(ValueError, "lacks observed scope"):
             recover(pending, self.base / "forged")
         self.assertFalse((self.base / "forged" / "snapshot.sha256").exists())

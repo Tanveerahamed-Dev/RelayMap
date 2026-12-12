@@ -7,7 +7,7 @@ import sys
 import warnings
 from pathlib import Path
 
-from . import __version__
+from . import __version__, scheduling, timings
 from .accounts import KEY, Login, close_logins, groups, uses_accounts
 from .analysis import compare, find, lookup
 from .catalog import COMMANDS
@@ -46,6 +46,8 @@ from .workspace import (
 
 
 def _parents(parser):
+    parser.add_argument("--limits",type=Path,help="local per-account and site limits JSON")
+    parser.add_argument("--workers",type=int,help="overall concurrent device limit (1 to 32, normally 4)")
     original=parser.add_mutually_exclusive_group()
     original.add_argument("--continue-from",type=Path,help="verified interrupted recovery for this inventory")
     original.add_argument("--refresh-from",type=Path,help="verified device snapshot to refresh into a new folder")
@@ -100,11 +102,20 @@ def _parser():
     parent.add_argument("--expected")
     state = sub.add_parser("status", help="read durable progress without contacting devices")
     state.add_argument("run", type=Path)
+    schedule=sub.add_parser("schedule",help="verify device slot usage against recorded session limits")
+    schedule.add_argument("run",type=Path)
+    schedule.add_argument("--expected",help="separately retained snapshot SHA-256")
+    timing=sub.add_parser("timings",help="compare acquisition, evidence writes and parsing per device command")
+    timing.add_argument("run",type=Path)
+    timing.add_argument("--device",help="exact inventory name")
+    timing.add_argument("--dataset",help="exact selected dataset")
+    timing.add_argument("--expected",help="separately retained snapshot SHA-256")
     reason = sub.add_parser("discovery", help="inspect the evidence for each listed non-seed")
     reason.add_argument("snapshot", type=Path)
     lab = sub.add_parser("lab", help="replay two simulated multi-vendor runs offline")
     lab.add_argument("--out", type=Path, required=True)
     lab.add_argument("--refresh",action="store_true",help="refresh only the core and border in the follow-up")
+    lab.add_argument("--site-limits",action="store_true",help="apply the sample account and site ceilings offline")
     routing = sub.add_parser("routing-demo", help="exercise two overlapping IPv4 routing scopes offline")
     routing.add_argument("--out", type=Path, required=True)
     routing.add_argument("--accounts",action="store_true",help="include example labels and login methods, still offline")
@@ -164,7 +175,6 @@ def _parser():
             p.add_argument("folder", type=Path)
             p.add_argument("--toolkit", action="store_true", help="read indexed Cisco toolkit archives")
         p.add_argument("--out", type=Path, required=True, help="new snapshot directory")
-        p.add_argument("--workers", type=int, default=4)
         p.add_argument("--max-bytes", type=int, default=4194304)
     p = sub.add_parser("replay", help="verify digests and regenerate rows and links in memory")
     p.add_argument("snapshot", type=Path)
@@ -216,6 +226,9 @@ def _summary(path, snapshot):
     if "continuation" in snapshot:
         info["parent"] = snapshot["continuation"]["parent_id"]
         info["retained"] = len(snapshot["continuation"]["retained"])
+    if "limits" in snapshot.get("settings",{}):
+        schedule=scheduling.summary(snapshot)
+        info["schedule"]={k:schedule[k] for k in ("state","workers","processed","peak") if k in schedule}
     if "refresh" in snapshot:
         current=coverage(snapshot)
         info.update(**context(snapshot),mixed_times=bool(current["earlier_devices"]),current_coverage=current,
@@ -265,14 +278,16 @@ def _meraki(args):
     return _summary(args.out,verify(args.out))
 
 
-def _retained(devices,args,kind,limit=None):
+def _retained(devices,args,kind,limit=None,*,parent_settings=None):
     if args.continue_from:
-        info,kept=continuation(args.continue_from,devices,expected=args.parent_sha256,source=kind,limit=limit)
+        info,kept=continuation(args.continue_from,devices,expected=args.parent_sha256,source=kind,limit=limit,
+                               parent_settings=parent_settings)
         if info.get("refresh",{}).get("allow_retained_discovery"):
             print("This continuation uses retained baseline observations for selected conditional devices.",file=sys.stderr)
     elif args.refresh_from:
         info,kept=refresh_selection(args.refresh_from,devices,args.select,expected=args.parent_sha256,
-                                     source=kind,limit=limit,allow_retained=args.allow_retained_discovery)
+                                     source=kind,limit=limit,allow_retained=args.allow_retained_discovery,
+                                     parent_settings=parent_settings)
     else:
         return ()
     args.parent_sha256=info["parent_sha256"]
@@ -310,6 +325,19 @@ def _bound_source(devices,args,retained):
 
 
 def _execute(args):
+    if args.action=="timings":
+        snap=verify(args.run,expected=args.expected)
+        result=timings.summarize(snap,args.device,args.dataset)
+        _print(result)
+        current=result["current"]
+        return 2 if (result["earlier"] or snap["source"]=="recovery" or any(
+                     item["status"]!="ok" for item in result["commands"])
+                     or current["responses_measured"]!=current["requested"]) else 0
+    if args.action=="schedule":
+        snap=verify(args.run,expected=args.expected)
+        result=scheduling.summary(snap)
+        _print(result)
+        return 0 if result["state"]=="verified" else 2
     if args.action=="history":
         from .history import build, demo, result, trace, verify_history
         if args.operation in ("build","demo"):
@@ -364,7 +392,7 @@ def _execute(args):
         return 0 if result["state"] == "verified" and not result.get("incomplete") else 2
     if args.action in {"lab", "workspace"}:
         if args.action == "lab":
-            info = build_lab(args.out,refresh=args.refresh)
+            info = build_lab(args.out,refresh=args.refresh,site_limits=args.site_limits)
         else:
             info = build_workspace(args.current, args.out, before=args.before, rules=args.rules)
         _print({**info, "report": str((args.out / "report.html").resolve())})
@@ -454,24 +482,37 @@ def _execute(args):
         return _summary(args.out, verify(args.out))
 
     devices = read_inventory(args.inventory)
+    limits=scheduling.parse_limits(read_json(args.limits),devices) if args.limits else None
+    prior_settings={}
     if args.parent_sha256 and not (args.continue_from or args.refresh_from):
         raise ValueError("a parent digest requires a continuation or refresh")
     if not args.refresh_from and (args.select or args.allow_retained_discovery):
         raise ValueError("--select and --allow-retained-discovery require --refresh-from")
     if args.action == "plan":
-        _print(preview(devices,args.continue_from,expected=args.parent_sha256,refresh=args.refresh_from,
-                       selected=args.select,allow_retained=args.allow_retained_discovery))
+        review=preview(devices,args.continue_from,expected=args.parent_sha256,refresh=args.refresh_from,
+                       selected=args.select,allow_retained=args.allow_retained_discovery,parent_settings=prior_settings)
+        workers,limits=scheduling.effective(devices,args.workers,limits,prior_settings)
+        if limits or args.workers is not None:
+            review={**({"devices":review} if isinstance(review,list) else review),
+                    "schedule":scheduling.describe(devices,workers,limits)}
+        _print(review)
         return 0
     needs_tls=any(d.transport!="ssh" for d in devices)
     kind="network" if needs_tls else "ssh"
     retained=()
     if args.action=="preflight":
-        retained=_retained(devices,args,kind)
+        retained=_retained(devices,args,kind,parent_settings=prior_settings)
+        workers,limits=scheduling.effective(devices,args.workers,limits,prior_settings)
         assessment=inspect_local(devices,known_hosts=args.known_hosts,ca_file=args.ca_file,retained=retained)
+        if limits or args.workers is not None:
+            assessment["schedule"]=scheduling.describe(devices,workers,limits)
         _print(assessment)
         return 2 if assessment["attention"] else 0
     if args.action == "collect":
-        retained=_retained(devices,args,kind,args.max_bytes)
+        retained=_retained(devices,args,kind,args.max_bytes,parent_settings=prior_settings)
+        args.workers,limits=scheduling.effective(devices,args.workers,limits,prior_settings)
+        if not 1<=args.max_bytes<=MAX_BODY:
+            raise ValueError("invalid response size limit")
         needs_pins=any(d.transport=="ssh" and i not in retained for i,d in enumerate(devices))
         if needs_pins and (not args.known_hosts or not args.known_hosts.is_file()):
             raise ValueError("a known-hosts file is required for SSH")
@@ -512,7 +553,7 @@ def _execute(args):
         state="retained" if i in retained else record["status"]
         print(f"Device {i + 1}  {state}  {count}/{len(record['results'])}", file=sys.stderr)
 
-    run(devices, source, args.out, workers=args.workers, limit=args.max_bytes, progress=progress,
+    run(devices, source, args.out, workers=args.workers, limits=limits, limit=args.max_bytes, progress=progress,
         resume=args.continue_from,expected=args.parent_sha256,refresh=args.refresh_from,
         selected=args.select,allow_retained=args.allow_retained_discovery)
     return _summary(args.out, verify(args.out))
