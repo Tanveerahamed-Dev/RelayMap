@@ -1,0 +1,71 @@
+{
+  "devices": [
+    {
+      "name": "core-01",
+      "host": "192.0.2.1",
+      "platform": "cisco_ios",
+      "seed": true,
+      "datasets": [
+        "lldp",
+        "ports",
+        "switchports",
+        "vlans",
+        "stp",
+        "stp_roots"
+      ]
+    },
+    {
+      "name": "relay-01",
+      "host": "192.0.2.2",
+      "platform": "cisco_ios",
+      "seed": false,
+      "datasets": [
+        "lldp",
+        "ports",
+        "switchports",
+        "vlans",
+        "stp",
+        "stp_roots"
+      ]
+    },
+    {
+      "name": "access-01",
+      "host": "192.0.2.3",
+      "platform": "cisco_ios",
+      "seed": false,
+      "datasets": [
+        "lldp",
+        "ports",
+        "switchports",
+        "vlans",
+        "stp",
+        "stp_roots"
+      ]
+    },
+    {
+      "name": "nexus-01",
+      "host": "192.0.2.4",
+      "platform": "cisco_nxos",
+      "seed": false,
+      "datasets": [
+        "lldp",
+        "ports",
+        "switchports",
+        "vlans",
+        "stp_roots"
+      ]
+    },
+    {
+      "name": "closet-01",
+      "host": "192.0.2.5",
+      "platform": "cisco_s300",
+      "seed": false,
+      "datasets": [
+        "lldp",
+        "interfaces",
+        "switchports",
+        "vlans"
+      ]
+    }
+  ]
+}

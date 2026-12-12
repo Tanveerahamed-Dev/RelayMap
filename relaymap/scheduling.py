@@ -167,10 +167,10 @@ class Dispatcher:
         self.workers = workers
         self.limits = limits
         self.events = []
-        self.epoch = time.monotonic_ns()
+        self.epoch = time.perf_counter_ns()
 
     def event(self, action, index):
-        self.events.append([action, index, (time.monotonic_ns() - self.epoch) // 1000])
+        self.events.append([action, index, (time.perf_counter_ns() - self.epoch) // 1000])
 
     def batch(self, pool, indices, submit, stop):
         ready = Ready(indices, self.slots, self.limits)

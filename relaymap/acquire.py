@@ -22,7 +22,9 @@ def digest(data):
 
 
 def elapsed(since):
-    return (time.monotonic_ns() - since) // 1_000_000
+    # A common duration clock for the device and Dashboard callers. On Windows,
+    # CPython 3.12 may use 15.625 ms ticks for the ordinary monotonic clock.
+    return (time.perf_counter_ns() - since) // 1_000_000
 
 
 def status(results):
@@ -114,7 +116,7 @@ def _commands(device, source, session, limit, stop, audit, save, progress, resul
                 if reason:
                     yield key,reason,"not_sent","dependency",None,None
                     continue
-                start=time.monotonic_ns()
+                start=time.perf_counter_ns()
                 # Do not read a file that was excluded by an earlier dependency.
                 one=replace(device,datasets=(key,),platform=audit.get("effective",device.platform),branches=())
                 ((returned,value),)=source.collect(one,limit,stop)
@@ -124,17 +126,17 @@ def _commands(device, source, session, limit, stop, audit, save, progress, resul
                     raise InterruptedError
                 yield key,value,"offline","file",elapsed(start),None
             return
-        start = time.monotonic_ns()
+        start = time.perf_counter_ns()
         for key, value in source.collect(device, limit, stop):
             if stop.is_set():
                 raise InterruptedError
             yield key, value, "offline", "file", elapsed(start), None
-            start = time.monotonic_ns()
+            start = time.perf_counter_ns()
         return
 
     if device.transport == "ssh":
         progress("opening")
-    start = time.monotonic_ns()
+    start = time.perf_counter_ns()
     current = None
     try:
         with session:
@@ -144,7 +146,7 @@ def _commands(device, source, session, limit, stop, audit, save, progress, resul
                 if stop.is_set():
                     raise InterruptedError
                 progress("setup_pending")
-                start = time.monotonic_ns()
+                start = time.perf_counter_ns()
                 command = PAGING[device.platform]
                 setup = audit["setup"] = {"command": command, "sha256": None}
                 try:
@@ -165,7 +167,7 @@ def _commands(device, source, session, limit, stop, audit, save, progress, resul
                     yield key,reason,"not_sent","dependency",None,None
                     continue
                 progress("command_pending")
-                current, start = key, time.monotonic_ns()
+                current, start = key, time.perf_counter_ns()
                 command = selected(audit.get("effective", device.platform), key)
                 if command is None:
                     raise ValueError("platform unresolved before command")
@@ -197,7 +199,7 @@ def acquire(device, source, depth, limit, stop, save, checkpoint=None, store_row
     audit = _blank(mode)
     record = {**device.record(), "declared_platform": device.platform,
               "started": timestamp(), "depth": depth, "session": audit}
-    start = time.monotonic_ns()
+    start = time.perf_counter_ns()
     platform = device.platform
     results = []
     skip = None
@@ -247,7 +249,7 @@ def acquire(device, source, depth, limit, stop, save, checkpoint=None, store_row
                 decision = {}
                 # These measurements belong to RelayMap. The existing exchange
                 # duration ends when a response or offline read is available.
-                processing_start=time.monotonic_ns()
+                processing_start=time.perf_counter_ns()
                 envelope_bytes=0
                 if isinstance(response, Reply):
                     envelope_bytes=len(response.envelope)
@@ -259,9 +261,9 @@ def acquire(device, source, depth, limit, stop, save, checkpoint=None, store_row
                         raise ValueError("source exceeded byte limit")
                     save(key, response, "bin")
                     sha = digest(response)
-                    parser_start=time.monotonic_ns()
+                    parser_start=time.perf_counter_ns()
                     platform, rows, error = interpret(device, platform, key, response,decision)
-                    parser_end=time.monotonic_ns()
+                    parser_end=time.perf_counter_ns()
                     audit["effective"] = platform
                     if device.branches:
                         record["datasets"]=list(device.active_datasets(platform))
@@ -281,7 +283,7 @@ def acquire(device, source, depth, limit, stop, save, checkpoint=None, store_row
                                 "phase": phase, "api": meta, "http_status": http_status, "rows": rows})
                 if decision:
                     results[-1]["identification"]=decision
-                paging_start=time.monotonic_ns()
+                paging_start=time.perf_counter_ns()
                 if store_rows is not None:
                     store_rows(platform, results[-1])
                     del rows
@@ -290,7 +292,7 @@ def acquire(device, source, depth, limit, stop, save, checkpoint=None, store_row
                         "body_bytes":len(response),"envelope_bytes":envelope_bytes,
                         "capture_us":(parser_start-processing_start)//1000,
                         "parse_us":(parser_end-parser_start)//1000,
-                        "table_us":(time.monotonic_ns()-paging_start)//1000 if store_rows is not None else None,
+                        "table_us":(time.perf_counter_ns()-paging_start)//1000 if store_rows is not None else None,
                     }
                 if key == "version" and (device.platform == "auto" or device.confirm_platform) and error:
                     skip = "identification_failed"

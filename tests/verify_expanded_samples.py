@@ -30,7 +30,7 @@ def validate(repository):
         base = Path(temp)
         data = []
         for (p, key), path, raw, expected in _objects(repository):
-            if p not in COMMANDS:
+            if p not in COMMANDS or key not in COMMANDS[p]:
                 continue
             i = len(data) + 1
             name = f"d{i:03}"

@@ -1,0 +1,4 @@
+Vlan       Name                   Ports                Type     Authorization
+---- ----------------- --------------------------- ------------ -------------
+ 1          default         gi1                       Default      Required
+10          Design          gi1                       static      Required

@@ -22,6 +22,7 @@ inventory*.json
 !examples/accounts/inventory.json
 !examples/wireless/inventory.json
 !examples/identification/inventory.json
+!examples/switching/inventory.json
 *.ppk
 *.p12
 *.pfx

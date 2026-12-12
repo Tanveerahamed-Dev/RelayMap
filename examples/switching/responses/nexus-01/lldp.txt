@@ -1,0 +1,17 @@
+Capability codes:
+  (R) Router, (B) Bridge, (T) Telephone, (C) DOCSIS Cable Device
+  (W) WLAN Access Point, (P) Repeater, (S) Station, (O) Other
+Device ID            Local Intf      Hold-time  Capability  Port ID
+
+Chassis id: 0200.0000.0002
+Port id: Gi1/0/3
+Local Port id: Eth1/1
+Port Description: GigabitEthernet1/0/3
+System Name: relay-01
+Time remaining: 91 seconds
+System Capabilities: B, R
+Enabled Capabilities: B, R
+Management Address: 192.0.2.2
+Vlan ID: 1
+
+Total entries displayed: 1

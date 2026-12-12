@@ -1,6 +1,6 @@
 # Extended CLI coverage
 
-The [original four profiles](catalog.md) keep their previous defaults. This catalog adds 158 fixed selections, including 16 more families. The table below is an explicit allowlist for SSH or offline import. The [named VRF operation](routing-scopes.md) has a separate grammar and prerequisite. An inventory can also select NX-OS and EOS commands through the [documented HTTPS transports](vendor-api.md). Device release, model, enabled features and account privileges determine actual availability. The live compatibility of these selections remains unverified.
+The [original four profiles](catalog.md) keep their previous defaults. This catalog adds 162 fixed selections, including 16 more families. The table below is an explicit allowlist for SSH or offline import. The [named VRF operation](routing-scopes.md) has a separate grammar and prerequisite. An inventory can also select NX-OS and EOS commands through the [documented HTTPS transports](vendor-api.md). Device release, model, enabled features and account privileges determine actual availability. The live compatibility of these selections remains unverified.
 
 Use `relaymap catalog` for the whole command set and `relaymap plan INVENTORY` for the actual choices. The left column contains RelayMap dataset names. Specify them in the device's `datasets` list. Omission selects these defaults on new profiles.
 
@@ -35,6 +35,8 @@ Additional families require an explicit platform or inclusion in a [supported co
 | `standby` | `show standby brief` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121752) |
 | `vrrp` | `show vrrp brief` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121752) |
 | `stp` | `show spanning-tree` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121752) |
+| `switchports` | `show interfaces switchport` | [Cisco IOS XE 17.18](https://www.cisco.com/c/en/us/td/docs/switches/lan/catalyst9300/software/release/17-18/command_reference/b_1718_9300_cr.pdf#page=349) |
+| `stp_roots` | `show spanning-tree root` | [Cisco IOS XE 17.17 root selector](https://www.cisco.com/c/en/us/td/docs/switches/lan/catalyst9200/software/release/17-17/command_reference/b_1717_9200_cr/layer_2_3_commands.html) |
 | `vrfs` | `show vrf detail` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121752) |
 | `stack` | `show switch detail` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121752) |
 | `ipv6_neighbors` | `show ipv6 neighbors` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121752) |
@@ -60,6 +62,7 @@ Additional families require an explicit platform or inclusion in a [supported co
 | `ip_interfaces` | `show ip interface vrf all` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121758) |
 | `interface_detail` | `show interface` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121758) |
 | `switchports` | `show interface switchport` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121758) |
+| `stp_roots` | `show spanning-tree root` | [Cisco NX-OS command reference](https://www.cisco.com/en/US/docs/switches/datacenter/nexus6000/sw/command/reference/layer2/7x/n6k-l2_cmds_show.pdf#page=122) |
 | `environment` | `show environment` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121758) |
 | `nve_peers` | `show nve peers` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121758) |
 | `nve_vni` | `show nve vni` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121758) |
@@ -248,6 +251,7 @@ Additional families require an explicit platform or inclusion in a [supported co
 | `ip_interfaces` | `show ip interface` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121770) |
 | `interfaces` | `show interface status` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121770) |
 | `port_descriptions` | `show interface description` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121770) |
+| `switchports` | `show interfaces switchport` | [Cisco 300 Series CLI guide](https://www.cisco.com/en/US/docs/switches/lan/csbms/sf30x_sg30x/administration_guide/CLI_300.pdf#page=556) |
 | `lldp` | `show lldp neighbors` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121770) |
 | `vlans` | `show vlan` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121770) |
 | `mac` | `show mac address-table` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121770) |
@@ -285,6 +289,8 @@ Additional families require an explicit platform or inclusion in a [supported co
 
 ## What was checked
 
+The [VLAN evidence guide](switching.md) covers four opt-in selections across IOS, NX-OS and S300. The 11 pinned complete responses for those additions matched 140 expected rows. The optional verifier also checks all three sections in the IOS spanning-tree fixture and replays five simulated switches over SSH.
+
 The [expanded profile notes](expanded.md) cover the 69 selections added in 0.9, including wireless controllers, documented prompt forms, differences between command and template names and coverage limits. [S300 VLAN continuations](expanded.md#s300-vlan-continuations) need a second check against the raw files because the upstream expected rows omit suffixes.
 
 [NTC templates 9.1.0](https://github.com/networktocode/ntc-templates/tree/e60dae39a28d148253e751176bd3ff15e35bfd56/ntc_templates/templates) supply every row key. The test harness compares templates with the pinned upstream Git blobs and accepted rows with the [corresponding YAML](https://github.com/networktocode/ntc-templates/tree/e60dae39a28d148253e751176bd3ff15e35bfd56/tests). The IOS stack and module tables and Huawei VLAN table require multiple templates joined by their declared keys. The [index](https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/ntc_templates/templates/index) assigns an admin-named template to both forms of the IOS XR inventory command. Only the literal command in the table is sent.
@@ -313,4 +319,5 @@ The optional extended test takes a local NTC clone with commit `e60dae39a28d1482
 ```powershell
 python -m tests.test_profiles PATH_TO_NTC_CLONE
 python -m tests.test_profiles PATH_TO_NTC_CLONE --wire
+python -m tests.verify_switching_samples PATH_TO_NTC_CLONE
 ```

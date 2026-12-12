@@ -4,7 +4,16 @@ import json
 from functools import lru_cache
 from importlib.resources import files
 
-from . import BRANCHED, TIMED, decisions, legacy_report, scheduling, timings
+from . import (
+    BRANCHED,
+    SWITCHING,
+    TIMED,
+    decisions,
+    legacy_report,
+    scheduling,
+    switching,
+    timings,
+)
 from .changes import changes
 from .checks import assurance, columns, evaluate, validate_rules
 from .connections import connections
@@ -56,6 +65,8 @@ def _project(snapshot, checks):
         choices=decisions.decisions(snapshot)
         if choices:
             data["identification"]=choices
+    if snapshot.get("versions",{}).get("relaymap") in SWITCHING and switching.available(snapshot):
+        data["switching"] = switching.Switching(snapshot).preview()
     if "refresh" in snapshot:
         data["refresh"]=_select(snapshot["refresh"],"parent_id parent_sha256 parent_finished selected allow_retained_discovery")
         data["freshness"]=freshness(snapshot)
@@ -190,6 +201,9 @@ def workspace(snapshot, baseline=None, *, checks=None):
     if any("identification" in item for item in payload["runs"]):
         script += "\n" + _asset("identification.js")
         style += "\n" + _asset("identification.css")
+    if any("switching" in item for item in payload["runs"]):
+        script += "\n" + _asset("switching.js")
+        style += "\n" + _asset("switching.css")
     if packed_size:
         initializer = "const payload = JSON.parse($('snapshot').textContent);"
         if script.count(initializer) != 1:

@@ -70,7 +70,9 @@ For complete bodies the device journal includes the following local observations
 | `parse_us` | Platform identification when requested, table parsing and value checks. |
 | `table_us` | Preparing or writing a table page, including the decision to keep small rows inline. |
 
-Local processing times use microseconds. These measurements exclude some scheduling and checkpoint overhead. Adding command times from concurrent devices does not give the elapsed run time. Replay checks the actual byte counts, nonnegative durations and the containing device time. It preserves recorded timings, with unknowns for older inputs. No-body failures have no processing measurements. Earlier records remain visible but are excluded from new totals. `relaymap timings RUN` returns 2 for gaps, unmeasured or earlier selections, or a recovered run.
+Local processing times use microseconds. From 0.13, direct collection, Dashboard requests and session slots use [Python's performance counter](https://docs.python.org/3.12/library/time.html#time.perf_counter_ns) for durations. On a Windows host with CPython 3.12.10, the older monotonic clock had 15.625 ms resolution. Earlier short durations on that runtime may be coarse. Replay preserves them.
+
+These measurements exclude some scheduling and checkpoint overhead. Adding command times from concurrent devices does not give the elapsed run time. Replay checks the actual byte counts, nonnegative durations and the containing device time. No-body failures have no processing measurements. Earlier records remain visible but are excluded from new totals. `relaymap timings RUN` returns 2 for gaps, unmeasured or earlier selections, or a recovered run.
 
 ## Reproduce
 

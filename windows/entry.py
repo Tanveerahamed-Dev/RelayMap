@@ -27,12 +27,14 @@ def check_desktop():
     from relaymap.meraki_observations import observations
     from relaymap.paths import route_candidates
     from relaymap.scheduling import summary
+    from relaymap.switching import Switching
     from relaymap.timings import summarize
     from relaymap.wireless import wireless_facts
     from relaymap.workspace import (
         build_identification_demo,
         build_lab,
         build_routing_demo,
+        build_switching_demo,
         build_wireless_demo,
         controller_assets,
         dashboard_assets,
@@ -99,6 +101,13 @@ def check_desktop():
                     or sum(r["relation"]=="subnet_candidate" for r in tables["static_routes"])!=3):
                 raise RuntimeError("Unexpected network and stack observations")
             scoped=build_routing_demo(Path(destination)/"routing")
+            switched=Switching(build_switching_demo(Path(destination)/"switching"))
+            first=switched.view(10,"core-01","access-01")
+            second=switched.view(20,"core-01","access-01")
+            if (first["counts"]!={"supported":2,"conflict":1,"unknown":1,"blocked":1}
+                    or first["path"]["devices"]!=["core-01","relay-01","access-01"]
+                    or second["path"]["devices"]!=["core-01","access-01"]):
+                raise RuntimeError("Unexpected switching evidence")
             identities=decisions(build_identification_demo(Path(destination)/"identification"))
             if (len(identities)!=9 or len({d["selected"] for d in identities if d["selected"]})!=8
                     or sum(len(d["followups"]) for d in identities)!=14

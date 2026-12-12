@@ -1,0 +1,29 @@
+------------------------------------------------
+Local Intf: Gi1/0/1
+Chassis id: 0200.0000.0002
+Port id: Gi1/0/1
+Port Description: Gi1/0/1
+System Name: relay-01
+
+Time remaining: 110 seconds
+System Capabilities: B,R
+Enabled Capabilities: B,R
+Management Addresses:
+    IP: 192.0.2.2
+Vlan ID: 1
+
+------------------------------------------------
+Local Intf: Gi1/0/2
+Chassis id: 0200.0000.0003
+Port id: Gi1/0/1
+Port Description: Gi1/0/1
+System Name: access-01
+
+Time remaining: 110 seconds
+System Capabilities: B,R
+Enabled Capabilities: B,R
+Management Addresses:
+    IP: 192.0.2.3
+Vlan ID: 1
+
+Total entries displayed: 2

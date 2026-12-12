@@ -1,0 +1,39 @@
+.vlanBox{background:white;border:1px solid var(--line);border-radius:13px;overflow:hidden}
+.vlanSelector,.vlanRoute,.vlanTabs,.vlanOutcome{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.vlanSelector{align-items:end;padding:15px 20px;gap:12px}
+.vlanSelector .field{min-width:0;flex:1 1 160px}
+.vlanSelector .field:first-child{flex:0 1 160px}
+.vlanSelector select{width:100%;max-width:100%}
+.vlanSwap{color:var(--sea);border:1px solid #b3d5d0;border-radius:8px;line-height:36px;text-align:center;width:38px;font-size:18px}
+.vlanSwap:hover{background:var(--sea-bg)}
+.vlanRoute{border-top:1px solid #deebed;padding:15px 20px;min-height:70px;background:#f4fbfa;overflow-wrap:anywhere}
+.vlanRoute:has(.stack){color:#774819;background:#fff9ee}
+.vlanNode{display:inline-flex;align-items:center;gap:8px;color:var(--deep);overflow-wrap:anywhere}
+.vlanNode svg,.vlanRoute>svg{flex:none;color:#0a8472}
+.vlanStep{font:12px var(--mono);color:#126055;line-height:22px;border-bottom:2px solid #1a9b88}
+.vlanStep:hover,.vlanNode:hover{text-decoration:underline}
+.vlanTabs{gap:4px;padding:15px 0 12px}
+.vlanTab{color:#3a536b;border:1px solid transparent;border-radius:7px;padding:7px 13px;font-size:13px}
+.vlanTab[aria-pressed=true]{background:#e0f4ef;border-color:#b0d8d1;color:#075f54}
+.vlanTab:hover{border-color:#cadce5}
+.vlanSources{display:grid;gap:8px;margin:14px 0 20px}
+.vlanSources>div{padding:9px 13px;background:#f3f7fa;border-radius:8px;overflow-wrap:anywhere}
+.vlanSources .hash{display:block;font-size:11px;margin:4px 0 0}
+.vlanWhy{margin:10px 0;color:#415d71;font-size:13px}
+#detail:has(.vlanSources) h3{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+[data-view=switching] td .badge{white-space:nowrap}
+[data-view=switching] td:has(.stack){min-width:118px}
+@media(max-width:760px){
+  .vlanSelector{display:grid;grid-template-columns:minmax(0,1fr) 30px minmax(0,1fr);padding:12px;gap:9px}
+  .vlanSelector .field:first-child{grid-column:1/-1}
+  .vlanSelector select{padding:6px;font-size:13px}
+  .vlanSwap{width:30px}
+  .vlanRoute{padding:14px;gap:8px;font-size:13px}
+  .vlanRoute .badge{flex-basis:fit-content}
+  .vlanTab{padding:6px 9px}
+  .vlanStep{font-size:11px}
+}
+@media(max-width:470px){
+  .vlanRoute{align-items:flex-start;flex-direction:column}
+  .vlanStep{margin-left:8px;padding-left:16px;border-bottom:none;border-left:2px solid #1a9b88}
+}

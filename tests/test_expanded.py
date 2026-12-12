@@ -85,7 +85,13 @@ class ContractTests(unittest.TestCase):
             client = SSHSession(
                 LOCAL, 22, "lab", "test", None, 1, 1024, routing_profile=platform
             )
-            self.assertEqual(client._approved, set(ops.values()))
+            expected = set(ops.values())
+            if platform == "cisco_s300":
+                # Cisco 300 Series CLI guide p.556 and the pinned NTC index.
+                self.assertEqual(len(expected), 8)
+                expected.add("show interfaces switchport")
+                self.assertEqual(len(expected), 9)
+            self.assertEqual(client._approved, expected)
             self.assertNotIn(platform, PAGING)
             self.assertNotIn(platform, DETECTABLE)
         client = SSHSession(

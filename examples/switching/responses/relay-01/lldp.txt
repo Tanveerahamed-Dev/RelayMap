@@ -1,0 +1,43 @@
+------------------------------------------------
+Local Intf: Gi1/0/1
+Chassis id: 0200.0000.0001
+Port id: Gi1/0/1
+Port Description: Gi1/0/1
+System Name: core-01
+
+Time remaining: 110 seconds
+System Capabilities: B,R
+Enabled Capabilities: B,R
+Management Addresses:
+    IP: 192.0.2.1
+Vlan ID: 1
+
+------------------------------------------------
+Local Intf: Gi1/0/2
+Chassis id: 0200.0000.0003
+Port id: Gi1/0/2
+Port Description: Gi1/0/2
+System Name: access-01
+
+Time remaining: 110 seconds
+System Capabilities: B,R
+Enabled Capabilities: B,R
+Management Addresses:
+    IP: 192.0.2.3
+Vlan ID: 1
+
+------------------------------------------------
+Local Intf: Gi1/0/3
+Chassis id: 0200.0000.0004
+Port id: Eth1/1
+Port Description: Eth1/1
+System Name: nexus-01
+
+Time remaining: 110 seconds
+System Capabilities: B,R
+Enabled Capabilities: B,R
+Management Addresses:
+    IP: 192.0.2.4
+Vlan ID: 20
+
+Total entries displayed: 3

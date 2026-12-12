@@ -3,6 +3,7 @@
 import tempfile
 import time
 import unittest
+from itertools import count
 from pathlib import Path
 from unittest.mock import patch
 
@@ -46,6 +47,17 @@ class TimingsTests(unittest.TestCase):
             (0, result),
         )
         self.assertEqual(cli("timings", out, "--device", "nonexistent"), (1, None))
+
+    def test_one_high_resolution_counter_measures_all_direct_intervals(self):
+        destination = self.root / "precise"
+        with patch("relaymap.acquire.time", spec_set=["perf_counter_ns"]) as clock:
+            clock.perf_counter_ns.side_effect = count(30_000_000_000, 1_932_123)
+            snap = run(self.fleet[:1], Files(LAB / "before"), destination)
+        for row in snap["devices"][0]["results"]:
+            self.assertEqual(row["elapsed_ms"], 1)
+            for key in ("capture_us", "parse_us", "table_us"):
+                self.assertEqual(row["processing"][key], 1932)
+        self.assertEqual(snap, verify(destination))
 
     def test_withheld_and_failed_tables_have_no_undelivered_processing(self):
         out = self.root / "partial"

@@ -127,6 +127,24 @@ def build_identification_demo(out, *, stop=None, progress=None):
 
 
 @contextmanager
+def switching_assets():
+    source = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1])) / "examples" / "switching"
+    if source.is_dir():
+        yield source
+        return
+    with tempfile.TemporaryDirectory() as tmp:
+        copy_wheel_resources(Path(tmp), "relaymap_switching", r"inventory\.json|responses/[\w-]+/[a-z_]+\.txt")
+        yield Path(tmp)
+
+
+def build_switching_demo(out, *, stop=None, progress=None):
+    with switching_assets() as assets:
+        choices = inventory(read_json(assets / "inventory.json"))
+        run(choices, Files(assets / "responses"), out, stop=stop, progress=progress)
+    return verify(out)
+
+
+@contextmanager
 def account_inventory():
     source=Path(getattr(sys,"_MEIPASS",Path(__file__).resolve().parents[1]))/"examples"/"accounts"/"inventory.json"
     if source.is_file():

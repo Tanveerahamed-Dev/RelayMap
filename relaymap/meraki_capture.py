@@ -228,7 +228,7 @@ class Journal:
         return self.source is None
 
     def _capture(self, query, cursor, item):
-        start = time.monotonic_ns()
+        start = time.perf_counter_ns()
         follow = selected = None
         try:
             packet = self.source.read(query, cursor, item["page"], self.stop)

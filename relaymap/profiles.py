@@ -8,7 +8,7 @@ from importlib.resources import files
 import textfsm
 from textfsm import clitable
 
-from . import expanded, s300
+from . import expanded, s300, switch_tables
 from .routing import prefix
 
 EXTENDED = {
@@ -263,6 +263,10 @@ DEFAULTS.update(expanded.DEFAULTS)
 SPECIAL.update(expanded.SPECIAL)
 SIGNATURES.update(expanded.GATES)
 
+for _profile, _additions in switch_tables.COMMANDS.items():
+    EXTENDED[_profile]={**EXTENDED[_profile],**_additions}
+    SIGNATURES[_profile]={**SIGNATURES[_profile],**switch_tables.SHAPES[_profile]}
+
 
 def resources(platform, key):
     stems = SPECIAL.get((platform, key), (EXTENDED[platform][key].replace(" ", "_"),))
@@ -329,10 +333,12 @@ def parse_table(platform, key, text):
     try:
         # The table class joins multi-template datasets through their declared keys.
         # Always specify exact resources, never an external index or a user path.
-        parser = clitable.CliTable(template_dir=str(files("ntc_templates") / "templates"))
-        parser.ParseCmd(text, templates=":".join(resources(platform, key)))
-        rows = [{col.lower(): value for col, value in zip(parser.header, row, strict=True)}
-                for row in parser]
+        rows=[]
+        for block in switch_tables.blocks(platform,key,text):
+            parser = clitable.CliTable(template_dir=str(files("ntc_templates") / "templates"))
+            parser.ParseCmd(block, templates=":".join(resources(platform, key)))
+            rows.extend({col.lower(): value for col, value in zip(parser.header, row, strict=True)}
+                        for row in parser)
     except (OSError, ImportError, textfsm.TextFSMTemplateError):
         raise ValueError("template_unavailable") from None
     except (textfsm.TextFSMError, clitable.CliTableError):
@@ -347,6 +353,8 @@ def parse_table(platform, key, text):
         raise ValueError("ambiguous_output")
     if platform in expanded.COMMANDS:
         expanded.validate(platform,key,text,rows)
+    if key in switch_tables.COMMANDS.get(platform,{}):
+        switch_tables.validate(platform,key,text,rows)
     if (platform, key) == ("cisco_nxos", "ospf"):
         totals = re.findall(r"Total number of neighbors:\s*(\d+)", text, re.IGNORECASE)
         counts = Counter((r["vrf"], r["ospf_pid"]) for r in rows)

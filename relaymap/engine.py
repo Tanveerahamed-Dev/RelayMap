@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from importlib.metadata import version
 from pathlib import Path
 
-from . import BRANCHED, TIMED, __version__, scheduling
+from . import BRANCHED, SWITCHING, TIMED, __version__, scheduling, switch_tables
 from .accounts import Bindings, close_logins, uses_accounts
 from .acquire import acquire, digest, status, timestamp, uncollected
 from .catalog import parse
@@ -212,9 +212,23 @@ def _versions():
             "textfsm": version("textfsm"), "paramiko": version("paramiko")}
 
 
-def _build(plan, records, finished, *, schedule=None):
+def _build(plan, records, finished, *, schedule=None, folder=None):
     data = {**plan, "finished": finished, "devices": records, "links": links(records)}
     if plan["schema"] == 3:
+        if plan["versions"]["relaymap"] in SWITCHING:
+            headers = {}
+            for index, device in enumerate(records):
+                if device["platform"] != "cisco_ios":
+                    continue
+                for result in device["results"]:
+                    if result["dataset"] != "stp" or result["status"] != "ok":
+                        continue
+                    body = read_file(folder / "raw" / f"{index}-stp.bin", plan["max_bytes"])
+                    if digest(body) != result["sha256"]:
+                        raise ValueError("spanning tree response digest mismatch")
+                    headers[device["name"]] = switch_tables.tree_headers(body, result["rows"])
+            if headers:
+                data["tree_headers"] = headers
         devices = inventory({"devices": plan["inventory"]})
         if "limits" in plan["settings"] and plan["source"] != "recovery":
             scheduling.audit(devices,plan,records,schedule)
@@ -458,8 +472,8 @@ def _run(devices,source,out,workers,limit,progress,stop,resume,expected,refresh,
     if dispatcher:
         receipt={"plan_sha256":plan_hash,"events":dispatcher.events}
         write(out/"schedule.json",encode(receipt))
-        return _seal(out, _build(plan, records, timestamp(),schedule=dispatcher.events))
-    return _seal(out, _build(plan, records, timestamp()))
+        return _seal(out, _build(plan, records, timestamp(),schedule=dispatcher.events,folder=out))
+    return _seal(out, _build(plan, records, timestamp(),folder=out))
 
 
 def _legacy_record(device):
@@ -529,6 +543,9 @@ def _validate_plan(plan):
         raise ValueError("invalid snapshot plan")
     devices = inventory({"devices": plan["inventory"]})
     adaptive=any(d.branches or (d.confirm_platform and d.platform not in DETECTABLE) for d in devices)
+    if any(switch_tables.new_selection(d) for d in devices) and (
+            schema!=3 or versions["relaymap"] not in SWITCHING):
+        raise ValueError("switching tables require a compatible collector")
     if adaptive and (schema!=3 or versions["relaymap"] not in BRANCHED):
         raise ValueError("profile branches require a compatible collector")
     if adaptive and plan.get("original_source",plan["source"])=="toolkit":
@@ -661,7 +678,7 @@ def recover(root: Path, out: Path):
                              "sha256": None, "rows": [], "error": "interrupted"}
                             for k, v in device.commands.items()]}
         _copy_record(root, out, i, record, original["max_bytes"], paged=plan["schema"] == 3)
-    return _seal(out, _build(plan, records, timestamp()))
+    return _seal(out, _build(plan, records, timestamp(),folder=out))
 
 
 def verify(root: Path, *, expected=None, check_report=True):
@@ -685,7 +702,7 @@ def verify(root: Path, *, expected=None, check_report=True):
                         or receipt["plan_sha256"]!=digest(encode(plan))):
                     raise ValueError("schedule does not match collection plan")
                 events=receipt["events"]
-            replay = _build(plan, records, snapshot["finished"],schedule=events)
+            replay = _build(plan, records, snapshot["finished"],schedule=events,folder=root)
         if encode(replay) != data:
             raise ValueError("replay differs from snapshot")
         if check_report and read_file(root / "report.html", MAX_MANIFEST * 3) != render(replay).encode():

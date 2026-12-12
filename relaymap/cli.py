@@ -7,7 +7,7 @@ import sys
 import warnings
 from pathlib import Path
 
-from . import __version__, decisions, scheduling, timings
+from . import __version__, decisions, scheduling, switching, timings
 from .accounts import KEY, Login, close_logins, groups, uses_accounts
 from .analysis import compare, find, lookup
 from .catalog import COMMANDS
@@ -44,6 +44,7 @@ from .workspace import (
     build_identification_demo,
     build_lab,
     build_routing_demo,
+    build_switching_demo,
     build_wireless_demo,
     build_workspace,
 )
@@ -146,6 +147,15 @@ def _parser():
     selection.add_argument("--expected",help="separately retained snapshot digest")
     sub.add_parser("identification-demo",help="compare eight approved command branches on simulated inputs").add_argument(
         "--out",type=Path,required=True)
+    switch = sub.add_parser("switching", help="inspect per-VLAN observations from an offline snapshot")
+    switch.add_argument("run", type=Path)
+    switch.add_argument("--vlan", required=True, help="one VLAN ID from 1 to 4094")
+    switch.add_argument("--source", help="first device of an optional chain")
+    switch.add_argument("--target", help="last device of that chain")
+    switch.add_argument("--table", choices=("links", "ports", "roots", "coverage"))
+    switch.add_argument("--expected", help="separately retained snapshot SHA-256")
+    sub.add_parser("switching-demo", help="compare VLANs on five simulated switches offline").add_argument(
+        "--out", type=Path, required=True)
     connectivity = sub.add_parser("connections", help="show per-device sessions and skipped work")
     connectivity.add_argument("snapshot", type=Path)
     p = sub.add_parser("fields", help="list exact columns from the installed templates")
@@ -474,6 +484,26 @@ def _execute(args):
         return 0
     if args.action=="identification-demo":
         return _summary(args.out,build_identification_demo(args.out))
+    if args.action == "switching-demo":
+        return _summary(args.out, build_switching_demo(args.out))
+    if args.action == "switching":
+        vlan = switching.policy_vlan(args.vlan)
+        snap = verify(args.run, expected=args.expected)
+        model = switching.Switching(snap)
+        data = model.view(vlan, args.source, args.target)
+        data["coverage"] = model.coverage
+        data.update(context(snap))
+        if args.table:
+            for key in ("links", "ports", "roots", "coverage"):
+                if key != args.table:
+                    del data[key]
+        _print(data)
+        if "path" in data:
+            return 0 if data["path"]["status"] == "supported_chain" else 2
+        complete = bool(data["counts"]) and set(data["counts"]) == {"supported"}
+        return 0 if complete and not data["earlier"] and all(
+            row["status"] == "ok" and row["count"] for row in model.coverage
+        ) else 2
     if args.action=="identification":
         result=decisions.summary(verify(args.run,expected=args.expected),args.device)
         _print(result)

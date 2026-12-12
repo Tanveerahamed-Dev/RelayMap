@@ -1,14 +1,30 @@
 # RelayMap
 
-Collect a network snapshot from a defined inventory, inspect the evidence behind each table, and compare two runs offline. The collector supports 196 fixed platform and dataset combinations across 20 device profiles, [named VRF routes](docs/routing-scopes.md) on three profiles and 16 [Meraki Dashboard GET operations](docs/meraki.md). Device sessions use SSH or [Nexus NX-API and Arista eAPI over HTTPS](docs/vendor-api.md).
+Collect a network snapshot from a defined inventory, inspect the evidence behind each table, and compare two runs offline. The collector supports 200 fixed platform and dataset combinations across 20 device profiles, [named VRF routes](docs/routing-scopes.md) on three profiles and 16 [Meraki Dashboard GET operations](docs/meraki.md). Device sessions use SSH or [Nexus NX-API and Arista eAPI over HTTPS](docs/vendor-api.md).
 
 **Status** — Independent implementation. Tested with local SSH and TLS simulators and pinned public parser fixtures. Physical-device compatibility, production scale and full IP Fabric parity remain unverified. The offline demo needs no appliance, credentials or production data.
 
-**New in 0.12** — [Review separate follow-ups for eight device profiles](docs/profile-branches.md). Identify a platform once and inspect the parser evidence, version headings and exact requests that followed. Existing automatic inventories keep the original four-profile selection.
+**New in 0.13** — [Compare VLAN paths](docs/switching.md) using switchport membership, reciprocal neighbors and spanning-tree evidence. Open a link to see the inputs, contradictions and missing observations at both ends.
+
+[Review separate follow-ups for eight device profiles](docs/profile-branches.md). Identify a platform once and inspect the parser evidence, version headings and exact requests that followed. Existing automatic inventories keep the original four-profile selection.
 
 **Automatic identification** rejects known mixed or duplicated version sections before follow-up commands. Use the [identification guide](docs/sessions.md#optional-platform-identification) to review the default scope and limitations. Builds before 0.11 can accept some joined version responses.
 
 [Review history](docs/history.md) · [Refresh selected devices](docs/refresh.md) · [Assign account groups](docs/accounts.md) · [Follow discovery](docs/discovery.md) · [Recover interrupted work](docs/recovery.md) · [Inspect large tables](docs/large-tables.md)
+
+## Trace two VLANs across the same switches
+
+In **Campus demo**, choose **Compare VLAN paths and spanning-tree evidence**. Run the demo and open **VLAN paths**. Follow VLAN 10 through `relay-01`. Switch to VLAN 20 and inspect the direct link. Select `closet-01` as the destination to see which evidence is missing.
+
+```powershell
+uv run --locked relaymap switching-demo --out runs/switching
+uv run --locked relaymap switching runs/switching --vlan 10 --source core-01 --target access-01
+Invoke-Item -LiteralPath .\runs\switching\report.html
+```
+
+The [five-switch simulation](examples/switching/README.md) has a deliberate native VLAN mismatch. Chain results describe recorded conditions only. No packet is sent.
+
+![VLAN 10 with two supported links and a blocked direct link](docs/vlan-paths.png)
 
 ## Inspect automatic profile decisions
 
