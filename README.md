@@ -1,12 +1,29 @@
 # RelayMap
 
-Collect a network snapshot from a defined inventory, inspect the evidence behind each table, and compare two runs offline. The first implementation focuses on collection. It supports 38 platform and dataset combinations across Cisco IOS and IOS XE, Cisco NX-OS, Arista EOS and Juniper Junos.
+Collect a network snapshot from a defined inventory, inspect the evidence behind each table, and compare two runs offline. The collector supports 126 platform and dataset combinations across ten profiles. Choose SSH, or use [Nexus NX-API or Arista eAPI over HTTPS](docs/vendor-api.md).
 
-**Status** — Independent implementation. Tested with simulated SSH sessions and public parser fixtures. Physical-device compatibility, production scale and full IP Fabric parity remain unverified. No appliance code, private API, credentials or production captures are needed.
+**Status** — Independent implementation. Tested with local SSH and TLS simulators and pinned public parser fixtures. Physical-device compatibility, production scale and full IP Fabric parity remain unverified. The offline demo needs no appliance, credentials or production data.
+
+## Choose a collection profile
+
+| Family | Platform value | Available datasets |
+| --- | --- | ---: |
+| Cisco IOS and IOS XE | `cisco_ios` | 25 |
+| Cisco NX-OS | `cisco_nxos` | 24 |
+| Arista EOS | `arista_eos` | 16 |
+| Juniper Junos | `juniper_junos` | 14 |
+| Cisco IOS XR | `cisco_xr` | 9 |
+| Cisco ASA | `cisco_asa` | 7 |
+| Huawei VRP | `huawei_vrp` | 11 |
+| FortiGate | `fortinet` | 6 |
+| Palo Alto Networks PAN-OS | `paloalto_panos` | 6 |
+| Aruba AOS-CX | `aruba_aoscx` | 8 |
+
+Review the [base command references](docs/catalog.md), [extended commands and defaults](docs/profiles.md) and [session controls](docs/sessions.md). Defaults are intentionally smaller than the full set. For supported version transcripts the `auto` profile selects among the first four families. Review the [Nexus 9000 release caveat](docs/sessions.md#optional-platform-identification) before selecting a version command.
 
 ## Try the offline campus
 
-On Windows, open the unpacked `RelayMap.exe`, choose **Campus demo** and click **Run demo**. The desktop launcher also opens existing snapshots, imports response folders and previews the exact live SSH plan before connecting. The [Windows build instructions](windows/README.md) explain how to create the portable folder from source.
+On Windows, open the unpacked `RelayMap.exe`, choose **Campus demo** and click **Run demo**. The desktop launcher also opens existing snapshots, imports response folders and previews the live SSH or HTTPS plan before connecting. The [Windows build instructions](windows/README.md) explain how to create the portable folder from source.
 
 Use Python 3.12 or later and [uv](https://docs.astral.sh/uv/). Run these commands from a checkout. The initial dependency installation uses the internet. The demo reads only local files.
 
@@ -28,7 +45,7 @@ uv run --locked relaymap find runs/campus floor-03
 
 ## Collect over SSH
 
-Use only devices you administer with a read-only account. Keep the inventory, trusted host keys and results outside a public checkout. The following JSON is a **RelayMap inventory** with documentation addresses. Replace them with the intended devices. The platform and requested datasets select [fixed, sourced commands](docs/catalog.md). Omit `datasets` to select the entire declared profile.
+Use only devices you administer with a read-only account. Keep the inventory, trusted host keys and results outside a public checkout. The following JSON is a **RelayMap inventory** with documentation addresses. Replace them with the intended devices. The platform and requested datasets select [fixed, sourced commands](docs/catalog.md). Omit `datasets` to use the profile defaults.
 
 ```json
 {
@@ -46,17 +63,19 @@ uv run --locked relaymap plan ..\inventory.json
 uv run --locked relaymap collect ..\inventory.json --username operator --known-hosts ..\known_hosts --out ..\runs\before
 ```
 
-Only `collect` opens SSH connections. The CLI prompts for one password without echo. It uses a single login attempt per selected device. The default is four parallel workers with one shell per device, a 20-second deadline per exchange, and a 4 MiB response limit including framing. Set `--workers`, `--timeout` and `--max-bytes` to change those limits.
+The `collect` command starts live collection. The CLI prompts for one password without echo. It uses a single login attempt per selected SSH device. The default is four parallel workers with one shell per device, a 20-second deadline per exchange, and a 4 MiB response limit including framing. Set `--workers`, `--timeout` and `--max-bytes` to change those limits.
 
 By default every listed device is a seed. With `"seed": false`, a device is eligible only after a parsed LLDP or CDP management address matches its exact inventory IP. A name match alone cannot initiate a connection. Discovery never expands beyond the supplied IP list. A device that was never observed remains a visible gap.
 
-The session expects a stable ASCII prompt ending in `#` or `>`. Prompt detection uses a brief quiet interval and can be fooled by prompt-like output. Pagination, a prompt change, a timeout or a disconnect can end the session. RelayMap does not enter enable mode, change terminal settings, try alternate accounts or send guessed continuation keys. Inspect the [command coverage and parser limits](docs/catalog.md) before interpreting any absence.
+The SSH session expects a stable ASCII prompt ending in `#` or `>`. Prompt detection uses a brief quiet interval and can be fooled by prompt-like output. Pagination, a prompt change, a timeout or a disconnect can end the session. RelayMap only changes terminal paging if explicitly selected on a supported profile. It never enters enable mode, tries alternate accounts or sends guessed continuation keys. Inspect the [command coverage and parser limits](docs/catalog.md) before interpreting any absence.
 
 ## Work with a snapshot
 
 | Task | CLI after `uv run --locked relaymap` |
 | --- | --- |
 | List supported platform and dataset names | `catalog` |
+| Classify an offline version response | `identify FILE` |
+| Inspect [device attempts and delivery](docs/sessions.md) | `connections RUN` |
 | Import one response file per device and dataset | `import INVENTORY FOLDER --out NEW` |
 | Import [indexed Cisco migration toolkit archives](docs/toolkit.md) | `import INVENTORY FOLDER --toolkit --out NEW` |
 | Check a run against a separately retained SHA-256 | `replay RUN --expected DIGEST` |
@@ -75,7 +94,7 @@ Use a new output directory for each run. A plain import reads `FOLDER/<device na
 
 The raw response files, parsed values and generated HTML can contain sensitive network details. Restrict access to the output folder. RelayMap does not encrypt files at rest. The report embeds parsed data and hashes. No raw response viewer, telemetry or remote asset is needed.
 
-Each report is derived from a local plan, per-device journals, raw response bodies and SHA-256 digests. Replay requires the matching engine and parser versions. Retain the reported snapshot digest separately when custody matters. Adjacent checksums alone cannot establish authenticity. Recovered journals lack a verified original seal.
+Each report is derived from a local plan, per-device journals, raw response bodies and SHA-256 digests. Replay checks engine and parser versions. Version 0.2 can also verify version 0.1 materials when their interpretation still matches exactly. Retain the reported snapshot digest separately when custody matters. Adjacent checksums alone cannot establish authenticity. Recovered journals lack a verified original seal.
 
 Comparison preserves duplicate rows and flags changed identity bindings and missing evidence separately. Volatile values such as ages and uptimes can appear as changes. A longest-prefix result describes captured routing information. It cannot prove packet delivery. A neighbor report describes one direction of observation.
 

@@ -9,9 +9,10 @@ from pathlib import Path
 
 from . import __version__
 from .analysis import compare, find, lookup
-from .catalog import CATALOG
-from .engine import SSH, Files, digest, encode, recover, run, verify
-from .inventory import inventory, read_json
+from .catalog import COMMANDS
+from .connections import connections
+from .engine import MAX_BODY, SSH, Files, Network, digest, encode, recover, run, verify
+from .inventory import identify, inventory, read_file, read_json
 
 
 def _parser():
@@ -19,9 +20,13 @@ def _parser():
     parser.add_argument("--version", action="version", version=__version__)
     sub = parser.add_subparsers(dest="action", required=True)
     sub.add_parser("catalog", help="list supported platform and command pairs")
+    identify_file = sub.add_parser("identify", help="classify an offline version response")
+    identify_file.add_argument("file", type=Path)
+    connectivity = sub.add_parser("connections", help="show per-device sessions and skipped work")
+    connectivity.add_argument("snapshot", type=Path)
     for action, message in [
-        ("plan", "validate inventory and print exact SSH plan offline"),
-        ("collect", "collect from listed IP addresses via SSH"),
+        ("plan", "validate inventory and print the collection plan offline"),
+        ("collect", "collect from approved addresses using SSH or a verified HTTPS API"),
         ("import", "read offline responses or indexed toolkit captures"),
     ]:
         p = sub.add_parser(action, help=message)
@@ -30,7 +35,9 @@ def _parser():
             continue
         if action == "collect":
             p.add_argument("--username", required=True)
-            p.add_argument("--known-hosts", type=Path, required=True)
+            p.add_argument("--known-hosts", type=Path, help="required for inventories containing SSH")
+            p.add_argument("--ca-file", type=Path, help="trusted CA bundle for API devices (PEM)")
+            p.add_argument("--login-timeout", type=int, help="separate SSH login deadline in seconds")
             p.add_argument("--timeout", type=int, default=20, help="seconds per exchange (1–600)")
         else:
             p.add_argument("folder", type=Path)
@@ -78,8 +85,15 @@ def _summary(path, snapshot):
 
 
 def _execute(args):
+    if args.action == "identify":
+        _print({"matched_profile": identify(read_file(args.file, MAX_BODY))})
+        return 0
+    if args.action == "connections":
+        result = connections(verify(args.snapshot))
+        _print(result)
+        return 2 if result["incomplete"] else 0
     if args.action == "catalog":
-        _print(CATALOG)
+        _print(COMMANDS)
         return 0
     if args.action == "compare":
         result = compare(verify(args.before), verify(args.after))
@@ -111,19 +125,31 @@ def _execute(args):
 
     devices = inventory(read_json(args.inventory))
     if args.action == "plan":
-        _print([{**d.record(), "commands": d.commands} for d in devices])
+        _print([d.preview() for d in devices])
         return 0
     if args.action == "collect":
-        if not args.known_hosts.is_file() or not 1 <= args.timeout <= 600 or not args.username:
-            raise ValueError("check known_hosts file, username and timeout")
+        needs_pins = any(d.transport == "ssh" for d in devices)
+        needs_tls = any(d.transport != "ssh" for d in devices)
+        if needs_pins and (not args.known_hosts or not args.known_hosts.is_file()):
+            raise ValueError("a known-hosts file is required for SSH")
+        if not needs_tls and args.ca_file:
+            raise ValueError("CA bundle requires an HTTPS device")
+        if (not 1 <= args.timeout <= 600 or not args.username.strip()
+                or args.login_timeout is not None and not 1 <= args.login_timeout <= 600):
+            raise ValueError("check username and timeout")
         if args.out.exists():
             raise FileExistsError
         with warnings.catch_warnings():
             warnings.simplefilter("error", getpass.GetPassWarning)
-            password = getpass.getpass("SSH password (never saved in the snapshot): ")
+            password = getpass.getpass("Device password (hidden): ")
         if not password:
             raise ValueError("password required")
-        source = SSH(args.username, password, args.known_hosts, args.timeout)
+        if needs_tls:
+            source = Network(args.username, password, args.known_hosts, args.timeout,
+                             login_timeout=args.login_timeout, ca_file=args.ca_file)
+        else:
+            source = SSH(args.username, password, args.known_hosts, args.timeout,
+                         login_timeout=args.login_timeout)
     else:
         if args.toolkit and any(d.platform not in {"cisco_ios", "cisco_nxos"} for d in devices):
             raise ValueError("toolkit import requires Cisco profiles")

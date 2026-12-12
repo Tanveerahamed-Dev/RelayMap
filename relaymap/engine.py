@@ -1,6 +1,5 @@
 """Collect only the declared plan. Keep observation and interpretation separate."""
 
-import hashlib
 import json
 import os
 import re
@@ -8,28 +7,22 @@ import threading
 import uuid
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from importlib.metadata import version
 from pathlib import Path
 
 from . import __version__
+from .acquire import acquire, digest, status, timestamp, uncollected
 from .catalog import parse
 from .inventory import Device, checked_subdir, inventory, read_file, read_json
+from .journal import OFFLINE, reconstruct
 from .report import render
 from .storage import local_folder
 from .topology import links, neighbors
-from .transport import SSHSession, TransportError
+from .transport import PINS_LIMIT, SSHSession
+from .vendor_api import APISession, tls_context
 
 MAX_BODY = 16 << 20
 MAX_MANIFEST = 128 << 20
-
-
-def timestamp():
-    return datetime.now(UTC).isoformat(timespec="milliseconds")
-
-
-def digest(data):
-    return hashlib.sha256(data).hexdigest()
 
 
 def encode(obj):
@@ -91,55 +84,50 @@ class Files:
 class SSH:
     mode = "ssh"
 
-    def __init__(self, username, password, pins, timeout):
+    def __init__(self, username, password, pins, timeout, *, login_timeout=None):
         self.username = username
         self._password = password
         self.pins = pins
+        # Freeze trust material across all rounds, including non-seed devices.
+        self.pin_bytes = None
+        if pins:
+            try:
+                self.pin_bytes = read_file(Path(pins), PINS_LIMIT)
+            except (OSError, ValueError):
+                self.pin_bytes = None
+        self.pins_digest = digest(self.pin_bytes) if self.pin_bytes is not None else ""
+        self.ca_digest = ""
         self.timeout = timeout
+        self.login_timeout = timeout if login_timeout is None else login_timeout
 
-    def collect(self, device, limit, stop):
-        keys = iter(device.datasets)
-        current = next(keys)
-        try:
-            with SSHSession(device.host, device.port, self.username, self._password,
-                            self.pins, self.timeout, limit) as session:
-                while current:
-                    if stop.is_set():
-                        raise InterruptedError
-                    yield current, session.run(device.commands[current])
-                    current = next(keys, None)
-        except TransportError as exc:
-            yield current, exc.code
-            for key in keys:
-                yield key, "session_aborted"
+    def session(self, device, limit):
+        if device.transport != "ssh":
+            raise ValueError("HTTPS device requires a verified HTTPS source")
+        return SSHSession(device.host, device.port, self.username, self._password,
+                          self.pin_bytes, self.timeout, limit, login_timeout=self.login_timeout)
+
+
+class Network(SSH):
+    """Use only the transport reviewed for each device. Never fall back across protocols."""
+
+    def __init__(self, username, password, pins, timeout, *, ca_file=None, login_timeout=None):
+        super().__init__(username, password, pins, timeout, login_timeout=login_timeout)
+        self.mode = "network"
+        authorities = read_file(Path(ca_file), 4 << 20) if ca_file else None
+        self.ca_digest = digest(authorities) if authorities is not None else ""
+        self.context = tls_context(authorities)
+
+    def session(self, device, limit):
+        if device.transport == "ssh":
+            return super().session(device, limit)
+        return APISession(device, self.username, self._password, self.context, self.timeout, limit)
 
 
 def _acquire(out, index, device, source, limit, depth, stop):
-    if stop.is_set():
-        raise InterruptedError
-    started = timestamp()
-    results = []
-    if depth is None:
-        observations = ((key, "not_observed") for key in device.datasets)
-    else:
-        observations = source.collect(device, limit, stop)
-    for key, value in observations:
-        sha = None
-        rows = []
-        if isinstance(value, bytes):
-            sha = digest(value)
-            write(out / "raw" / f"{index}-{key}.bin", value)
-            rows, error = _interpret(device, key, value)
-        else:
-            error = value
-        skipped = error in {"not_observed", "session_aborted"}
-        results.append({"dataset": key, "command": device.commands[key], "sha256": sha,
-                        "status": "skipped" if skipped else "failed" if error else "ok",
-                        "error": error, "captured": timestamp(), "rows": rows})
-    if [r["dataset"] for r in results] != list(device.datasets):
-        raise ValueError("source did not account for entire plan")
-    record = {**device.record(), "started": started, "finished": timestamp(),
-              "depth": depth, "status": _status(results), "results": results}
+    def save(key, body, extension):
+        write(out / "raw" / f"{index}-{key}.{extension}", body)
+
+    record = acquire(device, source, depth, limit, stop, save)
     _journal(out, index, record)
     return record
 
@@ -151,11 +139,6 @@ def _journal(out, index, record):
     temp = out / "journal" / f"{index}.pending"
     write(temp, encode(entry))
     temp.rename(temp.with_suffix(".json"))
-
-
-def _status(results):
-    ok = sum(r["status"] == "ok" for r in results)
-    return "complete" if ok == len(results) else "partial" if ok else "failed"
 
 
 def _versions():
@@ -184,9 +167,18 @@ def run(devices: list[Device], source, out: Path, *, workers=4, limit=4 << 20, p
     devices = inventory({"devices": [d.record() for d in devices]})
     if not 1 <= workers <= 32 or not 1 <= limit <= MAX_BODY:
         raise ValueError("workers must be 1..32 and bytes must be 1..16777216")
-    plan = {"schema": 1, "id": uuid.uuid4().hex, "started": timestamp(),
+    if source.mode == "ssh" and any(d.transport != "ssh" for d in devices):
+        raise ValueError("HTTPS devices require the network source")
+    if source.mode not in OFFLINE and any(d.transport == "ssh" for d in devices) and not source.pins:
+        raise ValueError("a known-hosts file is required for SSH")
+    if source.mode == "toolkit" and any(d.platform not in {"cisco_ios", "cisco_nxos"} for d in devices):
+        raise ValueError("toolkit import requires Cisco profiles")
+    plan = {"schema": 2, "id": uuid.uuid4().hex, "started": timestamp(),
             "source": source.mode, "versions": _versions(), "max_bytes": limit,
             "inventory": [d.record() for d in devices]}
+    plan["settings"] = {"workers": workers}
+    if source.mode not in OFFLINE:
+        plan["settings"].update(exchange_seconds=source.timeout, ssh_login_seconds=source.login_timeout)
     out.mkdir(parents=True, exist_ok=False, mode=0o700)
     (out / "raw").mkdir()
     (out / "journal").mkdir()
@@ -230,15 +222,39 @@ def run(devices: list[Device], source, out: Path, *, workers=4, limit=4 << 20, p
     return _seal(out, _build(plan, records, timestamp()))
 
 
+def _legacy_record(device):
+    return {key: value for key, value in device.record().items()
+            if key not in {"transport", "confirm_platform", "disable_paging"}}
+
+
+def _check_settings(plan):
+    cfg = plan["settings"]
+    live = plan.get("original_source", plan["source"]) not in OFFLINE
+    keys = {"workers", "exchange_seconds", "ssh_login_seconds"} if live else {"workers"}
+    if (set(cfg) != keys or type(cfg["workers"]) is not int or not 1 <= cfg["workers"] <= 32
+            or any(type(cfg[k]) not in {int, float} or not 0 < cfg[k] <= 86400 for k in keys - {"workers"})):
+        raise ValueError("invalid collection settings")
+
+
 def _reconstruct(root, plan, require_all):
     fields = {"schema", "versions", "inventory", "max_bytes", "source", "started", "id"}
     if plan["source"] == "recovery":
         fields.update(("original_source", "recovered_from"))
-    if (set(plan) != fields or plan["source"] not in {"recovery", "files", "toolkit", "ssh"}
+        if (plan["original_source"] not in {"files", "toolkit", "ssh", "network"}
+                or not re.fullmatch("[0-9a-f]{32}", plan["recovered_from"])):
+            raise ValueError("invalid recovery origin")
+    schema = plan["schema"]
+    versions = _versions()
+    if schema == 2:
+        fields.add("settings")
+        _check_settings(plan)
+    elif schema == 1:
+        versions["relaymap"] = "0.1.0"
+    if (set(plan) != fields or plan["source"] not in {"recovery", "files", "toolkit", "ssh", "network"}
             or not re.fullmatch("[0-9a-f]{32}", plan["id"])):
         raise ValueError("invalid snapshot plan")
     devices = inventory({"devices": plan["inventory"]})
-    if (plan["schema"] != 1 or plan["versions"] != _versions()
+    if (type(schema) is not int or schema not in {1, 2} or plan["versions"] != versions
             or type(plan["max_bytes"]) is not int or not 1 <= plan["max_bytes"] <= MAX_BODY):
         raise ValueError("snapshot requires its original engine and parser versions")
     raw = checked_subdir(root, "raw")
@@ -250,8 +266,12 @@ def _reconstruct(root, plan, require_all):
             records.append(None)
             continue
         d = read_json(path)
-        if (set(d) != set(device.record()) | {"started", "finished", "depth", "status", "results"}
-                or any(d[k] != v for k, v in device.record().items())
+        if schema == 2:
+            records.append(reconstruct(raw, i, device, plan, d))
+            continue
+        legacy = _legacy_record(device)
+        if (set(d) != set(legacy) | {"started", "finished", "depth", "status", "results"}
+                or any(d[k] != v for k, v in legacy.items())
                 or [r["dataset"] for r in d["results"]] != list(device.datasets)):
             raise ValueError("journal does not match plan")
         for result in d["results"]:
@@ -274,7 +294,7 @@ def _reconstruct(root, plan, require_all):
                         or code == "ok" or result["status"] != expected):
                     raise ValueError("missing command evidence")
             result["rows"] = rows
-        if _status(d["results"]) != d["status"]:
+        if status(d["results"]) != d["status"]:
             raise ValueError("device status mismatch")
         records.append(d)
     return records
@@ -300,19 +320,29 @@ def recover(root: Path, out: Path):
     (out / "journal").mkdir()
     write(out / "plan.json", encode(plan))
     for i, (record, device) in enumerate(zip(records, devices, strict=True)):
+        if record is None and plan["schema"] == 2:
+            mode = original["source"] if original["source"] in OFFLINE else device.transport
+            record = records[i] = uncollected(device, mode, "interrupted")
         if record is None:
             record = records[i] = {
-                **device.record(), "started": None, "finished": None, "depth": None, "status": "failed",
+                **_legacy_record(device), "started": None, "finished": None, "depth": None, "status": "failed",
                 "results": [{"dataset": k, "command": v, "captured": None, "status": "skipped",
                              "sha256": None, "rows": [], "error": "interrupted"}
                             for k, v in device.commands.items()]}
+        copies = {}
+        setup = record.get("session", {}).get("setup")
+        if setup and setup["sha256"]:
+            copies[f"{i}-paging.bin"] = setup["sha256"]
         for result in record["results"]:
             if result["sha256"]:
-                name = f"{i}-{result['dataset']}.bin"
-                body = read_file(root / "raw" / name, original["max_bytes"])
-                if digest(body) != result["sha256"]:
-                    raise ValueError("response digest mismatch")
-                write(out / "raw" / name, body)
+                copies[f"{i}-{result['dataset']}.bin"] = result["sha256"]
+            if result.get("api"):
+                copies[f"{i}-{result['dataset']}.json"] = result["api"]["response_sha256"]
+        for name, expected in copies.items():
+            body = read_file(root / "raw" / name, original["max_bytes"])
+            if digest(body) != expected:
+                raise ValueError("response digest mismatch")
+            write(out / "raw" / name, body)
         _journal(out, i, record)
     return _seal(out, _build(plan, records, timestamp()))
 

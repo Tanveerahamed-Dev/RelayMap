@@ -5,13 +5,12 @@ from PyInstaller.utils.hooks import collect_data_files, copy_metadata
 
 base = Path(SPECPATH).parent
 sys.path.insert(0, str(base))
-from relaymap.catalog import CATALOG, _TEMPLATE
+from relaymap.catalog import all_templates
 assets = [
     (str(base / "examples" / "demo"), "examples/demo"),
     (str(base / "third_party" / "ntc-templates"), "licenses/ntc-templates"),
 ]
-templates = [f"templates/{platform}_{_TEMPLATE.get((platform, key), command.replace(' ', '_'))}.textfsm"
-             for platform, entries in CATALOG.items() for key, command in entries.items()]
+templates = ["templates/" + name for name in all_templates()]
 template_files = collect_data_files("ntc_templates", includes=templates)
 if len(template_files) != len(templates):
     raise RuntimeError("Incomplete template bundle")

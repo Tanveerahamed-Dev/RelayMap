@@ -1,0 +1,181 @@
+# Extended CLI coverage
+
+The [original four profiles](catalog.md) keep their previous defaults. This catalog adds 88 selections, including six more families. The table below is an explicit allowlist for SSH or offline import. An inventory can also select the fixed NX-OS and EOS commands through the [documented HTTPS transports](vendor-api.md). Device release, model, enabled features and account privileges determine actual availability. The live compatibility of these selections remains unverified.
+
+Use `relaymap catalog` for the whole command set and `relaymap plan INVENTORY` for the actual choices. The left column contains RelayMap dataset names. Specify them in the device's `datasets` list. Omission selects these defaults on new profiles.
+
+| Platform | Default datasets |
+| --- | --- |
+| `cisco_xr` | version, inventory, interfaces, lldp, cdp, vrfs |
+| `cisco_asa` | version, inventory, interfaces, arp, routes |
+| `huawei_vrp` | version, inventory, interfaces, lldp, arp, mac, vlans |
+| `fortinet` | version, interfaces, arp, routes |
+| `paloalto_panos` | version, management, arp, mac, routes |
+| `aruba_aoscx` | version, interfaces, arp, mac, vlans, routes |
+
+Additional families require an explicit platform. The first four retain their documented `auto` scope. No inferred vendor fallback, configuration dump or privileged mode is used.
+
+## `cisco_ios`
+
+| Dataset | Literal command | Reference |
+| --- | --- | --- |
+| `bgp` | `show ip bgp summary` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121752) |
+| `ospf` | `show ip ospf neighbor detail` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121752) |
+| `bundles` | `show etherchannel summary` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121752) |
+| `standby` | `show standby brief` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121752) |
+| `vrrp` | `show vrrp brief` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121752) |
+| `stp` | `show spanning-tree` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121752) |
+| `vrfs` | `show vrf detail` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121752) |
+| `stack` | `show switch detail` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121752) |
+| `ipv6_neighbors` | `show ipv6 neighbors` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121752) |
+| `modules` | `show module` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121752) |
+| `poe` | `show power inline` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121752) |
+| `route_summary` | `show ip route summary` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121752) |
+| `interface_detail` | `show interfaces` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121752) |
+| `dhcp_bindings` | `show ip dhcp binding` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121752) |
+| `lldp_summary` | `show lldp neighbors` | [Vendor command reference](https://www.cisco.com/c/en/us/td/docs/switches/lan/catalyst9300/software/release/17-11/configuration_guide/int_hw/b_1711_int_and_hw_9300_cg.pdf#page=89) |
+
+## `cisco_nxos`
+
+| Dataset | Literal command | Reference |
+| --- | --- | --- |
+| `bgp` | `show ip bgp summary` | [Vendor command reference](https://www.cisco.com/c/en/us/support/docs/ip/border-gateway-protocol-bgp/221029-configure-bgp-confederations-on-nexus-90.pdf#page=9) |
+| `ospf` | `show ip ospf neighbor` | [Vendor command reference](https://www.cisco.com/c/en/us/td/docs/switches/datacenter/nexus9000/sw/92x/unicast/configuration/guide/b-cisco-nexus-9000-series-nx-os-unicast-routing-configuration-guide-92x.pdf#page=130) |
+| `features` | `show feature` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121758) |
+| `hostname` | `show hostname` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121758) |
+| `bundles` | `show port-channel summary` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121758) |
+| `vpc` | `show vpc` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121758) |
+| `vrf_interfaces` | `show vrf interface` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121758) |
+| `ip_interfaces` | `show ip interface vrf all` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121758) |
+| `interface_detail` | `show interface` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121758) |
+| `switchports` | `show interface switchport` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121758) |
+| `environment` | `show environment` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121758) |
+| `nve_peers` | `show nve peers` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121758) |
+| `nve_vni` | `show nve vni` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121758) |
+| `lldp_summary` | `show lldp neighbors` | [Vendor command reference](https://www.cisco.com/c/en/us/td/docs/dcn/nx-os/nexus9000/106x/command-reference/show/b_n9k_show_commands_1063/m_l_showcmds.html) |
+
+## `arista_eos`
+
+| Dataset | Literal command | Reference |
+| --- | --- | --- |
+| `bgp` | `show ip bgp summary` | [Vendor command reference](https://www.arista.com/assets/data/pdf/user-manual/EOS-User-Manual.pdf#page=3570) |
+| `ospf` | `show ip ospf neighbor` | [Vendor command reference](https://www.arista.com/assets/data/pdf/user-manual/EOS-User-Manual.pdf#page=2852) |
+| `bundles` | `show port-channel summary` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121914) |
+| `vrfs` | `show vrf` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121914) |
+| `interface_detail` | `show interfaces` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121914) |
+| `optics` | `show interfaces transceiver detail` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121914) |
+
+## `juniper_junos`
+
+| Dataset | Literal command | Reference |
+| --- | --- | --- |
+| `bgp` | `show bgp summary` | [Vendor command reference](https://www.juniper.net/documentation/us/en/software/junos/cli-reference/topics/ref/command/show-bgp-summary.html) |
+| `ospf` | `show ospf neighbor` | [Vendor command reference](https://www.juniper.net/documentation/us/en/software/junos/cli-reference/topics/ref/command/show-ospf-ospf3-neighbor.html) |
+| `bundles` | `show lacp interfaces` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121881) |
+| `uptime` | `show system uptime` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121881) |
+| `switchports` | `show ethernet-switching interfaces` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121881) |
+| `cluster` | `show chassis cluster status` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121881) |
+
+## `cisco_xr`
+
+| Dataset | Literal command | Reference |
+| --- | --- | --- |
+| `version` | `show version` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121761) |
+| `inventory` | `show inventory` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121761) |
+| `interfaces` | `show interfaces` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121761) |
+| `lldp` | `show lldp neighbors detail` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121761) |
+| `cdp` | `show cdp neighbors detail` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121761) |
+| `ipv6_neighbors` | `show ipv6 neighbors` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121761) |
+| `vrfs` | `show vrf all detail` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121761) |
+| `bgp_neighbors` | `show bgp neighbors` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121761) |
+| `eigrp` | `show eigrp neighbors` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121761) |
+
+## `cisco_asa`
+
+| Dataset | Literal command | Reference |
+| --- | --- | --- |
+| `version` | `show version` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121764) |
+| `inventory` | `show inventory` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121764) |
+| `interfaces` | `show interface` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121764) |
+| `arp` | `show arp` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121764) |
+| `bgp` | `show bgp summary` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121764) |
+| `failover` | `show failover` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121764) |
+| `routes` | `show route` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121764) |
+
+## `huawei_vrp`
+
+| Dataset | Literal command | Reference |
+| --- | --- | --- |
+| `version` | `display version` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121932) |
+| `inventory` | `display device` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121932) |
+| `interfaces` | `display interface` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121932) |
+| `arp` | `display arp all` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121932) |
+| `mac` | `display mac-address` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121932) |
+| `lldp` | `display lldp neighbor` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121932) |
+| `vlans` | `display vlan` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121932) |
+| `switchports` | `display port vlan` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121932) |
+| `bundles` | `display eth-trunk` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121932) |
+| `vrfs` | `display ip vpn-instance` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121932) |
+| `route_detail` | `display ip routing-table verbose` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121932) |
+
+## `fortinet`
+
+| Dataset | Literal command | Reference |
+| --- | --- | --- |
+| `version` | `get system status` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121857) |
+| `interfaces` | `get system interface` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121857) |
+| `physical` | `get system interface physical` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121857) |
+| `bgp` | `get router info bgp summary` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121857) |
+| `arp` | `get system arp` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121857) |
+| `routes` | `get router info routing-table all` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121857) |
+
+## `paloalto_panos`
+
+| Dataset | Literal command | Reference |
+| --- | --- | --- |
+| `version` | `show system info` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121872) |
+| `management` | `show interface management` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121872) |
+| `arp` | `show arp all` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121872) |
+| `mac` | `show mac all` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121872) |
+| `bgp` | `show routing protocol bgp summary` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121872) |
+| `routes` | `show routing route` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121872) |
+
+## `aruba_aoscx`
+
+| Dataset | Literal command | Reference |
+| --- | --- | --- |
+| `version` | `show system` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121839) |
+| `interfaces` | `show interface` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121839) |
+| `stack` | `show vsf detail` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121839) |
+| `vlans` | `show vlan` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121839) |
+| `arp` | `show arp all-vrfs` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121839) |
+| `mac` | `show mac-address-table` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121839) |
+| `routes` | `show ip route all-vrfs` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121839) |
+| `ntp` | `show ntp associations` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121839) |
+
+## What was checked
+
+[NTC templates 9.1.0](https://github.com/networktocode/ntc-templates/tree/e60dae39a28d148253e751176bd3ff15e35bfd56/ntc_templates/templates) supply every row key. The test harness compares templates with the pinned upstream Git blobs and accepted rows with the [corresponding YAML](https://github.com/networktocode/ntc-templates/tree/e60dae39a28d148253e751176bd3ff15e35bfd56/tests). The IOS stack and module tables and Huawei VLAN table require multiple templates joined by their declared keys. The [index](https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/ntc_templates/templates/index) assigns an admin-named template to both forms of the IOS XR inventory command. Only the literal command in the table is sent.
+
+Each additional selection requires matching format evidence and nonempty records. A missing table has unknown coverage. No table completeness can be guaranteed from a parsed excerpt. Three of the new selections have only a contradictory full example. For these, the harness checks a separately identified first-record excerpt and rejects the full example. No totals are edited to make a test pass.
+
+| Upstream sample | Outcome |
+| --- | --- |
+| IOS power inline 6807-XL and 6880-X, EOS port-channel summary none, VRP eth-trunk2 | Empty expected record sets. No claim of positive coverage. |
+| NX-OS port-channel summary | 26 channels reported, 4 parsed. |
+| ASA show route | Invalid network or mask values in the expected data. |
+| VRP display VLAN | 3 in the banner, 5 parsed. |
+| VRP routing-table verbose ipv41 | 363 routes declared, 8 parsed. |
+| PAN-OS ARP and routing route | 5 versus 4 and 98 versus 28. Separate one-row excerpts also checked. |
+| AOS-CX MAC table | 5 versus 6, including a port-access-security row. Counting semantics unconfirmed. A separate excerpt was checked. |
+
+EOS uses the [in-use flag](https://www.arista.com/assets/data/docs/Manuals/EOS-4.17.2F-Manual.pdf#page=562) for port-channel counts. Some multi-section outputs lack per-row context in the NTC templates. RelayMap rejects multiple routing contexts in FortiGate and PAN-OS transcripts whose rows do not retain that distinction. Untagged routing scope remains unknown. A MAC entry does not imply physical attachment.
+
+## Reproduce
+
+The optional extended test takes a local NTC clone with commit `e60dae39a28d148253e751176bd3ff15e35bfd56` available and PyYAML installed. The second invocation also checks encrypted loopback SSH. All responses are simulated, and some fixtures come from variants of the corresponding command.
+
+```powershell
+python -m tests.test_profiles PATH_TO_NTC_CLONE
+python -m tests.test_profiles PATH_TO_NTC_CLONE --wire
+```

@@ -17,8 +17,8 @@ def neighbors(device):
             continue
         for row in result["rows"]:
             remote = row.get("neighbor_port_id") or row.get("neighbor_interface")
-            address = _ip(row.get("mgmt_address"))
-            reported = row.get("neighbor_name") or ""
+            address = _ip(row.get("mgmt_address")) or _ip(row.get("management_ip")) or _ip(row.get("management_ipv6"))
+            reported = row.get("neighbor_name") or row.get("neighbor") or ""
             yield {
                 "source": device["name"], "local_port": row.get("local_interface") or "",
                 "protocol": result["dataset"].upper(), "remote_port": remote or "",

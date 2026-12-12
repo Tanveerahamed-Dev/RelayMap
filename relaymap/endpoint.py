@@ -4,7 +4,7 @@ import ipaddress
 import re
 
 _MAC = re.compile(
-    r"[0-9a-f]{12}|(?:[0-9a-f]{4}\.){2}[0-9a-f]{4}|"
+    r"[0-9a-f]{12}|(?:[0-9a-f]{4}\.){2}[0-9a-f]{4}|(?:[0-9a-f]{4}-){2}[0-9a-f]{4}|"
     r"(?:[0-9a-f]{2}:){5}[0-9a-f]{2}|(?:[0-9a-f]{2}-){5}[0-9a-f]{2}",
     re.ASCII | re.IGNORECASE,
 )
@@ -48,7 +48,8 @@ def _observations(snapshot, dataset, gaps=None):
 
 def _ports(row):
     # NTC returns lists for IOS / EOS, a single string for NX-OS and Junos.
-    value = row.get("destination_port") or row.get("ports") or row.get("logical_interface")
+    value = (row.get("destination_port") or row.get("ports") or row.get("logical_interface")
+             or row.get("interface") or row.get("port"))
     if not value:
         return []
     return list(value) if isinstance(value, list) else [value]
@@ -65,7 +66,8 @@ def locate(snapshot, query: str) -> dict:
         if (row["ip_address"] if kind == "ipv4" else address) != target:
             continue
         arp.append({**source, "ip": row["ip_address"], "mac": address,
-                    "vrf": row.get("vrf") or None, "interface": row.get("interface") or None})
+                    "vrf": row.get("vrf") or row.get("vpn_instance") or None,
+                    "interface": row.get("interface") or row.get("port_id") or None})
         if address:
             candidates.add(address)
         else:

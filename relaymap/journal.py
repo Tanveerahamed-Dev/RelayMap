@@ -1,0 +1,161 @@
+"""Verify v2 acquisition journals against inventory, wire captures and parser output."""
+
+import re
+from datetime import datetime
+
+from .acquire import digest, interpret, selected, setup_error, status
+from .inventory import API_PROFILES, PAGING, read_file
+from .transport import TransportError
+from .vendor_api import Reply, decode, receipt
+
+OFFLINE = {"files", "toolkit"}
+LIVE = {"ssh", *API_PROFILES}
+STAGES = {"initialize", "known_hosts", "socket", "connect", "negotiation", "host_key",
+          "authentication", "shell", "prompt", "paging", "dispatch", "request", "response",
+          "tls", "envelope", "identification", "skipped", "finished", "offline"}
+DELIVERY = {"not_sent", "sent", "uncertain", "offline"}
+
+
+def require(test, message="invalid session journal"):
+    if not test:
+        raise ValueError(message)
+
+
+def _time(value):
+    return isinstance(value, str) and datetime.fromisoformat(value).utcoffset() is not None
+
+
+def _duration(ms):
+    return type(ms) is int and ms >= 0
+
+
+def _error(value):
+    return isinstance(value, str) and value != "ok" and re.fullmatch("[a-z_]{1,60}", value)
+
+
+def _body(raw, name, expected, limit):
+    body = read_file(raw / name, limit)
+    require(digest(body) == expected, "response digest mismatch")
+    return body
+
+
+def _session(audit, device, offline, original, raw, i, limit):
+    require(set(audit) == {"mode", "attempted", "authenticated", "stage", "error", "login_ms", "setup"})
+    require(audit["mode"] == (original if offline else device.transport))
+    require(audit["stage"] in STAGES and type(audit["attempted"]) is bool
+            and type(audit["authenticated"]) is bool)
+    require(not audit["authenticated"] or audit["attempted"])
+    require(audit["error"] is None or _error(audit["error"]))
+    require(audit["login_ms"] is None or _duration(audit["login_ms"]))
+    if offline or audit["stage"] == "skipped":
+        require(not audit["attempted"] and not audit["authenticated"] and audit["setup"] is None
+                and audit["login_ms"] is None)
+    else:
+        require(audit["stage"] != "offline")
+    setup = audit["setup"]
+    if setup is not None:
+        require(device.disable_paging and audit["authenticated"] and set(setup) == {
+            "command", "sha256", "elapsed_ms", "delivery"})
+        require(setup["command"] == PAGING[device.platform] and _duration(setup["elapsed_ms"])
+                and setup["delivery"] in DELIVERY - {"offline"})
+        if setup["sha256"] is not None:
+            body = _body(raw, f"{i}-paging.bin", setup["sha256"], limit)
+            problem = setup_error(device.platform, body)
+            require(setup["delivery"] == "sent")
+            if problem:
+                require(audit["error"] == problem and audit["stage"] == "paging")
+            else:
+                require(audit["stage"] != "paging")
+        else:
+            require(audit["stage"] == "paging" and _error(audit["error"]))
+
+
+def _envelope(raw, i, limit, device, row, text):
+    meta = row["api"]
+    require(isinstance(meta, dict) and set(meta) == {"request_id", "request_sha256", "response_sha256"})
+    key = row["dataset"]
+    packet = _body(raw, f"{i}-{key}.json", meta["response_sha256"], limit)
+    req_id = meta["request_id"]
+    try:
+        reply = Reply(decode(device.transport, key, req_id, packet), packet, req_id)
+        require(reply.body == text and receipt(device.transport, key, reply) == meta,
+                "API text or request mismatch")
+    except TransportError:
+        raise ValueError("invalid API response evidence") from None
+
+
+def reconstruct(raw, i, device, plan, record):
+    """Reparse from the declared profile. Never trust a saved auto-detection result."""
+    original = plan.get("original_source", plan["source"])
+    offline = original in OFFLINE
+    audit = record["session"]
+    limit = plan["max_bytes"]
+    _session(audit, device, offline, original, raw, i, limit)
+    spec = device.record()
+    require(set(record) == set(spec) | {"declared_platform", "started", "finished", "depth",
+                                        "session", "elapsed_ms", "status", "results"}
+            and record["declared_platform"] == spec["platform"]
+            and all(record[k] == v for k, v in spec.items() if k != "platform")
+            and [r["dataset"] for r in record["results"]] == list(device.datasets),
+            "journal does not match plan")
+    if record["depth"] is None:
+        require(audit["stage"] == "skipped" and audit["error"] in {"interrupted", "not_observed"})
+        require(all(record[k] is None for k in ("started", "finished", "elapsed_ms")))
+        if audit["error"] == "interrupted":
+            require(plan["source"] == "recovery")
+    else:
+        require(type(record["depth"]) is int and 0 <= record["depth"] < len(plan["inventory"]))
+        require(device.seed == (record["depth"] == 0) and _duration(record["elapsed_ms"])
+                and _time(record["started"]) and _time(record["finished"]) and audit["stage"] != "skipped")
+    effective = device.platform
+    gap = audit["error"] if audit["stage"] == "skipped" else None
+    for row in record["results"]:
+        key = row["dataset"]
+        require(set(row) == {"dataset", "command", "status", "error", "captured", "sha256",
+                             "delivery", "phase", "api", "http_status", "elapsed_ms"})
+        require(row["command"] == selected(effective, key), "command does not match catalog")
+        how, phase = row["delivery"], row["phase"]
+        require(how in DELIVERY and phase in STAGES | {"parsed", "rejected", "parse", "file"})
+        api = not offline and device.transport in API_PROFILES
+        if row["http_status"] is not None:
+            require(api and type(row["http_status"]) is int and 100 <= row["http_status"] < 1000)
+        if phase == "skipped":
+            require(how == "not_sent" and row["captured"] is None and row["elapsed_ms"] is None
+                    and row["http_status"] is None and row["error"] == (gap or audit["error"]))
+            require(row["sha256"] is None and row["api"] is None)
+        else:
+            require(not gap and _time(row["captured"]) and _duration(row["elapsed_ms"]))
+            require(offline == (how == "offline"))
+            if not offline:
+                require(not device.disable_paging or (audit["setup"] and audit["stage"] != "paging"))
+                if how in {"sent", "uncertain"}:
+                    require(audit["attempted"] and (api or audit["authenticated"]))
+        if row["sha256"] is not None:
+            body = _body(raw, f"{i}-{key}.bin", row["sha256"], limit)
+            require(how in {"sent", "offline"})
+            if api:
+                require(row["http_status"] == 200 and audit["authenticated"])
+                _envelope(raw, i, limit, device, row, body)
+            else:
+                require(row["api"] is None)
+            effective, rows, error = interpret(device, effective, key, body)
+            expected_phase = "rejected" if error == "command_rejected" else "parse" if error else "parsed"
+            require(row["error"] == error and row["status"] == ("failed" if error else "ok")
+                    and phase == expected_phase, "parse status changed")
+        else:
+            rows = []
+            require(row["api"] is None and _error(row["error"])
+                    and row["status"] == ("skipped" if how == "not_sent" else "failed")
+                    and phase not in {"parsed", "parse", "rejected"}, "missing command evidence")
+            if phase != "skipped" and not offline:
+                require(audit["error"] == row["error"] and phase == audit["stage"])
+                gap = "session_aborted"
+            if phase == "skipped":
+                gap = row["error"]
+        if (key == "version" and phase != "skipped" and row["error"]
+                and (device.platform == "auto" or device.confirm_platform)):
+            gap = "identification_failed"
+        row["rows"] = rows
+    require(effective == record["platform"] and status(record["results"]) == record["status"],
+            "device status mismatch")
+    return record

@@ -4,6 +4,8 @@ import ipaddress
 import json
 from collections import Counter
 
+from .routing import prefix, route_table
+
 
 def _rows(result):
     return Counter(json.dumps(row, sort_keys=True, separators=(",", ":")) for row in result["rows"])
@@ -57,11 +59,11 @@ def lookup(snapshot, device_name, address, vrf=None):
     device = next((d for d in snapshot["devices"] if d["name"] == device_name), None)
     if device is None:
         raise ValueError("unknown device")
-    routes = next((r for r in device["results"] if r["dataset"] == "routes"), None)
+    routes = route_table(device)
     result = {"device": device_name, "address": str(target), "snapshot": snapshot["id"]}
     if _state(routes) != "ok":
         return {**result, "status": "unknown", "reason": _state(routes)}
-    scopes = {row["vrf"] for row in routes["rows"]}
+    scopes = {row.get("vrf") for row in routes["rows"]}
     if vrf is None and len(scopes) != 1:
         return {**result, "status": "unknown", "reason": "select_vrf", "choices": sorted(scopes)}
     scope = vrf if vrf is not None else next(iter(scopes))
@@ -70,9 +72,9 @@ def lookup(snapshot, device_name, address, vrf=None):
         return {**result, "status": "unknown", "reason": "vrf_not_captured"}
     best, matches = -1, []
     for row in routes["rows"]:
-        if row["vrf"] != scope:
+        if row.get("vrf") != scope:
             continue
-        network = ipaddress.IPv4Network((row["network"], int(row["prefix_length"])))
+        network = prefix(device["platform"], row)
         if target in network and network.prefixlen >= best:
             if network.prefixlen > best:
                 best, matches = network.prefixlen, []

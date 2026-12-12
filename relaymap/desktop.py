@@ -14,9 +14,10 @@ from datetime import datetime
 from importlib.metadata import files
 from pathlib import Path
 
-from .engine import SSH, Files, digest, run, verify
+from .engine import SSH, Files, Network, digest, run, verify
 from .inventory import Device, inventory, read_file, read_json
 from .storage import local_folder
+from .transport import PINS_LIMIT
 
 try:
     import tkinter as tk
@@ -25,12 +26,12 @@ except ImportError:
     tk = None
 
 
-DEMO, RAW, TOOLKIT, LIVE = "Campus demo", "Response files", "Cisco toolkit", "Live SSH"
+DEMO, RAW, TOOLKIT, LIVE = "Campus demo", "Response files", "Cisco toolkit", "Live collection"
 MODES = {
     DEMO: ("Four simulated switches. One deliberately missing capture. No network access.", "Run demo"),
     RAW: ("Choose the parent of the device folders containing dataset text files.", "Import files"),
     TOOLKIT: ("Select the parent of the indexed Cisco device folders. Original hashes are required.", "Import archive"),
-    LIVE: ("Review the exact devices and commands before connecting. SSH requires trusted host keys.", "Review SSH plan"),
+    LIVE: ("Review commands before connecting. SSH requires known hosts. HTTPS uses system trust unless you select a CA.", "Review plan"),
 }
 BLUE, NAVY, MUTED, PALE = "#165acb", "#12274a", "#52647e", "#eaf2ff"
 FONT = ("Segoe UI", 10)
@@ -40,9 +41,11 @@ FONT = ("Segoe UI", 10)
 class Plan:
     mode: str
     devices: tuple[Device, ...]
-    source: Path
+    source: Path | None
     output: Path
     pins_digest: str = ""
+    ca_file: Path | None = None
+    ca_digest: str = ""
 
 
 def _source_demo():
@@ -69,31 +72,58 @@ def _copy_wheel_demo(target):
             output.write(payload)
 
 
-def prepare(mode, config, source, destination, *, demo_path=None):
+def prepare(mode, config, source, destination, ca_file=None, *, demo_path=None):
     if mode not in MODES or not destination:
         raise ValueError
     if mode == DEMO:
         demo = demo_path or _source_demo()
         config, source = demo / "inventory.json", demo / "responses"
-    if not config or not source:
+    if not config or not source and mode != LIVE:
         raise ValueError
     devices = tuple(inventory(read_json(Path(config))))
     if mode == TOOLKIT and any(d.platform not in {"cisco_ios", "cisco_nxos"} for d in devices):
         raise ValueError
-    path = Path(source)
-    pins = digest(read_file(path, 1 << 20)) if mode == LIVE else ""
-    if mode != LIVE:
+    path = Path(source) if source else None
+    pins, ca_digest, ca = "", "", None
+    if mode == LIVE:
+        if any(d.transport == "ssh" for d in devices):
+            if not path:
+                raise ValueError("missing trusted host keys")
+            pins = digest(read_file(path, PINS_LIMIT))
+        else:
+            path = None
+        if ca_file and any(d.transport != "ssh" for d in devices):
+            ca = Path(ca_file)
+            ca_digest = digest(read_file(ca, 4 << 20))
+    else:
         path = local_folder(path, strict=True)
     name = datetime.now().strftime("RelayMap-%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:8]
-    return Plan(mode, devices, path, local_folder(destination, strict=True) / name, pins)
+    return Plan(mode, devices, path, local_folder(destination, strict=True) / name, pins, ca, ca_digest)
 
 
 def preview(plan):
     lines = []
+    if any(d.transport != "ssh" for d in plan.devices):
+        lines.append("TLS trust • " + (plan.ca_file.name if plan.ca_file else "system root certificates"))
+    if any("version" in d.datasets and d.platform in ("auto", "cisco_nxos") for d in plan.devices):
+        lines.append("Review Nexus 9000 7.0(3)I7(4) targets. The version command may hang on this release.")
     for device in plan.devices:
         label = "seed" if device.seed else "only if observed"
-        lines.append(f"{device.name}   {device.host}   port {device.port}   {device.platform}   {label}")
+        plan_entry = device.preview()
+        lines.append(f"{device.name}   {device.host}   port {device.port}   {device.platform}   {label}   {device.transport}")
+        if "https_post" in plan_entry:
+            lines.append("    HTTPS POST " + plan_entry["https_post"] + " once per command")
+        if device.disable_paging:
+            lines.append("    Session setup • " + plan_entry["session_setup"])
+            if device.platform == "juniper_junos":
+                lines.append("    Junos also disables restart-on-upgrade for this session.")
+        if device.confirm_platform:
+            lines.append("    Stop after the first command unless the profile is confirmed.")
         lines.extend("    " + command for command in device.commands.values())
+        for profile, branch in plan_entry.get("after_identification", {}).items():
+            if branch:
+                lines.append("    Only for " + profile)
+                lines.extend("        " + command for command in branch.values())
         lines.append("")
     return "\n".join(lines)
 
@@ -113,10 +143,18 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
                     events.put(("review", plan))
                     return
             if plan.mode == LIVE:
-                error = "SSH was not started. Check the account and trusted host keys."
-                if not credentials or not all(credentials) or digest(read_file(plan.source, 1 << 20)) != plan.pins_digest:
+                error = "Connection cancelled. Check the account, known hosts and certificate bundle."
+                if (not credentials or not all(credentials)
+                        or plan.source and digest(read_file(plan.source, PINS_LIMIT)) != plan.pins_digest
+                        or plan.ca_file and digest(read_file(plan.ca_file, 4 << 20)) != plan.ca_digest):
                     raise ValueError
-                source = SSH(*credentials, plan.source, 20)
+                if any(d.transport != "ssh" for d in plan.devices):
+                    source = Network(*credentials, plan.source, 20, ca_file=plan.ca_file)
+                else:
+                    source = SSH(*credentials, plan.source, 20)
+                if (source.mode in {"network", "ssh"} and
+                        (source.ca_digest != plan.ca_digest or source.pins_digest != plan.pins_digest)):
+                    raise ValueError("trust input changed")
             else:
                 source = Files(plan.source, plan.mode == TOOLKIT)
             if stop.is_set():
@@ -189,7 +227,7 @@ def approve(root, plan):
             self.result = (self.user.get().strip(), self.secret.get())
             self.secret.delete(0, "end")
 
-    dialog = Review(root, title="Review live SSH collection")
+    dialog = Review(root, title="Review live collection")
     credentials, dialog.result = dialog.result, None
     return credentials
 
@@ -223,24 +261,24 @@ class Desktop:
             self.tabs[name] = button
         self.info = tk.Label(frame, bg="white", fg=MUTED, wraplength=590, justify="left")
         self.info.grid(row=2, columnspan=3, sticky="w", pady=(2, 12))
-        self.values = {key: tk.StringVar(root) for key in ("inventory", RAW, TOOLKIT, LIVE, "out")}
+        self.values = {key: tk.StringVar(root) for key in ("inventory", RAW, TOOLKIT, LIVE, "ca", "out")}
         self.values["out"].set(str(Path.home()))
         self.fields = []
-        for i in range(3):
+        for i in range(4):
             widgets = (tk.Label(frame, bg="white", fg=NAVY, anchor="w"),
                        ttk.Entry(frame, state="readonly", width=47), ttk.Button(frame, text="Browse…"))
             for j, widget in enumerate(widgets):
                 widget.grid(row=3 + i, column=j, sticky="ew", pady=5, padx=6 if j == 1 else 0)
             self.fields.append(widgets)
         tk.Label(frame, text="Each run creates a new folder with raw responses. Keep this location private.",
-                 bg="white", fg=MUTED).grid(row=6, columnspan=3, sticky="w", pady=(4, 16))
+                 bg="white", fg=MUTED).grid(row=7, columnspan=3, sticky="w", pady=(4, 16))
         self.gauge = ttk.Progressbar(frame)
-        self.gauge.grid(row=7, columnspan=3, sticky="ew")
+        self.gauge.grid(row=8, columnspan=3, sticky="ew")
         self.status = tk.Label(frame, fg=NAVY, bg="white", justify="left", wraplength=400, anchor="w")
-        self.status.grid(row=8, columnspan=2, sticky="w", pady=(14, 0))
+        self.status.grid(row=9, columnspan=2, sticky="w", pady=(14, 0))
         self.action = tk.Button(frame, bg=BLUE, fg="white", activebackground=NAVY,
                                 activeforeground="white", relief="flat", padx=14, pady=8, command=self.start)
-        self.action.grid(row=8, column=2, sticky="e", pady=(14, 0))
+        self.action.grid(row=9, column=2, sticky="e", pady=(14, 0))
         self.select(DEMO)
 
     def select(self, mode):
@@ -251,9 +289,10 @@ class Desktop:
         self.status.configure(text="Ready for review" if mode == LIVE else "Offline  ·  Ready")
         self.gauge.configure(value=0)
         self.action.configure(text=MODES[mode][1])
-        for key, title, widgets in zip(("inventory", mode, "out"),
-                ("Inventory JSON", "Known hosts" if mode == LIVE else "Input folder", "Save under"), self.fields):
-            if mode == DEMO and key != "out":
+        for key, title, widgets in zip(("inventory", mode, "ca", "out"),
+                ("Inventory JSON", "SSH known hosts" if mode == LIVE else "Input folder",
+                 "HTTPS CA (optional)", "Save under"), self.fields, strict=True):
+            if (mode == DEMO and key != "out") or (mode != LIVE and key == "ca"):
                 for widget in widgets:
                     widget.grid_remove()
                 continue
@@ -261,11 +300,11 @@ class Desktop:
                 widget.grid()
             label, entry, button = widgets
             label.configure(text=title)
-            entry.configure(textvariable=self.values[key])
+            entry.configure(textvariable=self.values[key], state="normal" if key == "ca" else "readonly")
             button.configure(command=lambda k=key: self.pick(k))
 
     def pick(self, key):
-        if key in ("inventory", LIVE):
+        if key in ("inventory", LIVE, "ca"):
             path = filedialog.askopenfilename(parent=self.root)
         else:
             path = filedialog.askdirectory(parent=self.root, mustexist=True)
@@ -293,7 +332,7 @@ class Desktop:
         self.status.configure(text="Checking local files…")
         self.gauge.configure(value=0)
         request = (self.mode, self.values["inventory"].get(), self.values.get(self.mode, self.values["out"]).get(),
-                   self.values["out"].get())
+                   self.values["out"].get(), self.values["ca"].get())
         self.launch(request=request, existing=existing)
 
     def launch(self, **kwargs):
@@ -317,7 +356,7 @@ class Desktop:
                 credentials = approve(self.root, data)
                 if not credentials:
                     return self.finish("Cancelled before connection.")
-                self.status.configure(text="Collecting over SSH…")
+                self.status.configure(text="Collecting the reviewed inventory…")
                 return self.launch(plan=data, credentials=credentials)
             if kind == "verified":
                 folder, ok, total = data

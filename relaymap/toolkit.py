@@ -5,7 +5,7 @@ import json
 import re
 from pathlib import Path
 
-from .catalog import CATALOG
+from .catalog import COMMANDS
 from .storage import local_folder, local_read
 
 _METADATA_LIMIT = 1024 * 1024
@@ -116,7 +116,7 @@ def load_toolkit(folder: Path, platform: str, commands: dict[str, str],
     _require(platform in _PLATFORMS, "unsupported_platform")
     _require(type(max_bytes) is int and max_bytes > 0, "invalid_limit")
     _require(isinstance(commands, dict) and all(
-        key in CATALOG[platform] and cmd == CATALOG[platform][key]
+        key in COMMANDS[platform] and cmd == COMMANDS[platform][key]
         for key, cmd in commands.items()), "unapproved_toolkit_command")
     try:
         try:

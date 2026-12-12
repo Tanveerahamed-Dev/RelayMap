@@ -4,7 +4,7 @@ Unpack the whole folder. Keep `RelayMap.exe`, `RelayMap-CLI.exe` and `_internal`
 
 - **RelayMap.exe** starts the operator window in offline demo mode. Pick a local output directory and click **Run demo**. The app creates a new subfolder, verifies the results, and opens the local HTML in your default browser. The simulated campus deliberately has one missing file.
 - **Open snapshot** verifies an existing run before opening its report. Keep the plan, journals, raw files, snapshot, checksum and report together.
-- **Live SSH** requires an [inventory](../README.md#collect-over-ssh), a trusted known-hosts file and a local output directory. Review the devices and literal commands. Credentials are requested for that run only. Clicking **Connect and collect** starts connections.
+- **Live collection** requires a [reviewed inventory](../README.md#collect-over-ssh) and a local output directory. SSH requires trusted host keys. [Vendor APIs](../docs/vendor-api.md) verify TLS certificates. Review the devices and literal commands. Credentials are requested for that run only. Clicking **Connect and collect** starts connections.
 - **RelayMap-CLI.exe** accepts the same arguments as `relaymap` in the [CLI guide](../README.md). It also supports `--check-desktop`, which checks the packaged libraries, templates, hidden Tk window and simulated snapshot. Exit code 0 indicates that check passed.
 
 ## Build a portable folder
@@ -21,6 +21,6 @@ uv pip install --python $python pyinstaller==6.22.3
 .\dist\RelayMap\RelayMap-CLI.exe --check-desktop
 ```
 
-The spec takes the public demo from `examples/demo`. Keep this folder free of private files. The unsigned executables share a runtime and the 38 selected templates. This build does not imply code signing, hardware qualification or validation on another Windows host.
+The spec takes the public demo from `examples/demo`. Keep this folder free of private files. The unsigned executables share a runtime and 131 selected template resources. This build does not imply code signing, hardware qualification or validation on another Windows host.
 
 The source launcher can also run with `uv run --locked python -m relaymap.desktop` if the selected interpreter has Tk. The CLI works without Tk.

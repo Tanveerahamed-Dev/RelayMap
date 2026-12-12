@@ -1,7 +1,8 @@
-"""One pinned SSH shell per device. Device commands come only from the caller."""
+"""One host-key-pinned, non-escalating SSH shell per inventory device."""
 
 import base64
 import hmac
+import io
 import ipaddress
 import logging
 import re
@@ -10,6 +11,9 @@ import threading
 import time
 from contextlib import contextmanager, suppress
 from pathlib import Path
+
+from .catalog import COMMANDS, PAGER
+from .inventory import PAGING, read_file
 
 
 class TransportError(Exception):
@@ -22,9 +26,10 @@ class TransportError(Exception):
 
 # Interactive CLI framing is a heuristic. Require the same final, isolated prompt
 # as the login exchange, then wait for silence. No probing or pagination keys.
-_PROMPT = re.compile(rb"[A-Za-z0-9_][A-Za-z0-9_./:@-]{0,190}[#>]")
-_PAGER = re.compile(rb"--[ \t]{0,8}more[ \t]{0,8}--", re.IGNORECASE)
+_PROMPT = re.compile(rb"(?:[A-Za-z0-9_][A-Za-z0-9_./:@-]{0,190} ?[#>]|<[A-Za-z0-9_.:/-]{1,190}>)")
 _QUIET = 0.1
+PINS_LIMIT = 8 << 20
+_APPROVED = frozenset(PAGING.values()).union(*(c.values() for c in COMMANDS.values()))
 _LOG = logging.getLogger(__name__ + ".wire")
 _LOG.addHandler(logging.NullHandler())
 _LOG.propagate = False
@@ -34,7 +39,8 @@ def _pins(ssh, filename, target):
     """Only exact IP or hashed IP pins. Reject markers and conflicting keys."""
     pins = {}
     try:
-        with Path(filename).open(encoding="utf-8-sig") as stream:
+        snapshot = filename if isinstance(filename, bytes) else read_file(Path(filename), PINS_LIMIT)
+        with io.TextIOWrapper(io.BytesIO(snapshot), encoding="utf-8-sig") as stream:
             for line in stream:
                 fields = line.split()
                 if not fields or fields[0].startswith("#"):
@@ -90,7 +96,7 @@ def _read(channel, limit, deadline, expected=None):
             raise TransportError("disconnected")
         if len(data) + len(part) > limit:
             raise TransportError("output_limit")
-        if _PAGER.search(data[-32:] + part):
+        if PAGER.search(data[-32:] + part):
             raise TransportError("pager")
         data.extend(part)
 
@@ -104,7 +110,8 @@ def _abort(sock):
 class SSHSession:
     """Single-use, single-threaded. Timeout and wire byte limit apply per exchange."""
 
-    def __init__(self, host, port, username, password, known_hosts, timeout, max_bytes):
+    def __init__(self, host, port, username, password, known_hosts, timeout, max_bytes,
+                 *, login_timeout=None):
         try:
             addr = ipaddress.ip_address(host)
         except ValueError:
@@ -121,14 +128,21 @@ class SSHSession:
         self.host, self.port, self.username = str(addr), port, username
         self._password, self._known_hosts = password, known_hosts
         self._timeout, self._limit = timeout, max_bytes
+        self._login_timeout = self._timeout if login_timeout is None else login_timeout
+        if type(self._login_timeout) not in (float, int) or not 0 < self._login_timeout <= 86400:
+            raise TransportError("invalid_settings")
         self._family = socket.AF_INET if addr.version == 4 else socket.AF_INET6
         self._sock = self._transport = self._channel = None
+        self.stage = "initialize"
+        self.attempted = self.authenticated = False
+        self.sent = "not_sent"
 
     @contextmanager
-    def _bounded(self):
+    def _bounded(self, seconds=None):
         # Paramiko 4 Channel.get_pty/invoke_shell wait for an event without
         # consulting channel.settimeout. Interrupt the socket on a hard deadline.
-        deadline = time.monotonic() + self._timeout
+        seconds = self._timeout if seconds is None else seconds
+        deadline = time.monotonic() + seconds
         expired = threading.Event()
         sock = self._sock
 
@@ -137,7 +151,7 @@ class SSHSession:
             expired.set()
             _abort(sock)
 
-        alarm = threading.Timer(self._timeout, expire)
+        alarm = threading.Timer(seconds, expire)
         alarm.daemon = True
         alarm.start()
         try:
@@ -174,17 +188,22 @@ class SSHSession:
             raise TransportError("session_closed")
         password, self._password = self._password, None
         target = self.host if self.port == 22 else f"[{self.host}]:{self.port}"
+        self.stage = "known_hosts"
         pins = _pins(ssh, self._known_hosts, target)
+        self.stage = "socket"
         try:
             self._sock = socket.socket(self._family, socket.SOCK_STREAM)
         except OSError:
             raise TransportError("socket_error") from None
-        with self._bounded() as deadline:
-            self._sock.settimeout(self._timeout)
+        with self._bounded(self._login_timeout) as deadline:
+            self._sock.settimeout(self._login_timeout)
+            self.stage = "connect"
+            self.attempted = True
             self._sock.connect((self.host, self.port))
+            self.stage = "negotiation"
             t = self._transport = ssh.Transport(self._sock)
             t.set_log_channel(_LOG.name)
-            t.banner_timeout = t.auth_timeout = self._timeout
+            t.banner_timeout = t.auth_timeout = self._login_timeout
             options = t.get_security_options()
             options.key_types = tuple(sorted(
                 options.key_types,
@@ -192,32 +211,44 @@ class SSHSession:
                     k.startswith("rsa-sha2-") and "ssh-rsa" in pins
                 ),
             ))
-            t.start_client(timeout=self._timeout)
+            t.start_client(timeout=self._login_timeout)
+            self.stage = "host_key"
             key = t.get_remote_server_key()
             if pins.get(key.get_name()) != key:
                 raise TransportError("host_key_mismatch")
+            self.stage = "authentication"
             t.auth_password(self.username, password, fallback=False)
             if not t.is_authenticated():
                 raise TransportError("authentication_failed")
-            channel = self._channel = t.open_session(timeout=self._timeout)
+            self.authenticated = True
+            self.stage = "shell"
+            channel = self._channel = t.open_session(timeout=self._login_timeout)
             channel.set_combine_stderr(True)
             channel.get_pty(width=256, height=1000)
             channel.invoke_shell()
+            self.stage = "prompt"
             self._prompt, _ = _read(channel, self._limit, deadline)
+        self.stage = "ready"
         return self
 
     def run(self, command: str) -> bytes:
         """Send one caller-approved line. The collection plan owns authorization."""
+        self.sent = "not_sent"
         if self._channel is None:
             raise TransportError("session_closed")
+        self.stage = "dispatch"
         with self._bounded() as deadline:
-            if not isinstance(command, str) or not re.fullmatch(r"[!-~][ -~]{0,249}", command):
+            if (not isinstance(command, str) or command not in _APPROVED
+                    or not re.fullmatch(r"[!-~][ -~]{0,249}", command)):
                 raise TransportError("invalid_command")
             wire = command.encode("ascii")
             if self._channel.recv_ready():
                 raise TransportError("unexpected_output")
             self._channel.settimeout(self._timeout)
+            self.sent = "uncertain"
             self._channel.sendall(wire + b"\n")
+            self.sent = "sent"
+            self.stage = "response"
             _, body = _read(self._channel, self._limit, deadline, self._prompt)
             # Remove only an exact first-line echo. Preserve response spacing,
             # undecodable bytes, and line endings for independent replay.

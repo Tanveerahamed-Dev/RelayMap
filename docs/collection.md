@@ -7,16 +7,18 @@ The [IP Fabric discovery overview](https://docs.ipfabric.io/main/overview/How_Di
 ## Inside a run
 
 1. Validate every device before opening a session. Reject duplicate names or addresses, unknown fields, unsupported platform and dataset pairs, nonliteral hosts and invalid ports. Print the plan with `relaymap plan INVENTORY`.
-2. Process seeds concurrently. One device's commands run sequentially in inventory order. Store received response body bytes after removing the matching prompt and exact leading command echo. No general terminal cleaning runs on the stored bytes.
-3. Apply the selected template and format checks. Preserve original lowercase template keys, lists and missing values. A parser refusal retains the response digest and leaves no parsed rows. A failed exchange without a complete response has no body digest. A session failure skips remaining work for that device.
+2. Process seeds concurrently. One device’s commands run sequentially in inventory order. [Session controls](sessions.md) and [optional HTTPS adapters](vendor-api.md) have separate evidence contracts. Store received response body bytes after removing the matching prompt and exact leading command echo. No general terminal cleaning runs on the stored bytes.
+3. Apply the selected template and format checks. Preserve original lowercase template keys, lists and missing values. A parser refusal retains the response digest and leaves no parsed rows. A failed exchange without a complete response has no body digest. An unsuccessful session setup marks all commands skipped. A fatal exchange skips remaining work for that device.
 4. Start another round only for newly observed management IPs present in the inventory. Unobserved non-seeds are skipped. Empty, missing and rejected responses cannot identify eligible peers.
 5. Save one journal per completed device. Build a snapshot in inventory order, compute directed LLDP/CDP observations, render the offline report and publish the checksum last. The order in the progress display follows device completion time.
-6. Before analysis, re-read the plan and journals, hash each saved response, reparse it and compare generated data. Report verification also checks the HTML bytes. Replay performs no SSH connections.
+6. Before analysis, re-read the plan and journals, hash each saved response, reparse it and compare generated data. Report verification also checks the HTML bytes. Replay makes no device connections.
 
 | File | Use |
 | --- | --- |
 | `plan.json` | Requested devices and datasets, source, parser versions and response limit |
 | `raw/<index>-<dataset>.bin` | Complete received body, possibly empty or unparsable. Zero-based inventory index |
+| `raw/<index>-<dataset>.json` | Validated vendor API response envelope, if applicable |
+| `raw/<index>-paging.bin` | Terminal setup response when requested and received |
 | `journal/<index>.json` | Completion record with command, status, time and digest per request |
 | `snapshot.json` | Materialized results, coverage, rows and directed observations |
 | `snapshot.sha256` | SHA-256 of the materialized snapshot |
@@ -59,8 +61,8 @@ uv run --isolated --no-project --with playwright python tests/check_report_brows
 
 | Check | Evidence and remaining limits |
 | --- | --- |
-| Encrypted SSH loopback | Each profile returned a sourced version and LLDP example through the interactive SSH transport. One Cisco simulation exercised five commands in sequence. Neither proves device compatibility. |
-| Parser corpus | 118 full examples matched the pinned YAML, 10 were deliberately refused, and two separate excerpts passed. The selected wrong-dataset checks rejected 1,106 combinations. See the [specific refusals](catalog.md#reproduce-the-corpus-check). |
+| Encrypted SSH loopback | Ten profiles returned 1,065 expected rows across 126 selections. The same NX-OS and EOS fixtures were also delivered over loopback HTTPS. Neither establishes device compatibility. |
+| Parser corpus | 355 full examples matched pinned YAML, 21 were refused, and five separate excerpts passed. Wrong-dataset checks rejected 5,960 combinations. See the [original cases](catalog.md#reproduce-the-corpus-check) and [extended cases](profiles.md#what-was-checked). |
 | Recovery and evidence | A simulated interruption during the final checksum write is recoverable. Altered response bytes, parsed rows, journals and HTML are rejected by replay. |
 | Offline report | Browser checks cover 1420 × 915 and 390 × 844 layouts, filtering, refocusing, LLDP and MAC evidence, and the missing capture. Only the local report file is requested. |
 
@@ -71,4 +73,4 @@ An earlier stalled-PTY test exposed a timeout misclassified as a disconnect. The
 - Validate prompt framing, terminal dimensions, authorization, paging and timeouts on the exact target releases. Prompt recognition and table completeness are heuristic.
 - Compare sanitized raw responses with the rows and directional links, including inconsistent counts and duplicate identities. A result describes the supplied evidence only.
 - Measure memory and disk on representative inventories. The current implementation holds parsed rows in memory and caps the serialized snapshot at 128 MiB. Maximum worker and inventory settings are input limits, not measured capacity.
-- Unimplemented areas include native vendor API collection, automatic platform detection, private appliance compatibility, distributed workers, broader technology and vendor coverage, scheduled service operation and end-to-end forwarding simulation.
+- Unimplemented areas include private appliance compatibility, non-CLI cloud API collectors, distributed workers, broader technology and vendor coverage, scheduled service operation and end-to-end forwarding simulation.

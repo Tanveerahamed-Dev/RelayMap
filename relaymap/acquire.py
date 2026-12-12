@@ -1,0 +1,210 @@
+"""One collection transaction. No network operation occurs during re-interpretation."""
+
+import hashlib
+import re
+import time
+from datetime import UTC, datetime
+
+from .catalog import COMMANDS, parse
+from .inventory import PAGING, identify, version_command
+from .transport import TransportError
+from .vendor_api import Reply, receipt
+
+
+def timestamp():
+    return datetime.now(UTC).isoformat(timespec="milliseconds")
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def elapsed(since):
+    return (time.monotonic_ns() - since) // 1_000_000
+
+
+def status(results):
+    ok = sum(r["status"] == "ok" for r in results)
+    return "complete" if ok == len(results) else "partial" if ok else "failed"
+
+
+def setup_error(platform, body):
+    # A silent prompt return on Cisco only means no rejection was seen.
+    if platform in {"cisco_ios", "cisco_nxos"} and not body.strip():
+        return None
+    if platform == "arista_eos" and body.strip() == b"Pagination disabled.":
+        return None
+    if platform == "juniper_junos" and re.fullmatch(rb"Screen length set to +0", body.strip()):
+        return None
+    return "unconfirmed_paging_setup"
+
+
+def interpret(device, platform, key, body):
+    """Return the effective platform and native NTC rows or an explicit gap."""
+    try:
+        if key == "version" and (device.platform == "auto" or device.confirm_platform):
+            detected = identify(body)
+            if device.platform == "auto":
+                platform = detected
+            elif detected != device.platform:
+                return platform, [], "platform_mismatch"
+        rows = parse(platform, key, body)
+    except ValueError as exc:
+        code = str(exc)
+        return platform, [], code if re.fullmatch("[a-z_]{1,60}", code) else "parse_error"
+    return platform, rows, None
+
+
+def selected(platform, key):
+    if platform == "auto":
+        return version_command() if key == "version" else None
+    return COMMANDS[platform][key]
+
+
+def _gap(platform, key, code):
+    return {"dataset": key, "command": selected(platform, key), "status": "skipped", "error": code,
+            "sha256": None, "rows": [], "captured": None, "elapsed_ms": None,
+            "delivery": "not_sent", "phase": "skipped", "api": None, "http_status": None}
+
+
+def _blank(mode):
+    return {"mode": mode, "attempted": False, "authenticated": False, "stage": "skipped",
+            "error": None, "login_ms": None, "setup": None}
+
+
+def uncollected(device, mode, reason):
+    return {**device.record(), "declared_platform": device.platform, "depth": None,
+            "started": None, "finished": None, "elapsed_ms": None, "status": "failed",
+            "session": {**_blank(mode), "error": reason},
+            "results": [_gap(device.platform, key, reason) for key in device.datasets]}
+
+
+def _commands(device, source, session, limit, stop, audit, save):
+    """Return timed responses from exactly one session or explicit file source."""
+    if session is None:
+        audit["stage"] = "offline"
+        start = time.monotonic_ns()
+        for key, value in source.collect(device, limit, stop):
+            if stop.is_set():
+                raise InterruptedError
+            yield key, value, "offline", "file", elapsed(start), None
+            start = time.monotonic_ns()
+        return
+
+    start = time.monotonic_ns()
+    current = None
+    try:
+        with session:
+            if device.transport == "ssh":
+                audit["login_ms"] = elapsed(start)
+            if device.disable_paging:
+                if stop.is_set():
+                    raise InterruptedError
+                start = time.monotonic_ns()
+                command = PAGING[device.platform]
+                setup = audit["setup"] = {"command": command, "sha256": None}
+                try:
+                    output = session.run(command)
+                finally:
+                    setup.update(elapsed_ms=elapsed(start), delivery=session.sent)
+                save("paging", output, "bin")
+                setup["sha256"] = digest(output)
+                problem = setup_error(device.platform, output)
+                if problem:
+                    raise TransportError(problem)
+            for key in device.datasets:
+                if stop.is_set():
+                    raise InterruptedError
+                current, start = key, time.monotonic_ns()
+                command = selected(audit.get("effective", device.platform), key)
+                if command is None:
+                    raise ValueError("platform unresolved before command")
+                reply = session.run(command if device.transport == "ssh" else key)
+                yield (key, reply, session.sent, "response", elapsed(start),
+                       getattr(session, "http_status", None))
+                current = None
+            audit["stage"] = "finished"
+    except TransportError as exc:
+        audit["error"] = exc.code
+        audit["stage"] = "paging" if audit["setup"] and current is None else session.stage
+        if audit["login_ms"] is None and device.transport == "ssh":
+            audit["login_ms"] = elapsed(start)
+        if current is not None:
+            yield (current, exc.code, session.sent, session.stage, elapsed(start),
+                   getattr(session, "http_status", None))
+    finally:
+        audit.update(attempted=session.attempted, authenticated=session.authenticated)
+
+
+def acquire(device, source, depth, limit, stop, save):
+    """A setup failure never becomes evidence that a dataset command was sent."""
+    if stop.is_set():
+        raise InterruptedError
+    offline = source.mode in {"files", "toolkit"}
+    mode = source.mode if offline else device.transport
+    if depth is None:
+        return uncollected(device, mode, "not_observed")
+    audit = _blank(mode)
+    record = {**device.record(), "declared_platform": device.platform,
+              "started": timestamp(), "depth": depth, "session": audit}
+    start = time.monotonic_ns()
+    platform = device.platform
+    results = []
+    skip = None
+    session = None
+    try:
+        session = None if offline else source.session(device, limit)
+    except TransportError as exc:
+        audit.update(error=exc.code, stage="initialize")
+        skip = exc.code
+    if not skip:
+        stream = _commands(device, source, session, limit, stop, audit, save)
+        try:
+            for key, response, delivery, phase, ms, http_status in stream:
+                if len(results) >= len(device.datasets) or key != device.datasets[len(results)]:
+                    raise ValueError("source departed from plan")
+                command = selected(platform, key)
+                captured = timestamp()
+                meta = sha = None
+                rows = []
+                if isinstance(response, Reply):
+                    save(key, response.envelope, "json")
+                    meta = receipt(mode, key, response)
+                    response = response.body
+                if isinstance(response, bytes):
+                    if len(response) > limit:
+                        raise ValueError("source exceeded byte limit")
+                    save(key, response, "bin")
+                    sha = digest(response)
+                    platform, rows, error = interpret(device, platform, key, response)
+                    audit["effective"] = platform
+                    if error == "command_rejected":
+                        phase = "rejected"
+                    elif error:
+                        phase = "parse"
+                    else:
+                        phase = "parsed"
+                else:
+                    error = response
+                state = "failed" if error else "ok"
+                if delivery == "not_sent":
+                    state = "skipped"
+                results.append({"dataset": key, "command": command, "status": state, "error": error,
+                                "sha256": sha, "captured": captured, "elapsed_ms": ms, "delivery": delivery,
+                                "phase": phase, "api": meta, "http_status": http_status, "rows": rows})
+                if key == "version" and (device.platform == "auto" or device.confirm_platform) and error:
+                    skip = "identification_failed"
+                    if audit["error"] is None:
+                        audit.update(error=error, stage="identification")
+                    break
+        finally:
+            stream.close()
+    audit.pop("effective", None)
+    if len(results) < len(device.datasets):
+        skip = skip or ("session_aborted" if results else audit["error"])
+        if not skip:
+            raise ValueError("source did not account for entire plan")
+        results.extend(_gap(platform, key, skip) for key in device.datasets[len(results):])
+    record.update(platform=platform, finished=timestamp(), elapsed_ms=elapsed(start),
+                  status=status(results), results=results)
+    return record

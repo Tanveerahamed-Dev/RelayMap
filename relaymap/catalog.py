@@ -9,6 +9,8 @@ from importlib.resources import files
 
 import textfsm
 
+from .profiles import DEFAULTS, EXTENDED, parse_table, resources
+
 # Only literal operational commands. Never interpolate device or inventory data.
 _CISCO = {
     "version": "show version",
@@ -48,6 +50,11 @@ CATALOG: dict[str, dict[str, str]] = {
     },
 }
 
+# CATALOG is the original four-profile default selection. Extra tables never
+# silently expand the plan for an existing inventory.
+COMMANDS = {name: {**CATALOG.get(name, {}), **extra} for name, extra in EXTENDED.items()}
+DEFAULT_DATASETS = {**{name: tuple(commands) for name, commands in CATALOG.items()}, **DEFAULTS}
+
 # NTC filenames do not always match the CLI spelling. Bind directly to packaged
 # resources, bypassing prefix matching, cwd searches and environment overrides.
 _TEMPLATE = {
@@ -55,6 +62,20 @@ _TEMPLATE = {
     ("cisco_ios", "vlans"): "show_vlan",
     ("cisco_nxos", "vlans"): "show_vlan",
 }
+
+
+def template_files(platform, dataset):
+    if dataset in EXTENDED[platform]:
+        return resources(platform, dataset)
+    stem = _TEMPLATE.get((platform, dataset), CATALOG[platform][dataset].replace(" ", "_"))
+    return (f"{platform}_{stem}.textfsm",)
+
+
+def all_templates():
+    return sorted({name for platform, entries in COMMANDS.items()
+                   for key in entries for name in template_files(platform, key)})
+
+
 _REQUIRED = {
     "version": ("hostname", "version"),
     "hostname": ("hostname", "fqdn"),
@@ -84,6 +105,7 @@ _PLATFORM_REQUIRED = {
 _REJECTION = re.compile(
     r"^[ \t]*(?:%|(?:error|invalid (?:command|input)|incomplete command|ambiguous command|"
     r"authorization failed|command authorization failed|permission denied|access denied|"
+    r"unknown command|syntax error|"
     r"(?:cdp|lldp) is not enabled)\b)", re.IGNORECASE | re.MULTILINE
 )
 _MAC = re.compile(r"[0-9a-fA-F]{4}\.[0-9a-fA-F]{4}\.[0-9a-fA-F]{4}")
@@ -92,9 +114,7 @@ _COLON_MAC = re.compile(r"(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}")
 
 @lru_cache(maxsize=64)
 def _template(platform: str, dataset: str) -> str:
-    command = CATALOG[platform][dataset]
-    stem = _TEMPLATE.get((platform, dataset), command.replace(" ", "_"))
-    resource = files("ntc_templates").joinpath("templates", f"{platform}_{stem}.textfsm")
+    resource = files("ntc_templates").joinpath("templates", template_files(platform, dataset)[0])
     return resource.read_text(encoding="utf-8")
 
 
@@ -264,11 +284,14 @@ def _verify_values(platform, dataset, rows):
                 raise ValueError
 
 
+PAGER = re.compile(rb"(?:--[ \t]{0,8}more[ \t]{0,8}--|---\(more\)---)", re.IGNORECASE)
+
+
 def parse(platform: str, dataset: str, body: bytes) -> list[dict[str, object]]:
     """Return original lower-case NTC keys. Errors are log-safe fixed codes."""
-    if not isinstance(platform, str) or platform not in CATALOG:
+    if not isinstance(platform, str) or platform not in COMMANDS:
         raise ValueError("unsupported_platform")
-    if not isinstance(dataset, str) or dataset not in CATALOG[platform]:
+    if not isinstance(dataset, str) or dataset not in COMMANDS[platform]:
         raise ValueError("unsupported_dataset")
     if not isinstance(body, bytes) or not body.strip():
         raise ValueError("empty_output")
@@ -276,14 +299,27 @@ def parse(platform: str, dataset: str, body: bytes) -> list[dict[str, object]]:
         text = body.decode("utf-8").replace("\r\r\n", "\n").replace("\r\n", "\n")
     except UnicodeError:
         raise ValueError("invalid_encoding") from None
-    if re.search(r"--[ \t]*more[ \t]*--", text, re.IGNORECASE):
+    if PAGER.search(body):
         raise ValueError("pager")
-    if _REJECTION.search(text):
+    if ((platform, dataset) == ("cisco_ios", "poe")
+            and text.strip() == "%No inline power card on switch"):
+        raise ValueError("feature_unavailable")
+    diagnostic = text
+    # Exact counter labels in the upstream transcripts, not CLI rejection lines.
+    if (platform, dataset) == ("cisco_xr", "bgp_neighbors"):
+        diagnostic = re.sub(r"^ +Error Code: [^\n]+$", "", text, flags=re.MULTILINE)
+    elif (platform, dataset) == ("aruba_aoscx", "interfaces"):
+        diagnostic = re.sub(r"^ +Error-control: (?:on|off) *$", "", text, flags=re.MULTILINE)
+    elif (platform, dataset) == ("huawei_vrp", "interfaces"):
+        diagnostic = re.sub(r"^ +Error: \d+ *$", "", text, flags=re.MULTILINE)
+    if _REJECTION.search(diagnostic):
         raise ValueError("command_rejected")
     if re.search(r"[\x00-\x08\x0b-\x1f\x7f]", text):
         raise ValueError("unsupported_control")
     if any(len(line) > 4096 for line in text.splitlines()):
         raise ValueError("line_too_long")
+    if dataset in EXTENDED[platform]:
+        return parse_table(platform, dataset, text)
 
     try:
         # A TextFSM instance retains parser state. Never share one across inputs.

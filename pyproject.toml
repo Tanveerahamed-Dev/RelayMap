@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "relaymap"
-version = "0.1.0"
+version = "0.2.0"
 description = "Evidence-backed network snapshot collection and offline replay"
 requires-python = ">=3.12"
 dependencies = ["paramiko==4.0.0", "ntc-templates==9.1.0", "textfsm==2.1.0"]

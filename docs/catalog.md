@@ -2,7 +2,7 @@
 
 Choose a platform in the inventory. Use `cisco_ios` for the tested IOS and IOS XE output formats. Each dataset selects one fixed command from [catalog.py](../relaymap/catalog.py). Inventory data cannot supply a command, an argument, a fallback or an API payload. RelayMap uses the same selection when replaying a file.
 
-These tables identify **38 platform and dataset combinations**. The identifiers in the first column are local to RelayMap. Column headings identify the selected profile. A dash means unsupported. Platform support depends on model, release, features and privileges. For example, the VLAN selection targets switches. No router-specific VLAN fallback is assumed.
+These tables document the **38 original defaults**. See [the complete extension table](profiles.md) for the other 88 choices. The identifiers in the first column are local to RelayMap. Column headings identify the selected profile. A dash means unsupported. Platform support depends on model, release, features and privileges. For example, the VLAN selection targets switches. No router-specific VLAN fallback is assumed.
 
 ## Cisco
 

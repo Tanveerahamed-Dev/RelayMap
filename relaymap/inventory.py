@@ -6,8 +6,21 @@ import re
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from .catalog import CATALOG
+from .catalog import COMMANDS, DEFAULT_DATASETS
 from .storage import local_folder, local_read
+
+# The auto profile is an explicit request for a common, sourced version probe.
+# Adding a profile to the CLI catalog never silently adds it to that decision.
+DETECTABLE = ("cisco_ios", "cisco_nxos", "arista_eos", "juniper_junos")
+SHARED = ("version", "inventory", "interfaces", "lldp", "vlans", "arp", "mac")
+API_PROFILES = {"nxapi": "cisco_nxos", "eapi": "arista_eos"}
+# Session-only commands require specific operator selection. See docs/sessions.md.
+PAGING = {
+    "cisco_ios": "terminal length 0",
+    "cisco_nxos": "terminal length 0",
+    "arista_eos": "terminal length 0",
+    "juniper_junos": "set cli screen-length 0",
+}
 
 
 def _unique(items):
@@ -57,13 +70,60 @@ class Device:
     datasets: tuple[str, ...]
     port: int = 22
     seed: bool = True
+    transport: str = "ssh"
+    disable_paging: bool = False
+    confirm_platform: bool = False
 
     @property
     def commands(self):
-        return {key: CATALOG[self.platform][key] for key in self.datasets}
+        if self.platform == "auto":
+            return {"version": version_command()}
+        return {key: COMMANDS[self.platform][key] for key in self.datasets}
 
     def record(self):
         return {**asdict(self), "datasets": list(self.datasets)}
+
+    def preview(self):
+        result = {**self.record(), "commands": self.commands}
+        if self.disable_paging:
+            result["session_setup"] = PAGING[self.platform]
+        if self.platform == "auto":
+            result["after_identification"] = {
+                p: {key: COMMANDS[p][key] for key in self.datasets[1:]} for p in DETECTABLE
+            }
+        if self.transport in API_PROFILES:
+            from .vendor_api import ENDPOINTS
+            result["https_post"] = ENDPOINTS[self.transport][0]
+        return result
+
+
+def version_command():
+    choices = {COMMANDS[p]["version"] for p in DETECTABLE}
+    if len(choices) != 1:
+        raise ValueError("version command differs between candidates")
+    return next(iter(choices))
+
+
+def identify(body):
+    """Classify a single approved version response. Never guess between matches."""
+    from .catalog import parse
+    matches = []
+    errors = set()
+    for candidate in DETECTABLE:
+        try:
+            parse(candidate, "version", body)
+        except ValueError as exc:
+            errors.add(str(exc))
+        else:
+            matches.append(candidate)
+    if not matches:
+        if len(errors) == 1 and errors <= {"empty_output", "invalid_encoding", "pager",
+                                           "command_rejected", "unsupported_control", "line_too_long"}:
+            raise ValueError(next(iter(errors)))
+        raise ValueError("unknown_platform")
+    if len(matches) != 1:
+        raise ValueError("ambiguous_platform")
+    return matches[0]
 
 
 def inventory(data) -> list[Device]:
@@ -77,7 +137,8 @@ def inventory(data) -> list[Device]:
     for row in items:
         required = {"name", "host", "platform"}
         if (not isinstance(row, dict) or not required <= row.keys()
-                or row.keys() - required - {"port", "datasets", "seed"}):
+                or row.keys() - required - {"port", "datasets", "seed", "transport",
+                                             "disable_paging", "confirm_platform"}):
             raise ValueError("invalid device fields")
         name, platform = row["name"], row["platform"]
         if (not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,95}", name)
@@ -88,17 +149,30 @@ def inventory(data) -> list[Device]:
             raise ValueError("duplicate device name or IP address")
         names.add(name.casefold())
         hosts.add(host)
-        if not isinstance(platform, str) or platform not in CATALOG:
+        if not isinstance(platform, str) or platform not in (*COMMANDS, "auto"):
             raise ValueError("unsupported platform")
-        datasets = row.get("datasets", list(CATALOG[platform]))
+        transport = row.get("transport", "ssh")
+        if (not isinstance(transport, str) or transport not in (*API_PROFILES, "ssh")
+                or transport in API_PROFILES and platform != API_PROFILES[transport]):
+            raise ValueError("unsupported transport for platform")
+        paging = row.get("disable_paging", False)
+        confirm = row.get("confirm_platform", False)
+        if type(paging) is not bool or (paging and (transport != "ssh" or platform not in PAGING)):
+            raise ValueError("paging control requires an explicit supported SSH platform")
+        if type(confirm) is not bool or (confirm and platform not in DETECTABLE):
+            raise ValueError("confirmation requires a known platform")
+        options = SHARED if platform == "auto" else COMMANDS[platform]
+        datasets = row.get("datasets", list(SHARED if platform == "auto" else DEFAULT_DATASETS[platform]))
         if (not isinstance(datasets, list) or not datasets
-                or any(not isinstance(k, str) or k not in CATALOG[platform] for k in datasets)
+                or any(not isinstance(k, str) or k not in options for k in datasets)
                 or len(set(datasets)) != len(datasets)):
             raise ValueError("invalid dataset selection")
-        port, seed = row.get("port", 22), row.get("seed", True)
+        if (platform == "auto" or confirm) and datasets[0] != "version":
+            raise ValueError("platform identification requires version first")
+        port, seed = row.get("port", 22 if transport == "ssh" else 443), row.get("seed", True)
         if type(port) is not int or not 1 <= port <= 65535 or type(seed) is not bool:
             raise ValueError("invalid port or seed")
-        devices.append(Device(name, host, platform, tuple(datasets), port, seed))
+        devices.append(Device(name, host, platform, tuple(datasets), port, seed, transport, paging, confirm))
     if not any(device.seed for device in devices):
         raise ValueError("at least one seed is required")
     return devices

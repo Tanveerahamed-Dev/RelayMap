@@ -10,18 +10,18 @@ from relaymap import cli, desktop
 def check_desktop():
     """Check the bundled Tk runtime and demo without opening a browser or connecting."""
     import tkinter as tk
+    from importlib.resources import files
 
     import paramiko
 
-    from relaymap.catalog import CATALOG, _template
+    from relaymap.catalog import all_templates
     from relaymap.engine import Files, run, verify
 
     if not paramiko.Transport:
         raise RuntimeError("Missing SSH transport")
-    for platform, commands in CATALOG.items():
-        for key in commands:
-            if "Value " not in _template(platform, key):
-                raise RuntimeError("Missing bundled template")
+    for name in all_templates():
+        if "Value " not in (files("ntc_templates") / "templates" / name).read_text(encoding="utf-8"):
+            raise RuntimeError("Missing bundled template")
 
     root = tk.Tk()
     root.withdraw()
