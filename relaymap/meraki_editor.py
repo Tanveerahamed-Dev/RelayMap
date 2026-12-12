@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 
+from . import meraki_network as additional
 from .inventory import read_json
 from .meraki_contract import (
     AVAILABILITY,
@@ -15,7 +16,7 @@ from .meraki_contract import (
     UPLINKS,
     parse_scope,
 )
-from .storage import local_folder
+from .storage import local_output
 
 LABELS = {
     DEVICES: "Assigned devices (required)",
@@ -25,6 +26,7 @@ LABELS = {
     PORTS: "Port configuration",
     STATUSES: "Port status",
     NEIGHBORS: "Neighbor reports",
+    **additional.LABELS,
 }
 
 
@@ -44,7 +46,7 @@ def save_scope(scope, destination):
     path = Path(destination)
     if path.suffix.casefold() != ".json":
         raise ValueError("choose a new JSON file")
-    local_folder(path.parent)
+    path = local_output(path)
     obj = parse_scope(scope.record())
     with path.open("x", encoding="utf-8", newline="\n") as stream:
         stream.write(json.dumps(obj.record(), indent=2) + "\n")
@@ -89,21 +91,50 @@ def edit_scope(parent, current=None):
             if initial:
                 self.organization.insert(0, initial.organization)
                 self.networks.insert("1.0", "\n".join(initial.networks))
+            tabs = ttk.Notebook(frame)
+            tabs.grid(row=4, columnspan=2, sticky="ew")
+            groups = []
+            for title in (
+                "Inventory and ports",
+                "Routing and VLANs",
+                "Wireless and switching",
+            ):
+                tab = ttk.Frame(tabs, padding=9)
+                tabs.add(tab, text=title)
+                groups.append(tab)
             self.chosen = {}
-            for i, key in enumerate(PATHS, 4):
+            indices = [0, 0, 0]
+            for key in PATHS:
+                group = (
+                    0
+                    if key not in additional.PATHS
+                    else (
+                        2
+                        if key == additional.WIRELESS or key in additional.SWITCH_GETS
+                        else 1
+                    )
+                )
+                pane = groups[group]
+                i = indices[group]
+                indices[group] += 1
                 enabled = key in initial.operations if initial else key == DEVICES
                 flag = self.chosen[key] = tk.BooleanVar(frame, value=enabled)
                 ttk.Checkbutton(
-                    frame,
+                    pane,
                     text=LABELS[key],
                     variable=flag,
                     state="disabled" if key == DEVICES else "normal",
                 ).grid(row=i, column=0, sticky="w", pady=3)
                 ttk.Label(
-                    frame, text=key, foreground="#375369", font=("Consolas", 9)
+                    pane, text=key, foreground="#375369", font=("Consolas", 9)
                 ).grid(row=i, column=1, sticky="w")
+            ttk.Label(
+                groups[1],
+                text="For stack requests, select Switch stacks under Inventory and ports.",
+                foreground="#375369",
+            ).grid(row=indices[1], columnspan=2, sticky="w", pady=6)
             self.error = ttk.Label(frame, foreground="#91381a", wraplength=620)
-            self.error.grid(row=4 + len(PATHS), columnspan=2, sticky="w", pady=8)
+            self.error.grid(row=5, columnspan=2, sticky="w", pady=8)
             return self.organization
 
         def buttonbox(self):
@@ -116,6 +147,14 @@ def edit_scope(parent, current=None):
             self.bind("<Escape>", self.cancel)
 
         def validate(self):
+            if (
+                any(self.chosen[k].get() for k in additional.STACK_GETS)
+                and not self.chosen[STACKS].get()
+            ):
+                self.error.configure(
+                    text="Select Switch stacks first to verify stack IDs and member devices."
+                )
+                return False
             try:
                 details = draft(
                     self.organization.get(),

@@ -1,0 +1,24 @@
+{
+  "organizationId": "DEMO-ORG",
+  "networkIds": [
+    "DEMO-HARBOR"
+  ],
+  "operations": [
+    "getOrganizationDevices",
+    "getOrganizationDevicesAvailabilities",
+    "getOrganizationDevicesUplinksAddressesByDevice",
+    "getNetworkSwitchStacks",
+    "getDeviceSwitchPorts",
+    "getDeviceSwitchPortsStatuses",
+    "getDeviceLldpCdp",
+    "getDeviceWirelessStatus",
+    "getDeviceSwitchRoutingInterfaces",
+    "getDeviceSwitchRoutingStaticRoutes",
+    "getNetworkSwitchStackRoutingInterfaces",
+    "getNetworkSwitchStackRoutingStaticRoutes",
+    "getNetworkApplianceStaticRoutes",
+    "getNetworkApplianceVlans",
+    "getNetworkSwitchLinkAggregations",
+    "getNetworkSwitchStp"
+  ]
+}

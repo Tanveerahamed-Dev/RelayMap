@@ -7,6 +7,7 @@ from collections import Counter
 
 from .accounts import assignment
 from .endpoint import _mac
+from .meraki_shared import shared_pairs, shared_tables
 from .refresh import context, retained_names
 from .routing import prefix, select_route_table
 
@@ -63,6 +64,18 @@ def compare(before, after):
                 changes.append({**item, "before_sha256": a["sha256"], "after_sha256": b["sha256"],
                                 "removed": [json.loads(r) for r in (x - y).elements()],
                                 "added": [json.loads(r) for r in (y - x).elements()]})
+    for item,a,b,membership_changed in shared_pairs(before,after):
+        if membership_changed:
+            gaps.append({**item,"reason":"stack_membership_changed"})
+        elif _state(a)!="ok" or _state(b)!="ok":
+            gaps.append({**item,"before":_state(a),"after":_state(b)})
+        else:
+            x,y=_rows(a),_rows(b)
+            if x==y:
+                same+=1
+            else:
+                changes.append({**item,"removed":[json.loads(r) for r in (x-y).elements()],
+                                 "added":[json.loads(r) for r in (y-x).elements()]})
     return {"before": before["id"], "after": after["id"], "unchanged_datasets": same,**context(after),
             "changed": changes, "not_comparable": gaps}
 
@@ -143,18 +156,26 @@ def find(snapshot, term, *, offset=0, limit=None):
     if snapshot.get("controller", {}).get("incomplete"):
         gaps.append({"device": None, "dataset": None, "reason": "incomplete_controller_scope"})
     total = 0
-    for device in snapshot["devices"]:
-        for result in device["results"]:
-            key = {"device": device["name"], "dataset": result["dataset"]}
-            if result["status"] != "ok":
-                gaps.append({**key, "reason": _state(result)})
-                continue
-            for n, row in enumerate(result["rows"], 1):
-                values = (item for value in row.values()
-                          for item in (value if isinstance(value, list) else [value]))
-                if any(matches(str(v)) for v in values):
-                    if total >= offset and (limit is None or len(hits) < limit):
-                        hits.append({**key, "sha256": result["sha256"], "row_number": n, "row": row})
-                    total += 1
+    def sources():
+        for device in snapshot["devices"]:
+            for result in device["results"]:
+                yield {"device":device["name"],"dataset":result["dataset"]},result
+        for scope,result in shared_tables(snapshot):
+            yield {"device":None,"dataset":result["dataset"],"shared":scope,"request":result["request"]},result
+    def match(value):
+        if isinstance(value,dict):
+            return any(match(child) for child in value.values())
+        if isinstance(value,list):
+            return any(match(child) for child in value)
+        return value is not None and matches(str(value))
+    for key,result in sources():
+        if result["status"]!="ok":
+            gaps.append({**key,"reason":_state(result)})
+            continue
+        for n,row in enumerate(result["rows"],1):
+            if match(row):
+                if total>=offset and (limit is None or len(hits)<limit):
+                    hits.append({**key,"sha256":result["sha256"],"row_number":n,"row":row})
+                total+=1
     return {"snapshot": snapshot["id"], "hits": hits, "coverage_gaps": gaps, "total": total,**context(snapshot),
             "offset": offset, "next_offset": offset+len(hits) if offset+len(hits) < total else None}

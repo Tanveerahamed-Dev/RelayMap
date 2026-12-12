@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "relaymap"
-version = "0.10.0"
+version = "0.11.0"
 description = "Evidence-backed network snapshot collection and offline replay"
 requires-python = ">=3.12"
 dependencies = ["paramiko==4.0.0", "cryptography==51.0.1", "ntc-templates==9.1.0", "textfsm==2.1.0"]
@@ -16,8 +16,8 @@ relaymap = "relaymap.cli:main"
 relaymap-desktop = "relaymap.desktop:main"
 
 [tool.setuptools]
-packages = ["relaymap", "relaymap_examples", "relaymap_lab", "relaymap_controller", "relaymap_routing", "relaymap_accounts", "relaymap_wireless"]
-package-dir = {relaymap_examples = "examples/demo", relaymap_lab = "examples/lab", relaymap_controller = "examples/controller", relaymap_routing = "examples/routing", relaymap_accounts = "examples/accounts", relaymap_wireless = "examples/wireless"}
+packages = ["relaymap", "relaymap_examples", "relaymap_lab", "relaymap_controller", "relaymap_routing", "relaymap_accounts", "relaymap_wireless", "relaymap_dashboard"]
+package-dir = {relaymap_examples = "examples/demo", relaymap_lab = "examples/lab", relaymap_controller = "examples/controller", relaymap_routing = "examples/routing", relaymap_accounts = "examples/accounts", relaymap_wireless = "examples/wireless", relaymap_dashboard = "examples/dashboard"}
 
 [tool.setuptools.package-data]
 relaymap = ["ui/*.css", "ui/*.js", "ui/*.html"]
@@ -27,6 +27,7 @@ relaymap_controller = ["scope.json", "checks.json", "responses/*/*/*.json", "res
 relaymap_routing = ["inventory.json", "checks.json", "responses/*/*.txt", "*.md"]
 relaymap_accounts = ["inventory.json", "*.md"]
 relaymap_wireless = ["inventory.json", "responses/*/*.txt", "*.md"]
+relaymap_dashboard = ["scope.json", "responses/*/*/*.json", "responses/*/*/*/*.json", "responses/*/stacks/*/*/*.json", "*.md"]
 
 [tool.setuptools.data-files]
 "share/relaymap/ntc-templates" = ["third_party/ntc-templates/LICENSE", "third_party/ntc-templates/NOTICE"]

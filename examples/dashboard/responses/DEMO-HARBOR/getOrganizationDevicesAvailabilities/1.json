@@ -1,0 +1,47 @@
+[
+  {
+    "network": {
+      "id": "DEMO-HARBOR"
+    },
+    "serial": "DEMO-CORE-01",
+    "status": "online",
+    "productType": "switch",
+    "mac": "02:00:00:00:00:11"
+  },
+  {
+    "network": {
+      "id": "DEMO-HARBOR"
+    },
+    "serial": "DEMO-CORE-02",
+    "status": "online",
+    "productType": "switch",
+    "mac": "02:00:00:00:00:12"
+  },
+  {
+    "network": {
+      "id": "DEMO-HARBOR"
+    },
+    "serial": "DEMO-EDGE-03",
+    "status": "online",
+    "productType": "switch",
+    "mac": "02:00:00:00:00:13"
+  },
+  {
+    "network": {
+      "id": "DEMO-HARBOR"
+    },
+    "serial": "DEMO-AP-04",
+    "status": "online",
+    "productType": "wireless",
+    "mac": "02:00:00:00:00:14"
+  },
+  {
+    "network": {
+      "id": "DEMO-HARBOR"
+    },
+    "serial": "DEMO-MX-05",
+    "status": "online",
+    "productType": "appliance",
+    "mac": "02:00:00:00:00:15"
+  }
+]

@@ -3,6 +3,7 @@
 import ipaddress
 from collections import defaultdict
 
+from . import meraki_network as additional
 from .acquire import status
 from .endpoint import _mac
 from .meraki_contract import (
@@ -113,6 +114,8 @@ def _individual(journal, group):
     if group.error:
         return _result(journal, group.operation, error=group.error, event=event)
     if not group.pairs:
+        if group.operation in additional.DEVICE_GETS and event is not None:
+            return _result(journal,group.operation,event=event)
         return _result(
             journal, group.operation, error="no_controller_rows", event=event
         )
@@ -416,6 +419,12 @@ def assemble(journal, inventory, extras, by_serial):
                 )
             for operation in scope.operations:
                 if operation in {DEVICES, STACKS}:
+                    continue
+                if operation in additional.PATHS:
+                    if additional.participates(operation,row.get("productType")):
+                        item=extras.get((network,operation,serial))
+                        observed.append(_individual(journal,item) if item else
+                                        _result(journal,operation,error="inventory_incomplete"))
                     continue
                 if operation in {AVAILABILITY, UPLINKS}:
                     item = extras.get((network, operation, None))

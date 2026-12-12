@@ -126,6 +126,7 @@ def version_command():
 def identify(body):
     """Classify a single approved version response. Never guess between matches."""
     from .catalog import parse
+    from .identification import supports_version
     matches = []
     errors = set()
     for candidate in DETECTABLE:
@@ -140,7 +141,7 @@ def identify(body):
                                            "command_rejected", "unsupported_control", "line_too_long"}:
             raise ValueError(next(iter(errors)))
         raise ValueError("unknown_platform")
-    if len(matches) != 1:
+    if len(matches) != 1 or not supports_version(matches[0], body):
         raise ValueError("ambiguous_platform")
     return matches[0]
 

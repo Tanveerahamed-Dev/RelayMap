@@ -1,0 +1,40 @@
+{
+  "basicServiceSets": [
+    {
+      "ssidName": "Harbor Staff",
+      "ssidNumber": 0,
+      "enabled": true,
+      "band": "2.4 GHz",
+      "bssid": "02:00:00:00:40:00",
+      "channel": 11,
+      "channelWidth": "20 MHz",
+      "power": "18 dBm",
+      "visible": true,
+      "broadcasting": true
+    },
+    {
+      "ssidName": "Harbor Study",
+      "ssidNumber": 1,
+      "enabled": true,
+      "band": "2.4 GHz",
+      "bssid": "02:00:00:00:40:01",
+      "channel": 11,
+      "channelWidth": "20 MHz",
+      "power": "18 dBm",
+      "visible": false,
+      "broadcasting": true
+    },
+    {
+      "ssidName": "Harbor Events",
+      "ssidNumber": 2,
+      "enabled": false,
+      "band": "2.4 GHz",
+      "bssid": "02:00:00:00:40:02",
+      "channel": 11,
+      "channelWidth": "20 MHz",
+      "power": "18 dBm",
+      "visible": false,
+      "broadcasting": false
+    }
+  ]
+}

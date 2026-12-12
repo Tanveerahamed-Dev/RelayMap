@@ -16,13 +16,12 @@ from relaymap.meraki_contract import (
     DEVICES,
     HOST,
     NEIGHBORS,
-    PATHS,
     Request,
     parse_scope,
 )
 from relaymap.meraki_input import Dashboard
 from relaymap.vendor_api import tls_context
-from tests.test_meraki_contract import DEMO
+from tests.test_meraki_contract import BASE_OPERATIONS, DEMO
 from tests.test_vendor_api import make_cert
 
 TOKEN = "simulation-only-never-authorized"
@@ -36,7 +35,7 @@ def simulation(*operations, networks=(NETWORK,)):
         {
             "organizationId": "LOCAL-ONLY",
             "networkIds": list(networks),
-            "operations": list(operations) or list(PATHS),
+            "operations": list(operations) or list(BASE_OPERATIONS),
         }
     )
 
@@ -166,7 +165,7 @@ class MerakiTlsTests(unittest.TestCase):
         self.assertEqual(paths, expected)
         self.assertEqual(len(paths), 11)
         self.assertEqual(
-            {r["operation"] for r in snapshot["controller"]["requests"]}, set(PATHS)
+            {r["operation"] for r in snapshot["controller"]["requests"]}, set(BASE_OPERATIONS)
         )
         self.assertTrue(
             all(r["http_status"] == 200 for r in snapshot["controller"]["requests"])

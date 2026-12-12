@@ -6,6 +6,7 @@ from collections import Counter
 from .accounts import assignment
 from .analysis import _state
 from .facts import identity
+from .meraki_shared import shared_pairs
 from .refresh import context, retained_names
 
 # Only the time fields listed here can be classified as timer-only drift.
@@ -122,7 +123,28 @@ def changes(before, after):
                               old_sample=_examples(removed), new_sample=_examples(added))
             comparisons.append(result)
             summary[result["kind"]] += 1
+    for item,left,right,membership_changed in shared_pairs(before,after):
+        prior,current=_state(left),_state(right)
+        item.update(before=prior,after=current)
+        if membership_changed:
+            item["kind"]="stack_membership_changed"
+        elif prior=="ok" and current=="ok":
+            old_rows,new_rows=_multiset(left,()),_multiset(right,())
+            removed,added=old_rows-new_rows,new_rows-old_rows
+            item.update(kind="rows_changed" if removed or added else "unchanged",
+                        removed=removed.total(),added=added.total(),
+                        old_sample=_examples(removed),new_sample=_examples(added))
+        elif prior=="ok":
+            item["kind"]="coverage_lost"
+        elif current=="ok":
+            item["kind"]="coverage_gained"
+        else:
+            item["kind"]="unknown"
+        comparisons.append(item)
+        summary[item["kind"]]+=1
     caveats = []
+    if summary["stack_membership_changed"]:
+        caveats.append("stack_membership_changed")
     if retained:
         caveats.append("retained_evidence")
     if retained_names(before):

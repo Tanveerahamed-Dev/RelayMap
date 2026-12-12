@@ -3,6 +3,7 @@
 import re
 from datetime import datetime
 
+from . import TIMED
 from .acquire import digest, interpret, selected, setup_error, status
 from .inventory import API_PROFILES, PAGING, read_file
 from .refresh import carried
@@ -119,7 +120,7 @@ def reconstruct(raw, i, device, plan, record):
         require(device.seed == (record["depth"] == 0) and _duration(record["elapsed_ms"])
                 and _time(record["started"]) and _time(record["finished"]) and audit["stage"] != "skipped")
     partial = audit["stage"] == "interrupted"
-    measured = plan["schema"]==3 and plan["versions"]["relaymap"]=="0.10.0"
+    measured = plan["schema"]==3 and plan["versions"]["relaymap"] in TIMED
     inherited = str(i) in carried(plan)
     processing_us=0
     if partial:

@@ -1,0 +1,18 @@
+[
+  {
+    "mode": "vlan",
+    "mtu": 1500,
+    "uplinkV4": false,
+    "uplinkV6": false,
+    "vrf": {
+      "name": "Blue"
+    },
+    "interfaceId": "120",
+    "name": "Edge transit",
+    "subnet": "192.0.2.0/24",
+    "interfaceIp": "192.0.2.12",
+    "serial": "DEMO-EDGE-03",
+    "vlanId": 100,
+    "defaultGateway": "192.0.2.1"
+  }
+]

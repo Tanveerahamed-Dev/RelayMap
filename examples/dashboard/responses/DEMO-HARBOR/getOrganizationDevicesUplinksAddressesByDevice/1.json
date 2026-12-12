@@ -1,0 +1,112 @@
+[
+  {
+    "network": {
+      "id": "DEMO-HARBOR"
+    },
+    "serial": "DEMO-CORE-01",
+    "productType": "switch",
+    "uplinks": [
+      {
+        "interface": "wan1",
+        "addresses": [
+          {
+            "address": "192.0.2.10",
+            "assignmentMode": "static",
+            "protocol": "ipv4",
+            "vlan": {
+              "id": "100"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "network": {
+      "id": "DEMO-HARBOR"
+    },
+    "serial": "DEMO-CORE-02",
+    "productType": "switch",
+    "uplinks": [
+      {
+        "interface": "wan1",
+        "addresses": [
+          {
+            "address": "192.0.2.11",
+            "assignmentMode": "static",
+            "protocol": "ipv4",
+            "vlan": {
+              "id": "100"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "network": {
+      "id": "DEMO-HARBOR"
+    },
+    "serial": "DEMO-EDGE-03",
+    "productType": "switch",
+    "uplinks": [
+      {
+        "interface": "wan1",
+        "addresses": [
+          {
+            "address": "192.0.2.12",
+            "assignmentMode": "static",
+            "protocol": "ipv4",
+            "vlan": {
+              "id": "100"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "network": {
+      "id": "DEMO-HARBOR"
+    },
+    "serial": "DEMO-AP-04",
+    "productType": "wireless",
+    "uplinks": [
+      {
+        "interface": "wan1",
+        "addresses": [
+          {
+            "address": "192.0.2.13",
+            "assignmentMode": "static",
+            "protocol": "ipv4",
+            "vlan": {
+              "id": "100"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "network": {
+      "id": "DEMO-HARBOR"
+    },
+    "serial": "DEMO-MX-05",
+    "productType": "appliance",
+    "uplinks": [
+      {
+        "interface": "wan1",
+        "addresses": [
+          {
+            "address": "192.0.2.1",
+            "assignmentMode": "static",
+            "protocol": "ipv4",
+            "vlan": {
+              "id": "100"
+            }
+          }
+        ]
+      }
+    ]
+  }
+]

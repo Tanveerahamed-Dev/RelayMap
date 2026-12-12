@@ -1,0 +1,18 @@
+[
+  {
+    "portId": "1",
+    "enabled": true,
+    "status": "Connected",
+    "isUplink": true,
+    "errors": [],
+    "warnings": []
+  },
+  {
+    "portId": "2",
+    "enabled": true,
+    "status": "Connected",
+    "isUplink": false,
+    "errors": [],
+    "warnings": []
+  }
+]

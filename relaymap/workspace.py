@@ -67,6 +67,18 @@ def controller_assets():
 
 
 @contextmanager
+def dashboard_assets():
+    source=Path(getattr(sys,"_MEIPASS",Path(__file__).resolve().parents[1]))/"examples"/"dashboard"
+    if source.is_dir():
+        yield source
+        return
+    with tempfile.TemporaryDirectory() as tmp:
+        copy_wheel_resources(Path(tmp),"relaymap_dashboard",
+                             r"scope\.json|responses/[\w-]+/(?:(?:stacks/)?[\w-]+/)?get[A-Za-z]+/1\.json")
+        yield Path(tmp)
+
+
+@contextmanager
 def routing_assets():
     source = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1])) / "examples" / "routing"
     if source.is_dir():

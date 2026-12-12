@@ -6,6 +6,7 @@ import sys
 import unittest
 from pathlib import Path
 
+from relaymap import meraki_network as extra
 from relaymap.meraki_capture import CONTRACT, proposal
 from relaymap.meraki_contract import (
     AVAILABILITY,
@@ -16,10 +17,12 @@ from relaymap.meraki_contract import (
     HOST,
     NEIGHBORS,
     OAUTH_SCOPES,
+    OBJECT_GETS,
     PAGED,
     PATHS,
     PER_DEVICE,
     PORT_OBSERVATION,
+    PORTS,
     ROOT,
     STACKS,
     STATUSES,
@@ -37,6 +40,9 @@ DEMO = Path(__file__).resolve().parents[1] / "examples" / "controller"
 OFFICIAL_ORG = "549236"
 OFFICIAL_NET = "N_24329156"
 OFFICIAL_SERIAL = "Q234-ABCD-5678"
+# Derived from the original seven-operation scope. Keep this replay independent
+# of the added operations and also verify that the full catalog is covered.
+BASE_OPERATIONS = (DEVICES, AVAILABILITY, UPLINKS, STACKS, PORTS, STATUSES, NEIGHBORS)
 
 
 def selection():
@@ -102,8 +108,10 @@ def audit_spec(path):
                 if p["name"] == "networkIds":
                     check.assertEqual(p["schema"]["type"], "array")
                     check.assertEqual(p["schema"]["items"]["type"], "string")
-        elif op == STACKS:
+        elif op == STACKS or op in extra.APPLIANCE_GETS | extra.SWITCH_GETS:
             check.assertEqual(args, {"networkId"})
+        elif op in extra.STACK_GETS:
+            check.assertEqual(args, {"networkId", "switchStackId"})
         else:
             check.assertEqual(args, {"serial"})
             if op == NEIGHBORS:
@@ -112,9 +120,27 @@ def audit_spec(path):
                 check.assertEqual(qs, {"t0", "timespan"})
         content = definition["responses"]["200"]["content"]["application/json"]
         schema = content["schema"]
-        if op != NEIGHBORS:
+        if op in extra.PATHS:
+            check.assertEqual(
+                qs,
+                {"mode", "protocol"}
+                if op in {extra.SWITCH_INTERFACES, extra.STACK_INTERFACES}
+                else set(),
+            )
+            check.assertFalse(
+                any(
+                    p["in"] == "query" and p.get("required")
+                    for p in definition["parameters"]
+                )
+            )
+            check.assertEqual(
+                {v["name"] for v in definition["parameters"] if v.get("required")}, args
+            )
+        if op not in OBJECT_GETS:
             check.assertEqual(schema["type"], "array")
             schema = schema["items"]
+        else:
+            check.assertEqual(schema["type"], "object")
         validate_fields(FIELDS[op], schema)
         if op == NEIGHBORS:
             validate_fields(
@@ -123,12 +149,32 @@ def audit_spec(path):
         for (operation, key), values in ENUMS.items():
             if operation == op:
                 check.assertEqual(values, set(schema["properties"][key]["enum"]))
+        # The specification provides independent examples, not a single topology.
+        # Use its example stack id and the separate example interface's serial.
+        is_stack = op in extra.STACK_GETS
         request = Request(
-            selection(), op, OFFICIAL_NET, OFFICIAL_SERIAL if op in PER_DEVICE else None
+            selection(),
+            op,
+            OFFICIAL_NET,
+            OFFICIAL_SERIAL if op in PER_DEVICE else None,
+            examples[STACKS][0]["id"] if is_stack else None,
+            (OFFICIAL_SERIAL,) if is_stack else (),
         )
+        if op in extra.PATHS:
+            check.assertEqual(
+                request.relative(),
+                ROOT
+                + endpoint.format(
+                    networkId=OFFICIAL_NET,
+                    serial=OFFICIAL_SERIAL,
+                    switchStackId=examples[STACKS][0]["id"],
+                ),
+            )
         sample = project(request, content["example"])
         check.assertEqual(sample, project(request, sample))
         examples[op] = sample
+        if op == NEIGHBORS:
+            check.assertEqual(checked, 88)
         print(op, "matched schema and projected example")
     # Independent examples disagree. Do not infer a coherent network or a
     # particular organization's device assignment from this corpus.
@@ -140,6 +186,11 @@ def audit_spec(path):
     )
     sample = examples[NEIGHBORS]["ports"]["22"]
     check.assertNotEqual(sample["lldp"]["sourcePort"], sample["cdp"]["sourcePort"])
+    check.assertEqual((len(examples), checked), (16, 178))
+    check.assertEqual(
+        {k for k in doc["paths"] if k.endswith("/wireless/status")},
+        {PATHS[extra.WIRELESS]},
+    )
     print(
         f"{len(examples)} GET definitions, {checked} native properties checked. Pinned commit {CONTRACT}."
     )
@@ -149,9 +200,13 @@ class MerakiContractTests(unittest.TestCase):
     def test_read_only_allowlist_and_demo_uses_only_confirmed_fields(self):
         local = json.loads((DEMO / "scope.json").read_bytes())
         scope = parse_scope(local)
-        self.assertEqual(set(scope.operations), set(PATHS))
+        self.assertEqual(scope.operations, BASE_OPERATIONS)
+        self.assertEqual(set(scope.operations) | set(extra.PATHS), set(PATHS))
         self.assertEqual(set(PATHS), set(FIELDS))
-        self.assertEqual(len(DATASETS), 7)
+        self.assertEqual(
+            (len(BASE_OPERATIONS), len(extra.PATHS), len(DATASETS)), (7, 9, 16)
+        )
+        self.assertEqual(len(set(DATASETS.values())), 16)
         self.assertEqual(proposal(scope)["method"], "GET")
         count = 0
         for path in (DEMO / "responses").rglob("*.json"):
@@ -166,7 +221,7 @@ class MerakiContractTests(unittest.TestCase):
 
     def test_no_unsupported_fields_credentials_or_implicit_all_networks(self):
         spec = selection().record()
-        for extra in (
+        for change in (
             {"networkIds": []},
             {"networkIds": ["null"]},
             {"networkIds": ["../other"]},
@@ -180,8 +235,8 @@ class MerakiContractTests(unittest.TestCase):
             {"token": "simulation"},
             {"url": "/"},
         ):
-            with self.subTest(keys=list(extra)), self.assertRaises(ContractError):
-                parse_scope({**spec, **extra})
+            with self.subTest(keys=list(change)), self.assertRaises(ContractError):
+                parse_scope({**spec, **change})
         with self.assertRaises(ContractError):
             Request(selection(), NEIGHBORS, OFFICIAL_NET, "../serial")
 

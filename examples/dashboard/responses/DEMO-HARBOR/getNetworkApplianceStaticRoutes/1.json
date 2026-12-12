@@ -1,0 +1,30 @@
+[
+  {
+    "ipVersion": 4,
+    "networkId": "DEMO-HARBOR",
+    "id": "140",
+    "name": "Office onward",
+    "subnet": "198.51.100.0/24",
+    "gatewayIp": "192.0.2.254",
+    "gatewayVlanId": 100,
+    "vrf": {
+      "id": "1000",
+      "name": "Blue"
+    },
+    "enabled": true
+  },
+  {
+    "ipVersion": 4,
+    "networkId": "DEMO-HARBOR",
+    "id": "141",
+    "name": "Dormant test",
+    "subnet": "203.0.113.0/24",
+    "gatewayIp": "192.0.2.253",
+    "gatewayVlanId": 100,
+    "vrf": {
+      "id": "1000",
+      "name": "Blue"
+    },
+    "enabled": false
+  }
+]

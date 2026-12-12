@@ -168,6 +168,25 @@ class Transactions(unittest.TestCase):
                            (JUNOS, "juniper_junos")]:
             self.assertEqual(identify(raw), value)
 
+    def test_mixed_version_blocks_automatic_and_confirmation_followups(self):
+        for n,(device,body) in enumerate((
+            (AUTO,IOS+EOS),
+            (AUTO,JUNOS+NX),
+            (replace(AUTO,platform="cisco_ios",confirm_platform=True),IOS+JUNOS),
+            (replace(AUTO,platform="cisco_nxos",confirm_platform=True),NX+EOS),
+        )):
+            out=self.root/f"mixed-{n}"
+            with self.subTest(device=device.platform,order=n):
+                sent,snap=self.via_ssh(device,{VERSION:body},destination=out)
+                self.assertEqual(sent,[VERSION])
+                self.assertEqual(verify(out),snap)
+                first,second=snap["devices"][0]["results"]
+                self.assertIn(first["error"],{"ambiguous_platform","unknown_platform"})
+                self.assertFalse(first["rows"])
+                self.assertEqual(second["error"],"identification_failed")
+                self.assertEqual(second["delivery"],"not_sent")
+                self.assertFalse(second["sha256"])
+
     def test_no_implicit_setup_on_ordinary_import(self):
         dev = replace(inventory(read_json(DEMO / "inventory.json"))[1], disable_paging=True)
         snap = run([dev], FILES, self.out)

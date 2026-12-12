@@ -7,7 +7,8 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from . import __version__
+from . import TIMED, __version__
+from . import meraki_network as extra
 from .acquire import digest, elapsed, timestamp
 from .engine import _seal, encode, write
 from .inventory import checked_subdir, read_file, read_json
@@ -20,6 +21,7 @@ from .meraki_contract import (
     MAX_REQUESTS,
     NEIGHBORS,
     OAUTH_SCOPES,
+    OBJECT_GETS,
     PAGED,
     PATHS,
     PORTS,
@@ -47,6 +49,8 @@ HALT = {
     "api_transport",
     "job_size_limit",
     "response_outside_network",
+    "response_outside_device",
+    "response_outside_stack",
     "page_scope_changed",
     "untrusted_page_link",
     "request_limit",
@@ -83,6 +87,8 @@ PROJECTION_ERRORS = {
     "null_array_member",
     "page_scope_changed",
     "response_outside_network",
+    "response_outside_device",
+    "response_outside_stack",
     "unexpected_continuation",
     "unknown_enum",
     "untrusted_page_link",
@@ -139,7 +145,7 @@ def _validate_plan(plan):
         and type(plan["schema"]) is int
         and plan["schema"] == 4
         and plan["provider"] == "meraki"
-        and plan["collector"] in ("0.4.0","0.5.0","0.6.0","0.7.0","0.8.0","0.9.0",__version__)
+        and plan["collector"] in ("0.4.0","0.5.0","0.6.0","0.7.0","0.8.0","0.9.0",*TIMED)
         and plan["contract"] == CONTRACT
         and re.fullmatch("[a-f0-9]{32}", plan["id"])
     )
@@ -155,6 +161,8 @@ def _validate_plan(plan):
         and datetime.fromisoformat(plan["started"]).utcoffset() is not None
     )
     _require(parse_scope(plan["scope"]).record() == plan["scope"])
+    if set(plan["scope"]["operations"]).intersection(extra.PATHS):
+        _require(plan["collector"]==__version__)
 
 
 def proposal(scope):
@@ -258,6 +266,8 @@ class Journal:
 
     def _load(self, query, expected, stored):
         _require(isinstance(stored, dict) and set(stored) == set(expected))
+        if query.stack_id is not None:
+            _require(stored["switchStackId"]==query.stack_id)
         for key in (
             "ordinal",
             "operation",
@@ -320,9 +330,9 @@ class Journal:
             raise ValueError("unexpected stored controller fields")
         return selected
 
-    def read(self, operation, network, serial=None):
+    def read(self, operation, network, serial=None, *, stack_id=None, members=()):
         group = Group(operation, network, serial)
-        req = Request(self.scope, operation, network, serial)
+        req = Request(self.scope, operation, network, serial, stack_id, members)
         if self.halt:
             group.error = "collection_halted"
             return group
@@ -348,6 +358,7 @@ class Journal:
                 "operation": operation,
                 "networkId": network,
                 "serial": serial,
+                **({"switchStackId":stack_id} if stack_id is not None else {}),
                 "page": page,
                 "path": req.path,
                 "plan_sha256": self.plan_sha256,
@@ -380,7 +391,7 @@ class Journal:
                 if group.error in HALT:
                     self.halt = group.error
                 return group
-            rows = [data] if operation == NEIGHBORS else data
+            rows = [data] if operation in OBJECT_GETS else data
             for n, row in enumerate(rows, 1):
                 group.pairs.append((row, (ordinal, n)))
             expected = item["next_sha256"]
@@ -400,6 +411,7 @@ def execute(journal):
     scope = journal.scope
     inventory = {}
     supplemental = {}
+    shared = []
     count = 0
     for network in scope.networks:
         group = inventory[network] = journal.read(DEVICES, network)
@@ -432,12 +444,17 @@ def execute(journal):
                 supplemental[network, operation, None] = journal.read(
                     operation, network
                 )
+            shared.extend(extra.collect_shared(journal,network,valid,supplemental.get((network,STACKS,None))))
             for device in valid:
-                for operation in (PORTS, STATUSES, NEIGHBORS):
+                for operation in (PORTS, STATUSES, NEIGHBORS, extra.WIRELESS,
+                                  extra.SWITCH_INTERFACES, extra.SWITCH_ROUTES):
                     if operation not in scope.operations:
                         continue
                     kind = device.get("productType")
-                    if kind != "switch" and not (
+                    if operation in extra.DEVICE_GETS:
+                        if not extra.participates(operation,kind):
+                            continue
+                    elif kind != "switch" and not (
                         operation == NEIGHBORS and kind in {"appliance", "wireless"}
                     ):
                         continue
@@ -445,7 +462,10 @@ def execute(journal):
                     supplemental[network, operation, serial] = journal.read(
                         operation, network, serial
                     )
-    return assemble(journal, inventory, supplemental, by_serial)
+    result=assemble(journal, inventory, supplemental, by_serial)
+    if set(scope.operations).intersection(extra.PATHS):
+        extra.attach(result,shared)
+    return result
 
 
 def check_live(scope):

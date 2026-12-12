@@ -1,0 +1,17 @@
+{
+  "rstpEnabled": true,
+  "stpBridgePriority": [
+    {
+      "stacks": [
+        "DEMO-HARBOR-STACK"
+      ],
+      "stpPriority": 4096
+    },
+    {
+      "switches": [
+        "DEMO-EDGE-03"
+      ],
+      "stpPriority": 32768
+    }
+  ]
+}

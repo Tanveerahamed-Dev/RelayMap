@@ -26,7 +26,6 @@ from relaymap.meraki_contract import (
     DEVICES,
     HOST,
     NEIGHBORS,
-    PATHS,
     PORTS,
     PROFILE,
     STACKS,
@@ -38,7 +37,7 @@ from relaymap.meraki_contract import (
 from relaymap.meraki_input import Dashboard, Responses
 from relaymap.paths import adjacency
 from relaymap.workspace import build_workspace
-from tests.test_meraki_contract import DEMO
+from tests.test_meraki_contract import BASE_OPERATIONS, DEMO
 
 NORTH, SOUTH = "DEMO-NORTH", "DEMO-SOUTH"
 CORE, LEAF, WIFI, SOUTH_CORE = (
@@ -54,7 +53,7 @@ def scope(*operations, networks=(NORTH, SOUTH)):
         {
             "organizationId": "DEMO-ORG",
             "networkIds": list(networks),
-            "operations": list(operations) or list(PATHS),
+            "operations": list(operations) or list(BASE_OPERATIONS),
         }
     )
 

@@ -10,6 +10,8 @@ import re
 from dataclasses import dataclass
 from urllib.parse import parse_qsl, quote, urlencode, urlsplit
 
+from . import meraki_network as network
+
 HOST = "api.meraki.com"
 ROOT = "/api/v1"
 DEVICES = "getOrganizationDevices"
@@ -28,9 +30,11 @@ PATHS = {
     PORTS: "/devices/{serial}/switch/ports",
     STATUSES: "/devices/{serial}/switch/ports/statuses",
     NEIGHBORS: "/devices/{serial}/lldpCdp",
+    **network.PATHS,
 }
 PAGED = frozenset({DEVICES, AVAILABILITY, UPLINKS})
-PER_DEVICE = frozenset({PORTS, STATUSES, NEIGHBORS})
+PER_DEVICE = frozenset({PORTS, STATUSES, NEIGHBORS}) | network.DEVICE_GETS
+OBJECT_GETS = frozenset({NEIGHBORS}) | network.OBJECT_GETS
 OAUTH_SCOPES = {
     DEVICES: "dashboard:general:config:read",
     AVAILABILITY: "dashboard:general:telemetry:read",
@@ -39,6 +43,7 @@ OAUTH_SCOPES = {
     PORTS: "switch:config:read",
     STATUSES: "switch:telemetry:read",
     NEIGHBORS: "dashboard:general:telemetry:read",
+    **network.OAUTH_SCOPES,
 }
 MAX_PAGES = 20
 MAX_DEVICES = 1024
@@ -124,6 +129,7 @@ FIELDS = {
         ],
     },
     NEIGHBORS: {"sourceMac": str, "ports": dict},
+    **network.FIELDS,
 }
 PORT_OBSERVATION = {
     "deviceMac": str,
@@ -169,6 +175,8 @@ ENUMS = {
     (AVAILABILITY, "status"): {"online", "offline", "alerting", "dormant"},
     (PORTS, "type"): {"access", "dad", "routed", "stack", "svl", "trunk"},
     (STATUSES, "status"): {"Connected", "Disabled", "Disconnected"},
+    (network.SWITCH_INTERFACES, "mode"): network.INTERFACE_MODES,
+    (network.STACK_INTERFACES, "mode"): network.INTERFACE_MODES,
 }
 # These names belong to RelayMap. Their row keys above are the native API keys.
 DATASETS = {
@@ -179,6 +187,7 @@ DATASETS = {
     STATUSES: "port_status",
     NEIGHBORS: "neighbors",
     STACKS: "stacks",
+    **network.DATASETS,
 }
 PROFILE = "meraki_dashboard"
 
@@ -237,6 +246,8 @@ def parse_scope(obj):
         and len(operations) == len(set(operations)),
         "invalid_operation_set",
     )
+    _require(not network.STACK_GETS.intersection(operations) or STACKS in operations,
+             "stack_inventory_required")
     return Scope(
         obj["organizationId"],
         tuple(networks),
@@ -250,6 +261,8 @@ class Request:
     operation: str
     network: str
     serial: str | None = None
+    stack_id: str | None = None
+    stack_members: tuple[str,...] = ()
 
     def __post_init__(self):
         _require(
@@ -266,6 +279,14 @@ class Request:
             else self.serial is None,
             "invalid_device_selection",
         )
+        if self.operation in network.STACK_GETS:
+            _require(_identifier(self.stack_id) and type(self.stack_members) is tuple
+                     and 1<=len(self.stack_members)<=MAX_DEVICES
+                     and all(_identifier(s) for s in self.stack_members)
+                     and len({s.casefold() for s in self.stack_members})==len(self.stack_members),
+                     "invalid_stack_selection")
+        else:
+            _require(self.stack_id is None and self.stack_members==(),"invalid_stack_selection")
 
     @property
     def path(self):
@@ -273,6 +294,7 @@ class Request:
             organizationId=quote(self.scope.organization, safe=""),
             networkId=quote(self.network, safe=""),
             serial=quote(self.serial or "", safe=""),
+            switchStackId=quote(self.stack_id or "", safe=""),
         )
 
     def relative(self, cursor=None):
@@ -418,9 +440,16 @@ def _port_id(value):
 def project(request, data):
     """Retain native names and present values. Never infer a missing network or serial."""
     op = request.operation
-    if op == NEIGHBORS:
+    if op in OBJECT_GETS:
         row = _project(data, FIELDS[op])
-        _require(row and isinstance(row.get("ports"), dict), "missing_port_map")
+        if op==NEIGHBORS:
+            _require(row and isinstance(row.get("ports"), dict), "missing_port_map")
+        elif op==network.WIRELESS:
+            _require(row and isinstance(row.get("basicServiceSets"),list)
+                     and all(bool(v) for v in row["basicServiceSets"]), "invalid_record")
+        elif op==network.STP:
+            _require(row and (row.get("rstpEnabled") is not None
+                     or isinstance(row.get("stpBridgePriority"),list)), "invalid_record")
         return row
     _require(
         isinstance(data, list) and len(data) <= (1000 if op in PAGED else 4096),
@@ -431,15 +460,21 @@ def project(request, data):
         row = _project(item, FIELDS[op])
         _require(bool(row), "invalid_record")
         if op in PAGED:
-            network = (
+            observed_network = (
                 row.get("networkId")
                 if op == DEVICES
                 else (row.get("network") or {}).get("id")
             )
-            _require(network == request.network, "response_outside_network")
+            _require(observed_network == request.network, "response_outside_network")
             _require(_identifier(row.get("serial")), "missing_or_invalid_serial")
         if op in {PORTS, STATUSES}:
             _require(_port_id(row.get("portId")), "invalid_port_id")
+        if op==network.APPLIANCE_ROUTES and row.get("networkId") is not None:
+            _require(row["networkId"]==request.network,"response_outside_network")
+        if op==network.SWITCH_INTERFACES and row.get("serial") is not None:
+            _require(row["serial"]==request.serial,"response_outside_device")
+        if op==network.STACK_INTERFACES and row.get("serial") is not None:
+            _require(row["serial"] in request.stack_members,"response_outside_stack")
         if op == STACKS:
             _require(_identifier(row.get("id")), "invalid_stack_id")
             _require(

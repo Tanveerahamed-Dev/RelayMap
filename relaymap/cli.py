@@ -31,6 +31,8 @@ from .engine import (
 from .facts import inventory_facts
 from .inventory import identify, read_file, read_json
 from .jobs import inspect_result, job_status, preview
+from .meraki_observations import TABLES as DASHBOARD_TABLES
+from .meraki_observations import observations
 from .paths import adjacency, route_candidates
 from .preflight import inspect_local
 from .refresh import assert_lineage, context, coverage, freshness, previous
@@ -77,8 +79,9 @@ def _parser():
             task.add_argument("query")
     meraki = sub.add_parser("meraki", help="scoped Dashboard GETs, file import and request evidence")
     choices = meraki.add_subparsers(dest="operation", required=True)
-    choices.add_parser("demo", help="run the included offline Dashboard simulation").add_argument(
-        "--out", type=Path, required=True)
+    example=choices.add_parser("demo", help="run the included offline Dashboard simulation")
+    example.add_argument("--out", type=Path, required=True)
+    example.add_argument("--network",action="store_true",help="use the routing, switching and wireless example")
     for action in ("plan", "import", "collect"):
         adapter = choices.add_parser(action)
         adapter.add_argument("scope", type=Path)
@@ -88,7 +91,8 @@ def _parser():
             adapter.add_argument("--out", type=Path, required=True)
     review = choices.add_parser("evidence")
     review.add_argument("snapshot", type=Path)
-    review.add_argument("--table", choices=("requests","ports","issues","stacks"), default="requests")
+    review.add_argument("--table", choices=("requests","ports","issues","stacks",*DASHBOARD_TABLES), default="requests")
+    review.add_argument("--expected",help="separately retained snapshot SHA-256")
     sub.add_parser("catalog", help="list supported platform and command pairs")
     readiness=sub.add_parser("preflight",help="check local account assignments and trust material without connections")
     readiness.add_argument("inventory",type=Path)
@@ -238,6 +242,10 @@ def _summary(path, snapshot):
     if controller:
         info.update(controller_requests=len(controller["requests"]), review_items=len(controller["issues"]),
                     incomplete=controller["incomplete"], halt=controller["halt"])
+        if "shared" in controller:
+            groups=controller["shared"]
+            info.update(shared_datasets=len(groups),shared_rows=sum(len(g["rows"]) for g in groups),
+                        shared_gaps=sum(g["error"] is not None for g in groups))
     _print(info)
     return 0 if (ok == len(results) and snapshot["source"] != "recovery" and
                  not controller.get("incomplete") and not previous(snapshot)) else 2
@@ -248,16 +256,23 @@ def _meraki(args):
     from .meraki_contract import parse_scope
     from .meraki_input import Dashboard, Responses
     if args.operation == "demo":
-        from .workspace import controller_assets
-        with controller_assets() as assets:
+        from .workspace import controller_assets, dashboard_assets
+        with (dashboard_assets() if args.network else controller_assets()) as assets:
             scope = parse_scope(read_json(assets / "scope.json"))
             collect(scope, Responses(assets / "responses"), args.out)
         return _summary(args.out, verify(args.out))
     if args.operation == "evidence":
-        snap = verify(args.snapshot)
+        snap = verify(args.snapshot,expected=args.expected)
         if "controller" not in snap:
             raise ValueError("expected a Dashboard snapshot")
         report = snap["controller"]
+        if args.table in DASHBOARD_TABLES:
+            detail=observations(snap)
+            truncated=args.table in detail["truncated"]
+            _print({"id":snap["id"],"scope":snap["scope"],"incomplete":report["incomplete"],
+                    "total":detail["totals"][args.table],"truncated":truncated,
+                    args.table:detail[args.table]})
+            return 2 if report["incomplete"] or truncated else 0
         _print({"id":snap["id"],"scope":snap["scope"],"incomplete":report["incomplete"],
                 args.table:report[args.table]})
         return 2 if report["incomplete"] else 0

@@ -12,9 +12,10 @@ from unittest.mock import patch
 
 from relaymap import desktop
 from relaymap.engine import verify
-from relaymap.meraki_contract import DEVICES, HOST, PATHS, PORTS
+from relaymap.meraki_contract import DEVICES, HOST, PATHS, PORTS, STACKS
 from relaymap.meraki_editor import draft, edit_scope, save_scope
 from relaymap.meraki_input import Responses
+from relaymap.meraki_network import STACK_ROUTES
 from tests.test_meraki_contract import DEMO
 
 
@@ -63,6 +64,15 @@ class DashboardDesktopTests(unittest.TestCase):
         )
         self.browser.assert_not_called()
 
+    def test_network_variant_and_extension_plan_are_explicit(self):
+        messages = self.events(request=(*self.demo, True))
+        event, (folder, ok, requested) = messages[-1]
+        self.assertEqual((event, ok, requested), ("verified", 33, 33))
+        self.assertEqual(messages[-2], ("dashboard_summary", (28, 0, None, False)))
+        self.assertEqual(len(verify(folder)["controller"]["shared"]), 6)
+        self.assertEqual(self.events(existing=folder)[-1], messages[-1])
+        self.browser.assert_not_called()
+
     def test_live_plan_is_frozen_reviewed_only_and_demo_scope_blocked_before_prompt(
         self,
     ):
@@ -83,9 +93,20 @@ class DashboardDesktopTests(unittest.TestCase):
             for value in [
                 self.spec["organizationId"],
                 *self.spec["networkIds"],
-                *PATHS,
+                *self.spec["operations"],
             ]:
                 self.assertIn(value, review)
+            for omitted in set(PATHS) - set(self.spec["operations"]):
+                self.assertNotIn(omitted, review)
+            self.scope.write_text(
+                json.dumps({**self.spec, "operations": list(PATHS)}), encoding="utf-8"
+            )
+            _, full = self.events(request=self.live)[-1]
+            complete = desktop.preview(full)
+            for value in PATHS:
+                self.assertIn(value, complete)
+            self.assertEqual(desktop.preview(plan), review)
+            source.assert_not_called()
             self.scope.write_bytes(b"{}")
             self.assertEqual(self.events(plan=plan)[-1][0], "error")
             source.assert_not_called()
@@ -141,6 +162,11 @@ class DashboardDesktopTests(unittest.TestCase):
             self.assertFalse(dialog.validate())
             dialog.organization.insert(0, "ORG")
             dialog.networks.insert("1.0", "NETWORK-A\nNETWORK-B")
+            dialog.chosen[STACK_ROUTES].set(True)
+            self.assertFalse(dialog.validate())
+            self.assertFalse(dialog.chosen[STACKS].get())
+            self.assertIn("Switch stacks", dialog.error.cget("text"))
+            dialog.chosen[STACK_ROUTES].set(False)
             dialog.chosen[PORTS].set(True)
             self.assertTrue(dialog.validate())
             dialog.apply()

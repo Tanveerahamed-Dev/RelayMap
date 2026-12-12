@@ -1,0 +1,15 @@
+.netBar,.netActions{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.netBar{padding-bottom:8px;margin-bottom:15px;border-bottom:1px solid var(--line)}
+.netTab{font-size:13px;padding:8px 12px;color:#365166;background:transparent;border-radius:7px;
+  border:1px solid transparent;font-weight:620}
+.netTab:hover{background:#e8eff4}
+.netTab[aria-pressed=true]{border-color:#b0d8d1;background:#dff3ef;color:#075f54}
+.netActions{gap:16px;margin-bottom:12px}
+[data-view=networkEvidence] td:first-child{min-width:154px}
+[data-view=networkEvidence] td .badge{white-space:nowrap}
+.netBar:not([hidden]) ~ .panel .scroll tr td{padding-top:13px;padding-bottom:13px}
+#detail:has(.netActions) .localTable{padding:15px;margin:0}
+@media(max-width:640px){
+  .netTab{font-size:12px;padding:7px 9px}
+  .netBar{gap:3px}
+}

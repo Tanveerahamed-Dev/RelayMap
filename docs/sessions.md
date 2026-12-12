@@ -17,6 +17,10 @@ A failed login skips **all** selected commands. The same error can explain multi
 
 ## Optional platform identification
 
+The automatic and confirmation paths require consistent version evidence. In earlier builds a permissive parser could recognize one complete section of a joined response while ignoring another. Starting with 0.11, a [separate response check](../relaymap/identification.py) looks for duplicate or conflicting version headings and known foreign formats. The check can only veto a parser decision. It cannot grant permission for another platform or command. A refusal records the captured body and skips the remaining commands. A previously accepted ambiguous recording can therefore fail replay under this build.
+
+The [offline qualification](../tests/verify_identification.py) uses the same pinned [NTC fixture tree](https://github.com/networktocode/ntc-templates/tree/e60dae39a28d148253e751176bd3ff15e35bfd56/tests) as the command catalog. It includes version, system-information and controller examples, including unsupported families. It also checks every ordered pair built from the selected inputs. Run `python -m tests.verify_identification PATH_TO_NTC_CLONE` with the pinned Git objects available. Two Junos inputs contain repeated system sections, and a VM host input has no parsed Junos version. No fallback command is issued to resolve those unknowns. Header checks remain heuristic for unfamiliar or incomplete output.
+
 `relaymap identify FILE` classifies a saved version response offline. The explicit `auto` platform supports four profiles whose version command is exactly [the same documented spelling](catalog.md). RelayMap issues it once and runs all four version parsers on those bytes. Exactly one successful profile permits the reviewed next commands. A refusal, ambiguous match or timeout leaves the rest skipped. No banner guessing, automatic enable mode, alternate syntax or retries are used. The matching profile is an inference from the transcript.
 
 ```json

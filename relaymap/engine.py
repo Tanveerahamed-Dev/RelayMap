@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from importlib.metadata import version
 from pathlib import Path
 
-from . import __version__, scheduling
+from . import TIMED, __version__, scheduling
 from .accounts import Bindings, close_logins, uses_accounts
 from .acquire import acquire, digest, status, timestamp, uncollected
 from .catalog import parse
@@ -464,7 +464,7 @@ def _check_settings(plan):
     live = plan.get("original_source", plan["source"]) not in OFFLINE
     keys = {"workers", "exchange_seconds", "ssh_login_seconds"} if live else {"workers"}
     if "limits" in cfg:
-        if plan["schema"]!=3 or plan["versions"].get("relaymap")!=__version__:
+        if plan["schema"]!=3 or plan["versions"].get("relaymap") not in TIMED:
             raise ValueError("session limits require a compatible collector")
         scheduling.parse_limits(cfg["limits"],inventory({"devices":plan["inventory"]}))
     if (set(cfg) != keys.union({"limits"} if "limits" in cfg else set())
@@ -512,7 +512,7 @@ def _validate_plan(plan):
         _check_settings(plan)
         if schema == 2:
             versions["relaymap"] = "0.2.0"
-        elif plan["versions"].get("relaymap") in ("0.3.0","0.4.0","0.5.0","0.6.0","0.7.0","0.8.0","0.9.0"):
+        elif plan["versions"].get("relaymap") in ("0.3.0","0.4.0","0.5.0","0.6.0","0.7.0","0.8.0","0.9.0",*TIMED):
             versions["relaymap"] = plan["versions"]["relaymap"]
     elif schema == 1:
         versions["relaymap"] = "0.1.0"
@@ -520,13 +520,13 @@ def _validate_plan(plan):
             or not re.fullmatch("[0-9a-f]{32}", plan["id"])):
         raise ValueError("invalid snapshot plan")
     devices = inventory({"devices": plan["inventory"]})
-    if any(d.platform in ADDITIONAL for d in devices) and (schema!=3 or versions["relaymap"] not in ("0.9.0",__version__)):
+    if any(d.platform in ADDITIONAL for d in devices) and (schema!=3 or versions["relaymap"] not in ("0.9.0",*TIMED)):
         raise ValueError("additional device profile requires the current collector")
     if "refresh" in plan:
-        if versions["relaymap"] not in ("0.7.0","0.8.0","0.9.0",__version__):
+        if versions["relaymap"] not in ("0.7.0","0.8.0","0.9.0",*TIMED):
             raise ValueError("selective collection requires a compatible collector")
         validate_refresh(plan,devices)
-    if uses_accounts(devices) and (schema!=3 or versions["relaymap"] not in ("0.6.0","0.7.0","0.8.0","0.9.0",__version__)):
+    if uses_accounts(devices) and (schema!=3 or versions["relaymap"] not in ("0.6.0","0.7.0","0.8.0","0.9.0",*TIMED)):
         raise ValueError("account selection requires the current collector")
     scoped = any(any(name_of(k) for k in d.datasets) or
                  any(name_of(v, VIA_PREFIX) for v in d.via) or

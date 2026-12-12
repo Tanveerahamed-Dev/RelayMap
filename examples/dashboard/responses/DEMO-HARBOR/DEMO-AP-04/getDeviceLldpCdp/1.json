@@ -1,0 +1,14 @@
+{
+  "sourceMac": "02:00:00:00:00:14",
+  "ports": {
+    "1": {
+      "lldp": {
+        "systemName": "harbor-edge",
+        "portId": "3",
+        "chassisId": "02:00:00:00:00:13",
+        "managementAddress": "192.0.2.12",
+        "sourcePort": "1"
+      }
+    }
+  }
+}

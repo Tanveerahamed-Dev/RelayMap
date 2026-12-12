@@ -4,12 +4,13 @@ import json
 from functools import lru_cache
 from importlib.resources import files
 
-from . import legacy_report, scheduling, timings
+from . import TIMED, legacy_report, scheduling, timings
 from .changes import changes
 from .checks import assurance, columns, evaluate, validate_rules
 from .connections import connections
 from .expanded import COMMANDS as EXPANDED
 from .facts import inventory_facts
+from .meraki_observations import observations
 from .pages import PagedRows, route_index
 from .refresh import freshness
 from .scopes import decision, name_of
@@ -49,7 +50,7 @@ def _project(snapshot, checks):
         data["discovery"] = snapshot.get("discovery", [])
     if "limits" in snapshot.get("settings",{}):
         data["schedule"]=scheduling.summary(snapshot)
-    if not snapshot.get("provider") and snapshot.get("versions",{}).get("relaymap")=="0.10.0":
+    if not snapshot.get("provider") and snapshot.get("versions",{}).get("relaymap") in TIMED:
         data["timings"]=timings.summarize(snapshot,include_rows=False)
     if "refresh" in snapshot:
         data["refresh"]=_select(snapshot["refresh"],"parent_id parent_sha256 parent_finished selected allow_retained_discovery")
@@ -58,6 +59,8 @@ def _project(snapshot, checks):
         data["provider"] = "meraki"
         data["scope"] = snapshot["scope"]
         data["controller"] = snapshot["controller"]
+        if "shared" in data["controller"]:
+            data["network_tables"]=observations(snapshot)
     if snapshot.get("continuation"):
         parent = snapshot["continuation"]
         data["continuation"] = {
@@ -126,6 +129,9 @@ def workspace(snapshot, baseline=None, *, checks=None):
     if any(record.get("provider") == "meraki" for record in snapshots):
         script += "\n" + _asset("controller.js")
         style += "\n" + _asset("receipts.css")
+        if any("network_tables" in item for item in payload["runs"]):
+            script += "\n" + _asset("dashboard.js")
+            style += "\n" + _asset("dashboard.css")
     elif any(record["schema"] >= 3 for record in snapshots):
         script += "\n" + _asset("receipts.js")
         style += "\n" + _asset("receipts.css")

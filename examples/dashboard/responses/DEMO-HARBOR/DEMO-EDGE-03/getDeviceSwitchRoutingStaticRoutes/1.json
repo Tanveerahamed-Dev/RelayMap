@@ -1,0 +1,14 @@
+[
+  {
+    "vrf": {
+      "name": "Blue",
+      "leakRouteToDefaultVrf": false
+    },
+    "advertiseViaOspfEnabled": false,
+    "preferOverOspfRoutesEnabled": false,
+    "name": "Office prefix",
+    "subnet": "198.51.100.0/24",
+    "staticRouteId": "130",
+    "nextHopIp": "192.0.2.10"
+  }
+]

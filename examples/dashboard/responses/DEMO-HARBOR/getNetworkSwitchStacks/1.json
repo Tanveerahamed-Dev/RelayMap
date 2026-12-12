@@ -1,0 +1,22 @@
+[
+  {
+    "id": "DEMO-HARBOR-STACK",
+    "name": "Harbor pair",
+    "serials": [
+      "DEMO-CORE-01",
+      "DEMO-CORE-02"
+    ],
+    "members": [
+      {
+        "serial": "DEMO-CORE-01",
+        "name": "harbor-core-1",
+        "mac": "02:00:00:00:00:11"
+      },
+      {
+        "serial": "DEMO-CORE-02",
+        "name": "harbor-core-2",
+        "mac": "02:00:00:00:00:12"
+      }
+    ]
+  }
+]

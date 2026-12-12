@@ -1,0 +1,28 @@
+[
+  {
+    "id": "A-1",
+    "switchPorts": [
+      {
+        "serial": "DEMO-CORE-01",
+        "portId": "1"
+      },
+      {
+        "serial": "DEMO-CORE-02",
+        "portId": "1"
+      }
+    ]
+  },
+  {
+    "id": "A-2",
+    "switchPorts": [
+      {
+        "serial": "DEMO-EDGE-03",
+        "portId": "1"
+      },
+      {
+        "serial": "DEMO-EDGE-03",
+        "portId": "2"
+      }
+    ]
+  }
+]

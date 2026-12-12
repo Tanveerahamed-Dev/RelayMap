@@ -12,6 +12,7 @@ Unpack the whole folder. Keep `RelayMap.exe`, `RelayMap-CLI.exe` and `_internal`
 - **Include example account groups** adds three fictional [account assignments](../examples/accounts/README.md) to the offline routing example. Use **Accounts** to review planned methods and device counts. Read [the preflight and account guide](../docs/accounts.md) before using your own keys.
 - **Meraki demo** imports [two simulated networks](../examples/controller/README.md) with overlapping addresses, a missing port status and conflicting neighbor information. **Dashboard files** imports your existing response pages. **Build scope** saves a new local selection. **Live Dashboard** requires [scope review and a hidden access token](../docs/meraki.md).
 - **Build inventory** creates a reviewed list of devices, transports and datasets. The **Compare snapshots** view accepts an optional baseline and a rules file.
+- **Explore routing, wireless and stack evidence** in **Meraki demo** loads the [Harbor simulation](../examples/dashboard/README.md). Check **Network evidence** and follow the request numbers. The [network guide](../docs/dashboard-network.md) explains eligibility, both file layouts for switches and stacks, and the separate network operations.
 - **Open snapshot** verifies an existing run before opening its report. Keep the plan, journals, raw files, snapshot, checksum and report together.
 - **Live collection** requires a [reviewed inventory](../README.md#collect-over-ssh) and a local output directory. SSH requires trusted host keys. [Vendor APIs](../docs/vendor-api.md) verify TLS certificates. Review the devices and literal commands. Credentials are requested for that run only. Clicking **Connect and collect** starts connections.
 - **RelayMap-CLI.exe** accepts the same arguments as `relaymap` in the [CLI guide](../README.md). It also supports `--check-desktop`, which checks the packaged libraries, templates, hidden Tk window, simulated campus, change lab, routing demo and Dashboard demo. Exit code 0 indicates that check passed.
@@ -30,6 +31,6 @@ uv pip install --python $python pyinstaller==6.22.3
 .\dist\RelayMap\RelayMap-CLI.exe --check-desktop
 ```
 
-The spec takes public examples from `examples/demo`, `examples/lab`, `examples/controller`, `examples/routing`, `examples/accounts` and `examples/wireless`. Keep these folders free of private files. The unsigned executables share a runtime and 201 selected template resources. This build does not imply code signing, hardware qualification or validation on another Windows host.
+The spec takes public examples from `examples/demo`, `examples/lab`, `examples/controller`, `examples/dashboard`, `examples/routing`, `examples/accounts` and `examples/wireless`. Keep these folders free of private files. The unsigned executables share a runtime and 201 selected template resources. This build does not imply code signing, hardware qualification or validation on another Windows host.
 
 The source launcher can also run with `uv run --locked python -m relaymap.desktop` if the selected interpreter has Tk. The CLI works without Tk.

@@ -1,0 +1,32 @@
+{
+  "sourceMac": "02:00:00:00:00:13",
+  "ports": {
+    "1": {
+      "lldp": {
+        "systemName": "harbor-core-1",
+        "portId": "1",
+        "chassisId": "02:00:00:00:00:11",
+        "managementAddress": "192.0.2.10",
+        "sourcePort": "1"
+      }
+    },
+    "2": {
+      "lldp": {
+        "systemName": "harbor-core-2",
+        "portId": "1",
+        "chassisId": "02:00:00:00:00:12",
+        "managementAddress": "192.0.2.11",
+        "sourcePort": "2"
+      }
+    },
+    "3": {
+      "lldp": {
+        "systemName": "harbor-library",
+        "portId": "1",
+        "chassisId": "02:00:00:00:00:14",
+        "managementAddress": "192.0.2.13",
+        "sourcePort": "3"
+      }
+    }
+  }
+}

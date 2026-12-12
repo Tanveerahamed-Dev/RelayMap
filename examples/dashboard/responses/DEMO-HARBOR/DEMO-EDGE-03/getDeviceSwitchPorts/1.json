@@ -1,0 +1,29 @@
+[
+  {
+    "portId": "1",
+    "name": "Harbor 1",
+    "enabled": true,
+    "type": "trunk",
+    "vlan": 100,
+    "allowedVlans": "100,171",
+    "rstpEnabled": true
+  },
+  {
+    "portId": "2",
+    "name": "Harbor 2",
+    "enabled": true,
+    "type": "trunk",
+    "vlan": 100,
+    "allowedVlans": "100,171",
+    "rstpEnabled": true
+  },
+  {
+    "portId": "3",
+    "name": "Harbor 3",
+    "enabled": true,
+    "type": "trunk",
+    "vlan": 100,
+    "allowedVlans": "100,171",
+    "rstpEnabled": true
+  }
+]

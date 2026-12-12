@@ -23,6 +23,7 @@ def check_desktop():
     from relaymap.meraki_capture import collect
     from relaymap.meraki_contract import parse_scope
     from relaymap.meraki_input import Responses
+    from relaymap.meraki_observations import observations
     from relaymap.paths import route_candidates
     from relaymap.scheduling import summary
     from relaymap.timings import summarize
@@ -32,6 +33,7 @@ def check_desktop():
         build_routing_demo,
         build_wireless_demo,
         controller_assets,
+        dashboard_assets,
         verify_lab,
     )
 
@@ -83,6 +85,17 @@ def check_desktop():
             evidence = model["controller"]
             if (len(model["devices"]), len(evidence["requests"]), len(evidence["issues"])) != (4, 18, 3):
                 raise RuntimeError("Unexpected bundled controller results")
+            harbor=Path(destination)/"harbor"
+            with dashboard_assets() as assets:
+                scope=parse_scope(read_json(assets/"scope.json"))
+                collect(scope,Responses(assets/"responses"),harbor)
+            network=verify(harbor)
+            tables=observations(network)
+            if (network["controller"]["incomplete"] or len(network["controller"]["requests"])!=28
+                    or len(network["controller"]["shared"])!=6 or len(tables["static_routes"])!=4
+                    or len(tables["wireless"])!=3 or len(tables["aggregations"])!=4
+                    or sum(r["relation"]=="subnet_candidate" for r in tables["static_routes"])!=3):
+                raise RuntimeError("Unexpected network and stack observations")
             scoped=build_routing_demo(Path(destination)/"routing")
             campus=build_wireless_demo(Path(destination)/"wireless")
             wifi=wireless_facts(campus)

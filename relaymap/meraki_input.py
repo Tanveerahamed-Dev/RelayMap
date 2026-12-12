@@ -47,6 +47,8 @@ class Responses:
         folder = self.folder / request.network
         if request.operation in PER_DEVICE:
             folder = folder / request.serial
+        elif request.stack_id is not None:
+            folder = folder / "stacks" / request.stack_id
         folder = folder / request.operation
         try:
             payload = read_file(folder / f"{page}.json", MAX_RESPONSE)

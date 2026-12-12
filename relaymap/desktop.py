@@ -43,6 +43,7 @@ from .workspace import (
     build_workspace,
     controller_assets,
     copy_wheel_resources,
+    dashboard_assets,
     verify_lab,
 )
 
@@ -374,7 +375,8 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
             if plan is None:
                 error = "Check the Dashboard scope JSON, response folder and destination. Demo scope is offline only."
                 if request[0] == MERAKI_DEMO:
-                    with controller_assets() as assets:
+                    extended = len(request)>4 and request[4] is True
+                    with (dashboard_assets() if extended else controller_assets()) as assets:
                         demo = prepare_controller(MERAKI_DEMO, assets / "scope.json", assets / "responses", request[3])
                         events.put(("starting", demo.output))
                         collect(demo.scope, Responses(demo.source), demo.output, stop=stop)
@@ -632,6 +634,11 @@ class Desktop:
         self.wireless_toggle = tk.Checkbutton(frame,text="Explore wireless controllers and access points",
                           variable=self.wireless_example,anchor="w",bg="white",fg=NAVY,command=lambda:self.select(DEMO))
         self.wireless_toggle.grid(row=4,columnspan=3,sticky="w")
+        self.network_example=tk.BooleanVar(root,False)
+        self.network_toggle=tk.Checkbutton(frame,text="Explore routing, wireless and stack evidence",
+                           variable=self.network_example,anchor="w",bg="white",fg=NAVY,
+                           command=lambda:self.select(MERAKI_DEMO))
+        self.network_toggle.grid(row=4,columnspan=3,sticky="w")
         self.partial_lab=tk.BooleanVar(root,False)
         self.partial_toggle=tk.Checkbutton(frame,text="Refresh only the core and border in the second run",
                                            variable=self.partial_lab,anchor="w",bg="white",fg=NAVY)
@@ -708,6 +715,12 @@ class Desktop:
         self.status.configure(text="Ready for review" if mode in (LIVE, MERAKI_LIVE) else "Offline  ·  Ready")
         self.gauge.configure(value=0)
         self.action.configure(text=MODES[mode][1])
+        if mode==MERAKI_DEMO:
+            self.network_toggle.grid()
+            if self.network_example.get():
+                self.info.configure(text="Replay 28 simulated Dashboard responses. Open Network evidence to inspect device, stack and network records. No network access.")
+        else:
+            self.network_toggle.grid_remove()
         if mode == DEMO:
             self.wireless_toggle.grid()
             if self.wireless_example.get():
@@ -847,7 +860,7 @@ class Desktop:
         self.controller_summary = None
         self.refresh_summary=None
         for widget in [self.open,self.edit,self.refresh_button,self.partial_toggle,self.account_toggle,self.wireless_toggle,
-                       self.history_button,self.history_toggle,self.limits_button,self.limit_toggle,
+                       self.history_button,self.history_toggle,self.limits_button,self.limit_toggle,self.network_toggle,
                        *self.tabs.values(), *(row[2] for row in self.fields)]:
             widget.configure(state="disabled")
         self.action.configure(text="Stop")
@@ -878,6 +891,8 @@ class Desktop:
             request=(ROUTING_DEMO,self.account_example.get(),"",self.values["out"].get())
         elif self.mode in CONTROLLER_MODES:
             request = (self.mode, self.values["scope"].get(), self.values[MERAKI_FILES].get(), self.values["out"].get())
+            if self.mode==MERAKI_DEMO and self.network_example.get():
+                request=(*request,True)
         self.launch(request=request, existing=existing)
 
     def launch(self, **kwargs):
@@ -971,7 +986,7 @@ class Desktop:
     def finish(self, message):
         self.busy = False
         for widget in [self.open,self.edit,self.refresh_button,self.partial_toggle,self.account_toggle,self.wireless_toggle,
-                       self.history_button,self.history_toggle,self.limits_button,self.limit_toggle,
+                       self.history_button,self.history_toggle,self.limits_button,self.limit_toggle,self.network_toggle,
                        *self.tabs.values(), *(row[2] for row in self.fields)]:
             widget.configure(state="normal")
         self.action.configure(text=MODES[self.mode][1], state="normal")

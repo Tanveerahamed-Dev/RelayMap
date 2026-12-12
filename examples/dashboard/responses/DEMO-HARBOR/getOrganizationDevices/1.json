@@ -1,0 +1,72 @@
+[
+  {
+    "serial": "DEMO-CORE-01",
+    "networkId": "DEMO-HARBOR",
+    "productType": "switch",
+    "name": "harbor-core-1",
+    "lanIp": "192.0.2.10",
+    "mac": "02:00:00:00:00:11",
+    "tags": [
+      "simulation"
+    ],
+    "conversion": {
+      "status": null
+    }
+  },
+  {
+    "serial": "DEMO-CORE-02",
+    "networkId": "DEMO-HARBOR",
+    "productType": "switch",
+    "name": "harbor-core-2",
+    "lanIp": "192.0.2.11",
+    "mac": "02:00:00:00:00:12",
+    "tags": [
+      "simulation"
+    ],
+    "conversion": {
+      "status": null
+    }
+  },
+  {
+    "serial": "DEMO-EDGE-03",
+    "networkId": "DEMO-HARBOR",
+    "productType": "switch",
+    "name": "harbor-edge",
+    "lanIp": "192.0.2.12",
+    "mac": "02:00:00:00:00:13",
+    "tags": [
+      "simulation"
+    ],
+    "conversion": {
+      "status": null
+    }
+  },
+  {
+    "serial": "DEMO-AP-04",
+    "networkId": "DEMO-HARBOR",
+    "productType": "wireless",
+    "name": "harbor-library",
+    "lanIp": "192.0.2.13",
+    "mac": "02:00:00:00:00:14",
+    "tags": [
+      "simulation"
+    ],
+    "conversion": {
+      "status": null
+    }
+  },
+  {
+    "serial": "DEMO-MX-05",
+    "networkId": "DEMO-HARBOR",
+    "productType": "appliance",
+    "name": "harbor-wan",
+    "lanIp": "192.0.2.1",
+    "mac": "02:00:00:00:00:15",
+    "tags": [
+      "simulation"
+    ],
+    "conversion": {
+      "status": null
+    }
+  }
+]
