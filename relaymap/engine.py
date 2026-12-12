@@ -10,7 +10,16 @@ from dataclasses import dataclass
 from importlib.metadata import version
 from pathlib import Path
 
-from . import BRANCHED, SWITCHING, TIMED, __version__, scheduling, switch_tables
+from . import (
+    BRANCHED,
+    SWITCHING,
+    TIMED,
+    TREE_QUERIES,
+    __version__,
+    scheduling,
+    switch_tables,
+    tree_scopes,
+)
 from .accounts import Bindings, close_logins, uses_accounts
 from .acquire import acquire, digest, status, timestamp, uncollected
 from .catalog import parse
@@ -127,6 +136,7 @@ class SSH:
                           identity=identity,
                           routing_profile=device.platform,
                           branches=device.branches,
+                          vlan_keys=tree_scopes.selections(device.datasets),
                           route_keys=tuple(k for k in device.datasets if name_of(k)))
 
 
@@ -218,15 +228,24 @@ def _build(plan, records, finished, *, schedule=None, folder=None):
         if plan["versions"]["relaymap"] in SWITCHING:
             headers = {}
             for index, device in enumerate(records):
-                if device["platform"] != "cisco_ios":
+                if device["platform"] not in tree_scopes.PROFILES:
                     continue
                 for result in device["results"]:
-                    if result["dataset"] != "stp" or result["status"] != "ok":
+                    key = result["dataset"]
+                    if result["status"] != "ok" or (key != "stp" and not tree_scopes.tag(key)):
                         continue
-                    body = read_file(folder / "raw" / f"{index}-stp.bin", plan["max_bytes"])
+                    body = read_file(folder / "raw" / f"{index}-{key}.bin", plan["max_bytes"])
                     if digest(body) != result["sha256"]:
                         raise ValueError("spanning tree response digest mismatch")
-                    headers[device["name"]] = switch_tables.tree_headers(body, result["rows"])
+                    section = switch_tables.tree_headers(body, result["rows"])
+                    if key=="stp":
+                        headers[device["name"]] = section
+                    else:
+                        if section["state"]!="matched":
+                            raise ValueError("VLAN response header mismatch")
+                        section["observed"][0].update(tree_scopes.root_details(body))
+                        header = headers.setdefault(device["name"], {"state":"matched","observed":[]})
+                        header["observed"].extend(section["observed"])
             if headers:
                 data["tree_headers"] = headers
         devices = inventory({"devices": plan["inventory"]})
@@ -542,6 +561,11 @@ def _validate_plan(plan):
             or not re.fullmatch("[0-9a-f]{32}", plan["id"])):
         raise ValueError("invalid snapshot plan")
     devices = inventory({"devices": plan["inventory"]})
+    if any(tree_scopes.selections(d.datasets) for d in devices):
+        if schema!=3 or versions["relaymap"] not in TREE_QUERIES:
+            raise ValueError("per-VLAN selections require a compatible collector")
+        if plan.get("original_source",plan["source"])=="toolkit":
+            raise ValueError("per-VLAN selections require individual responses or a reviewed session")
     adaptive=any(d.branches or (d.confirm_platform and d.platform not in DETECTABLE) for d in devices)
     if any(switch_tables.new_selection(d) for d in devices) and (
             schema!=3 or versions["relaymap"] not in SWITCHING):

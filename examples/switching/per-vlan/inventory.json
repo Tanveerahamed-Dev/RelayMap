@@ -1,0 +1,36 @@
+{
+  "devices": [
+    {
+      "name": "core-01",
+      "host": "192.0.2.1",
+      "platform": "cisco_ios",
+      "seed": true,
+      "datasets": [
+        "lldp",
+        "ports",
+        "switchports",
+        "vlans",
+        "stp_roots",
+        "stp.10",
+        "stp.1002",
+        "stp.20"
+      ]
+    },
+    {
+      "name": "leaf-02",
+      "host": "192.0.2.2",
+      "platform": "cisco_nxos",
+      "seed": false,
+      "datasets": [
+        "lldp",
+        "ports",
+        "switchports",
+        "vlans",
+        "stp_roots",
+        "stp.10",
+        "stp.30",
+        "stp.20"
+      ]
+    }
+  ]
+}

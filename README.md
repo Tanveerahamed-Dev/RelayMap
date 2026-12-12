@@ -4,13 +4,27 @@ Collect a network snapshot from a defined inventory, inspect the evidence behind
 
 **Status** — Independent implementation. Tested with local SSH and TLS simulators and pinned public parser fixtures. Physical-device compatibility, production scale and full IP Fabric parity remain unverified. The offline demo needs no appliance, credentials or production data.
 
-**New in 0.13** — [Compare VLAN paths](docs/switching.md) using switchport membership, reciprocal neighbors and spanning-tree evidence. Open a link to see the inputs, contradictions and missing observations at both ends.
+**New in 0.14** — [Select individual spanning-tree VLANs](docs/vlan-queries.md) for Cisco IOS and NX-OS. Each request requires one active row in the device's VLAN list. Review the reason for every withheld query.
+
+[Compare VLAN paths](docs/switching.md) using switchport membership, reciprocal neighbors and spanning-tree evidence. Open a link to see the inputs, contradictions and missing observations at both ends.
 
 [Review separate follow-ups for eight device profiles](docs/profile-branches.md). Identify a platform once and inspect the parser evidence, version headings and exact requests that followed. Existing automatic inventories keep the original four-profile selection.
 
 **Automatic identification** rejects known mixed or duplicated version sections before follow-up commands. Use the [identification guide](docs/sessions.md#optional-platform-identification) to review the default scope and limitations. Builds before 0.11 can accept some joined version responses.
 
 [Review history](docs/history.md) · [Refresh selected devices](docs/refresh.md) · [Assign account groups](docs/accounts.md) · [Follow discovery](docs/discovery.md) · [Recover interrupted work](docs/recovery.md) · [Inspect large tables](docs/large-tables.md)
+
+## Collect only the VLANs you select
+
+In **Campus demo**, choose **Review individual VLAN queries on IOS and NX-OS**, then **Run query demo**. Open **VLAN queries** and click the IOS entry for VLAN 1002. Follow its source row to the original status. The [two-switch example](examples/switching/per-vlan/README.md) deliberately withholds two requests, so the full demo returns 2. The two VLAN 10 queries both succeed.
+
+```powershell
+uv run --locked relaymap switching-demo --per-vlan --out runs/per-vlan
+uv run --locked relaymap vlan-queries runs/per-vlan --vlan 10
+Invoke-Item -LiteralPath .\runs\per-vlan\report.html
+```
+
+![Four permitted queries and two withheld queries on the same device lists](docs/vlan-queries.png)
 
 ## Trace two VLANs across the same switches
 

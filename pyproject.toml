@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "relaymap"
-version = "0.13.0"
+version = "0.14.0"
 description = "Evidence-backed network snapshot collection and offline replay"
 requires-python = ">=3.12"
 dependencies = ["paramiko==4.0.0", "cryptography==51.0.1", "ntc-templates==9.1.0", "textfsm==2.1.0"]
@@ -29,7 +29,7 @@ relaymap_accounts = ["inventory.json", "*.md"]
 relaymap_wireless = ["inventory.json", "responses/*/*.txt", "*.md"]
 relaymap_dashboard = ["scope.json", "responses/*/*/*.json", "responses/*/*/*/*.json", "responses/*/stacks/*/*/*.json", "*.md"]
 relaymap_identification = ["inventory.json", "responses/*/*.txt", "*.md"]
-relaymap_switching = ["inventory.json", "responses/*/*.txt", "*.md"]
+relaymap_switching = ["inventory.json", "responses/*/*.txt", "*.md", "per-vlan/inventory.json", "per-vlan/responses/*/*.txt", "per-vlan/*.md"]
 
 [tool.setuptools.data-files]
 "share/relaymap/ntc-templates" = ["third_party/ntc-templates/LICENSE", "third_party/ntc-templates/NOTICE"]

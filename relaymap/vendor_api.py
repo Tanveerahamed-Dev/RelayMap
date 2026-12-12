@@ -15,6 +15,7 @@ import uuid
 from contextlib import suppress
 from dataclasses import dataclass
 
+from . import tree_scopes
 from .catalog import command_for
 from .inventory import API_PROFILES, read_file, validate_host
 from .transport import TransportError
@@ -198,6 +199,11 @@ class APISession:
                 or not math.isfinite(timeout) or not 0 < timeout <= 86400):
             raise TransportError("invalid_settings")
         self.host = validate_host(device.host)
+        try:
+            tree_scopes.validate(device.datasets,device.platform)
+            self._trees=tree_scopes.QueryGate(device.platform,tree_scopes.selections(device.datasets))
+        except (ValueError,TypeError,KeyError):
+            raise TransportError("invalid_settings") from None
         self.device = device
         self._context = context
         self._credentials = base64.b64encode(f"{username}:{password}".encode()).decode("ascii")
@@ -211,6 +217,7 @@ class APISession:
         return self
 
     def __exit__(self, *_):
+        self._trees.close()
         self._credentials = self._marker = None
 
     def run(self, key):
@@ -218,6 +225,9 @@ class APISession:
         if self._credentials is None or key not in self.device.datasets:
             raise TransportError("invalid_command")
         protocol = self.device.transport
+        literal = _command(protocol,key)
+        if not self._trees.admit(literal):
+            raise TransportError("invalid_command")
         path, content_type = ENDPOINTS[protocol]
         request_id = uuid.uuid4().hex if protocol == "eapi" else None
         body = request_body(protocol, key, request_id)
@@ -298,4 +308,5 @@ class APISession:
             raise TransportError("timeout")
         if result is None:
             raise TransportError(code)
+        self._trees.observe(literal, result.body)
         return result

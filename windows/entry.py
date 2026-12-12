@@ -102,6 +102,12 @@ def check_desktop():
                 raise RuntimeError("Unexpected network and stack observations")
             scoped=build_routing_demo(Path(destination)/"routing")
             switched=Switching(build_switching_demo(Path(destination)/"switching"))
+            per_vlan=Switching(build_switching_demo(Path(destination)/"query",per_vlan=True))
+            if (len(per_vlan.queries)!=6 or sum(q["status"]=="ok" for q in per_vlan.queries)!=4
+                    or sum(q["phase"]=="dependency" for q in per_vlan.queries)!=2
+                    or per_vlan.view(10,"core-01","leaf-02")["path"]["links"]!=[1]
+                    or per_vlan.view(20,"core-01","leaf-02")["path"]["links"]!=[2]):
+                raise RuntimeError("Unexpected per-VLAN decisions")
             first=switched.view(10,"core-01","access-01")
             second=switched.view(20,"core-01","access-01")
             if (first["counts"]!={"supported":2,"conflict":1,"unknown":1,"blocked":1}

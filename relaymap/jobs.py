@@ -2,6 +2,7 @@
 
 from collections import Counter
 
+from . import tree_scopes
 from .engine import (
     _progress,
     _validate_plan,
@@ -151,7 +152,9 @@ def inspect_result(root, name, key, *, offset=0, limit=100, raw_out=None):
         total = len(result["rows"])
         end = min(offset+limit, total)
         routing_scope = decision(device["platform"],key,device["results"])
+        tree_scope = tree_scopes.decision(device["platform"],key,device["results"])
         return {"snapshot": snap["id"], "device": name,
+                **({"vlan_selection":tree_scope} if tree_scope else {}),
                 **({"prior_origin":prior_origin(snap,index)} if "refresh" in snap else {}),
                 **({"routing_scope":routing_scope} if routing_scope else {}),
                 **{k: v for k, v in result.items() if k != "rows"},

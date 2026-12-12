@@ -204,6 +204,8 @@ def workspace(snapshot, baseline=None, *, checks=None):
     if any("switching" in item for item in payload["runs"]):
         script += "\n" + _asset("switching.js")
         style += "\n" + _asset("switching.css")
+        if any(item.get("switching",{}).get("queries") for item in payload["runs"]):
+            script += "\n" + _asset("vlan-queries.js")
     if packed_size:
         initializer = "const payload = JSON.parse($('snapshot').textContent);"
         if script.count(initializer) != 1:

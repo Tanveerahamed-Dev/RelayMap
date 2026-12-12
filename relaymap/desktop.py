@@ -279,8 +279,11 @@ def preview(plan):
         if device.confirm_platform:
             lines.append("    Stop after the first command unless the profile is confirmed.")
         conditions=plan_entry.get("requires_observed_vrf",{})
+        active=plan_entry.get("requires_active_vlan",{})
         for key,command in device.commands.items():
             suffix = "   ·   Only if VRF "+conditions[key]+" is confirmed" if key in conditions else ""
+            if key in active:
+                suffix = "   ·   Only if VLAN "+active[key]+" is active"
             lines.append("    " + command + suffix)
         for profile, branch in plan_entry.get("after_identification", {}).items():
             if branch:
@@ -370,7 +373,7 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
             folder = _output(request[3])
             events.put(("starting",folder))
             if request[0] == SWITCHING_DEMO:
-                data = build_switching_demo(folder, stop=stop)
+                data = build_switching_demo(folder, stop=stop, per_vlan=request[1]=="scoped")
             elif request[0] == IDENTIFICATION_DEMO:
                 data=build_identification_demo(folder,stop=stop)
             elif request[0] == WIRELESS_DEMO:
@@ -645,6 +648,11 @@ class Desktop:
         self.wireless_example = tk.BooleanVar(root,False)
         self.profile_example=tk.BooleanVar(root,False)
         self.switching_example=tk.BooleanVar(root,False)
+        self.query_example=tk.BooleanVar(root,False)
+        self.query_toggle=tk.Checkbutton(frame,text="Review individual VLAN queries on IOS and NX-OS",
+                         variable=self.query_example,anchor="w",bg="white",fg=NAVY,
+                         command=lambda:self.select_demo(self.query_example))
+        self.query_toggle.grid(row=3,columnspan=3,sticky="w")
         self.wireless_toggle = tk.Checkbutton(frame,text="Explore wireless controllers and access points",
                           variable=self.wireless_example,anchor="w",bg="white",fg=NAVY,
                           command=lambda:self.select_demo(self.wireless_example))
@@ -694,7 +702,7 @@ class Desktop:
         self.select(DEMO)
 
     def select_demo(self, selected):
-        for choice in (self.profile_example, self.wireless_example, self.switching_example):
+        for choice in (self.profile_example, self.wireless_example, self.switching_example, self.query_example):
             if choice is not selected:
                 choice.set(False)
         self.select(DEMO)
@@ -754,6 +762,11 @@ class Desktop:
             self.wireless_toggle.grid()
             self.profile_toggle.grid()
             self.switching_toggle.grid()
+            self.query_toggle.grid()
+            if self.query_example.get():
+                self.headline.configure(text="VLAN queries")
+                self.info.configure(text="Open VLAN queries to review six planned requests. Two are deliberately withheld. Use VLAN paths to compare two links. No network access.")
+                self.action.configure(text="Run query demo")
             if self.switching_example.get():
                 self.headline.configure(text=SWITCHING_DEMO)
                 self.info.configure(text="Five simulated switches. Open VLAN paths to compare VLAN 10 and 20 between core-01 and access-01. No network access.")
@@ -770,6 +783,7 @@ class Desktop:
             self.wireless_toggle.grid_remove()
             self.profile_toggle.grid_remove()
             self.switching_toggle.grid_remove()
+            self.query_toggle.grid_remove()
         entries = [("inventory", "Inventory JSON / CSV"), (mode, "SSH known hosts" if mode == LIVE else "Input folder"),
                    ("ca", "HTTPS CA (optional)"), ("resume", "Recovery (optional)"), ("out", "Save under")]
         if mode == ANALYZE:
@@ -900,7 +914,7 @@ class Desktop:
         self.busy, self.stop, self.running_path = True, threading.Event(), None
         self.controller_summary = None
         self.refresh_summary=None
-        for widget in [self.open,self.edit,self.refresh_button,self.partial_toggle,self.account_toggle,self.wireless_toggle,
+        for widget in [self.open,self.edit,self.refresh_button,self.partial_toggle,self.account_toggle,self.wireless_toggle,self.query_toggle,
                        self.history_button,self.history_toggle,self.limits_button,self.limit_toggle,self.network_toggle,self.profile_toggle,self.switching_toggle,
                        *self.tabs.values(), *(row[2] for row in self.fields)]:
             widget.configure(state="disabled")
@@ -914,6 +928,8 @@ class Desktop:
             request=(*request,self.limits[self.mode])
         if history_request:
             request=history_request
+        elif self.mode == DEMO and self.query_example.get():
+            request=(SWITCHING_DEMO,"scoped","",self.values["out"].get())
         elif self.mode == DEMO and self.switching_example.get():
             request=(SWITCHING_DEMO,True,"",self.values["out"].get())
         elif self.mode == DEMO and self.profile_example.get():
@@ -1030,7 +1046,7 @@ class Desktop:
 
     def finish(self, message):
         self.busy = False
-        for widget in [self.open,self.edit,self.refresh_button,self.partial_toggle,self.account_toggle,self.wireless_toggle,
+        for widget in [self.open,self.edit,self.refresh_button,self.partial_toggle,self.account_toggle,self.wireless_toggle,self.query_toggle,
                        self.history_button,self.history_toggle,self.limits_button,self.limit_toggle,self.network_toggle,self.profile_toggle,self.switching_toggle,
                        *self.tabs.values(), *(row[2] for row in self.fields)]:
             widget.configure(state="normal")
@@ -1041,6 +1057,8 @@ class Desktop:
             self.action.configure(text="Run profile demo")
         if self.mode==DEMO and self.switching_example.get():
             self.action.configure(text="Run VLAN demo")
+        if self.mode==DEMO and self.query_example.get():
+            self.action.configure(text="Run query demo")
         if self.mode==HISTORY and self.history_example.get():
             self.action.configure(text="Run example")
         self.status.configure(text=message)

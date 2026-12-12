@@ -1,0 +1,10 @@
+VLAN0010
+  Spanning tree enabled protocol ieee
+  Root ID    Priority    32778
+             Address     0200.00ee.0001
+             Hello Time  2 sec  Max Age 20 sec  Forward Delay 15 sec
+
+Interface        Role Sts Cost      Prio.Nbr Type
+---------------- ---- --- --------- -------- --------------------------------
+Gi1/0/1          Desg FWD 4         128.1     Shr
+Gi1/0/2          Desg FWD 4         128.2     Shr

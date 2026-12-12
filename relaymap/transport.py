@@ -12,6 +12,7 @@ import time
 from contextlib import contextmanager, suppress
 from pathlib import Path
 
+from . import tree_scopes
 from .catalog import COMMANDS, PAGER
 from .inventory import (
     DETECTABLE,
@@ -168,7 +169,8 @@ class SSHSession:
     """Single-use, single-threaded. Timeout and wire byte limit apply per exchange."""
 
     def __init__(self, host, port, username, password, known_hosts, timeout, max_bytes,
-                 *, login_timeout=None, routing_profile=None, route_keys=(), identity=None, branches=()):
+                 *, login_timeout=None, routing_profile=None, route_keys=(), identity=None, branches=(),
+                 vlan_keys=()):
         try:
             addr = ipaddress.ip_address(host)
         except ValueError:
@@ -217,7 +219,11 @@ class SSHSession:
             fixed = frozenset(COMMANDS[routing_profile].values())
             if routing_profile in PAGING:
                 fixed = fixed.union([PAGING[routing_profile]])
-        self._approved = fixed.union(route_command(routing_profile,key) for key in route_keys)
+        try:
+            self._trees = tree_scopes.QueryGate(routing_profile,vlan_keys)
+        except (KeyError, TypeError, ValueError):
+            raise TransportError("invalid_settings") from None
+        self._approved = fixed.union(self._trees.requests).union(route_command(routing_profile,key) for key in route_keys)
         self._login_timeout = self._timeout if login_timeout is None else login_timeout
         if type(self._login_timeout) not in (float, int) or not 0 < self._login_timeout <= 86400:
             raise TransportError("invalid_settings")
@@ -347,9 +353,10 @@ class SSHSession:
         if self._channel is None:
             raise TransportError("session_closed")
         self.stage = "dispatch"
+        if not isinstance(command,str) or command not in self._approved or not self._trees.admit(command):
+            raise TransportError("invalid_command")
         with self._bounded() as deadline:
-            if (not isinstance(command, str) or command not in self._approved
-                    or self._sequence is not None and (not self._sequence or command!=self._sequence[0])
+            if (self._sequence is not None and (not self._sequence or command!=self._sequence[0])
                     or not re.fullmatch(r"[!-~][ -~]{0,249}", command)):
                 raise TransportError("invalid_command")
             if self._sequence is not None:
@@ -372,9 +379,11 @@ class SSHSession:
                 raise TransportError("credential_reflected")
             if self._branches is not None:
                 self._probe=body
+            self._trees.observe(command, body)
             return body
 
     def close(self):
+        self._trees.close()
         self._probe = self._branches = self._sequence = None
         self._password = self._identity = self._marker = self._channel = None
         if self._transport is not None:

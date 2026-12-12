@@ -6,6 +6,7 @@ import time
 from dataclasses import replace
 from datetime import UTC, datetime
 
+from . import tree_scopes
 from .catalog import command_for, parse
 from .inventory import PAGING, classify, version_command
 from .scopes import name_of, withheld
@@ -58,6 +59,10 @@ def interpret(device, platform, key, body, decision=None):
             elif detected != device.platform:
                 return platform, [], "platform_mismatch"
         rows = parse(platform, key, body)
+        if key=="vlans" and tree_scopes.selections(device.datasets):
+            tree_scopes.validate_list(body,rows)
+        if platform=="cisco_nxos" and key=="switchports" and tree_scopes.selections(device.datasets):
+            tree_scopes.validate_nexus_ports(body,rows)
     except ValueError as exc:
         code = str(exc)
         return platform, [], code if re.fullmatch("[a-z_]{1,60}", code) else "parse_error"
@@ -106,9 +111,9 @@ def _commands(device, source, session, limit, stop, audit, save, progress, resul
     """Return timed responses from exactly one session or explicit file source."""
     if session is None:
         audit["stage"] = "offline"
-        if device.branches or any(name_of(k) for k in device.datasets):
+        if device.branches or tree_scopes.selections(device.datasets) or any(name_of(k) for k in device.datasets):
             if source.mode!="files":
-                raise ValueError("named routing tables require individual response files")
+                raise ValueError("conditional commands require individual response files")
             for key in _steps(device,session,audit,results):
                 if stop.is_set():
                     raise InterruptedError

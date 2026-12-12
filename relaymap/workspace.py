@@ -133,12 +133,15 @@ def switching_assets():
         yield source
         return
     with tempfile.TemporaryDirectory() as tmp:
-        copy_wheel_resources(Path(tmp), "relaymap_switching", r"inventory\.json|responses/[\w-]+/[a-z_]+\.txt")
+        copy_wheel_resources(Path(tmp), "relaymap_switching",
+                             r"(?:per-vlan/)?(?:inventory\.json|responses/[\w-]+/(?:[a-z_]+|stp\.[0-9]{1,4})\.txt)")
         yield Path(tmp)
 
 
-def build_switching_demo(out, *, stop=None, progress=None):
+def build_switching_demo(out, *, stop=None, progress=None, per_vlan=False):
     with switching_assets() as assets:
+        if per_vlan:
+            assets = assets / "per-vlan"
         choices = inventory(read_json(assets / "inventory.json"))
         run(choices, Files(assets / "responses"), out, stop=stop, progress=progress)
     return verify(out)

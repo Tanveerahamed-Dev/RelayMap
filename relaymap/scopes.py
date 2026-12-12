@@ -6,6 +6,8 @@ All keys with a period below are RelayMap-local selectors.
 
 import re
 
+from . import tree_scopes
+
 ROUTE_PREFIX = "routes."
 VIA_PREFIX = "route_next_hop."
 PROFILES = {"cisco_ios": "vrf", "cisco_nxos": "name", "arista_eos": "vrf"}
@@ -117,5 +119,5 @@ def decision(platform, key, previous):
 
 
 def withheld(platform, key, previous):
-    reason = decision(platform, key, previous)
+    reason = tree_scopes.decision(platform,key,previous) or decision(platform, key, previous)
     return reason["reason"] if reason else None

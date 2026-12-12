@@ -14,6 +14,8 @@ Choose a non-secret **Account label** and a **Login method** for each device. Th
 
 For [named IPv4 routing tables](routing-scopes.md), select Cisco IOS, NX-OS or Arista EOS and enter exact, comma-separated VRF names in **Route VRFs**. For a non-seed, **Next-hop VRFs** adds discovery sources to the selected evidence rules. Read the conditional requests in the preview.
 
+For [individual spanning-tree VLANs](vlan-queries.md), select Cisco IOS or NX-OS and enter comma-separated numeric IDs in **STP VLAN IDs**. The preview lists exactly which active device entries are required. In **VLAN queries**, inspect the source row and receipt. In **VLAN paths**, follow a supported chain or examine the reason a link was excluded.
+
 Choose **Build inventory**. Add a name, individual IP, platform and optional transport for each target. Select whether to start with that device. Datasets are selectable and their [default scope](profiles.md) varies by profile. Applying a change edits the draft. **Save new inventory** writes a separate JSON file and selects it in the launcher. No device is contacted by the editor.
 
 Choose **Session limits** to restrict [concurrent work by site and account](session-limits.md). Confirm the site memberships and effective limits in the live review. **Connections → Command timings** shows how much time was spent receiving data and processing each complete response.

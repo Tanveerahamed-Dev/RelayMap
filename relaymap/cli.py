@@ -154,8 +154,14 @@ def _parser():
     switch.add_argument("--target", help="last device of that chain")
     switch.add_argument("--table", choices=("links", "ports", "roots", "coverage"))
     switch.add_argument("--expected", help="separately retained snapshot SHA-256")
-    sub.add_parser("switching-demo", help="compare VLANs on five simulated switches offline").add_argument(
-        "--out", type=Path, required=True)
+    lab_switches = sub.add_parser("switching-demo", help="compare VLANs on simulated switches offline")
+    lab_switches.add_argument("--out", type=Path, required=True)
+    lab_switches.add_argument("--per-vlan",action="store_true",help="review six conditional requests on IOS and NX-OS")
+    audit=sub.add_parser("vlan-queries",help="review each selected spanning-tree request and its VLAN prerequisite")
+    audit.add_argument("run",type=Path)
+    audit.add_argument("--device",help="exact inventory name")
+    audit.add_argument("--vlan",help="one VLAN ID")
+    audit.add_argument("--expected",help="separately retained snapshot SHA-256")
     connectivity = sub.add_parser("connections", help="show per-device sessions and skipped work")
     connectivity.add_argument("snapshot", type=Path)
     p = sub.add_parser("fields", help="list exact columns from the installed templates")
@@ -485,7 +491,19 @@ def _execute(args):
     if args.action=="identification-demo":
         return _summary(args.out,build_identification_demo(args.out))
     if args.action == "switching-demo":
-        return _summary(args.out, build_switching_demo(args.out))
+        return _summary(args.out, build_switching_demo(args.out,per_vlan=args.per_vlan))
+    if args.action == "vlan-queries":
+        model = switching.Switching(verify(args.run, expected=args.expected))
+        if args.device is not None and args.device not in model.profiles:
+            raise ValueError("choose an exact inventory name")
+        vlan = switching.policy_vlan(args.vlan) if args.vlan is not None else None
+        queries = [q for q in model.queries if (args.device is None or q["device"]==args.device)
+                   and (vlan is None or q["vlan"]==vlan)]
+        accepted = sum(q["status"]=="ok" for q in queries)
+        withheld = sum(q["phase"]=="dependency" for q in queries)
+        _print({"snapshot":model.snapshot, "selected":len(queries), "parsed":accepted,
+                "withheld":withheld, "queries":queries})
+        return 0 if queries and accepted==len(queries) and not any(q["earlier"] for q in queries) else 2
     if args.action == "switching":
         vlan = switching.policy_vlan(args.vlan)
         snap = verify(args.run, expected=args.expected)

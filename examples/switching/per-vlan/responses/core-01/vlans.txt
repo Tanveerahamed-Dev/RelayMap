@@ -1,0 +1,6 @@
+VLAN Name                             Status    Ports
+---- -------------------------------- --------- -------------------------------
+1    default                          active
+10   Design                           active
+20   Research                         active
+1002 fddi-default                     act/unsup

@@ -9,6 +9,7 @@ from importlib.resources import files
 
 import textfsm
 
+from . import tree_scopes
 from .profiles import DEFAULTS, EXTENDED, parse_table, resources
 from .scopes import name_of, route_command, validate_table
 
@@ -58,7 +59,9 @@ DEFAULT_DATASETS = {**{name: tuple(commands) for name, commands in CATALOG.items
 
 
 def command_for(platform, key):
-    """Fixed catalog or the single validated and documented named-VRF operation."""
+    """Fixed catalog or an explicitly reviewed routing or spanning-tree selection."""
+    if tree_scopes.tag(key):
+        return tree_scopes.command(platform,key)
     if name_of(key):
         return route_command(platform, key)
     return COMMANDS[platform][key]
@@ -73,6 +76,9 @@ _TEMPLATE = {
 
 
 def template_files(platform, dataset):
+    if tree_scopes.tag(dataset):
+        tree_scopes.command(platform,dataset)
+        return template_files("cisco_ios", "stp")
     if name_of(dataset):
         route_command(platform, dataset)
         dataset = "routes"
@@ -302,6 +308,11 @@ def parse(platform: str, dataset: str, body: bytes) -> list[dict[str, object]]:
     """Return original lower-case NTC keys. Errors are log-safe fixed codes."""
     if not isinstance(platform, str) or platform not in COMMANDS:
         raise ValueError("unsupported_platform")
+    if tree_scopes.tag(dataset):
+        tree_scopes.command(platform, dataset)
+        # A deliberately narrow common column layout. It must also pass
+        # the platform-specific protocol and independent section checks.
+        return tree_scopes.validate_response(platform, dataset, body, parse("cisco_ios", "stp", body))
     if name_of(dataset):
         route_command(platform, dataset)
         return validate_table(platform, dataset, body, parse(platform, "routes", body))

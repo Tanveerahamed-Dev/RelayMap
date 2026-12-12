@@ -23,6 +23,7 @@ inventory*.json
 !examples/wireless/inventory.json
 !examples/identification/inventory.json
 !examples/switching/inventory.json
+!examples/switching/per-vlan/inventory.json
 *.ppk
 *.p12
 *.pfx

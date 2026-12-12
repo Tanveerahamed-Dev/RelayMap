@@ -1,0 +1,12 @@
+VLAN0020
+  Spanning tree enabled protocol rstp
+  Root ID    Priority    32788
+             Address     0200.00ee.0001
+             Cost        4
+             Port        178 (Ethernet1/2)
+             Hello Time  2 sec  Max Age 20 sec  Forward Delay 15 sec
+
+Interface        Role Sts Cost      Prio.Nbr Type
+---------------- ---- --- --------- -------- --------------------------------
+Eth1/1           Altn BLK 4         128.177     P2p
+Eth1/2           Root FWD 4         128.178     P2p

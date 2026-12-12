@@ -7,6 +7,7 @@ a live test, a MAC learning simulation, or a forwarding guarantee.
 import re
 from collections import Counter, defaultdict, deque
 
+from . import tree_scopes
 from .endpoint import _mac
 from .facts import observed
 from .refresh import carried
@@ -29,6 +30,7 @@ _CONFLICT = {
     "root_port_disagreement",
     "role_disagreement",
     "cost_disagreement",
+    "root_detail_disagreement",
     "neighbor_conflict",
 }
 _STOP = {
@@ -125,7 +127,11 @@ def _ordered(notes):
 def available(snapshot):
     return any(
         device["platform"] in SUPPORTED
-        and any(r["dataset"] in ("switchports", "stp_roots") for r in device["results"])
+        and any(
+            r["dataset"] in ("switchports", "stp_roots")
+            or tree_scopes.tag(r["dataset"])
+            for r in device["results"]
+        )
         for device in snapshot["devices"]
     )
 
@@ -232,6 +238,10 @@ class Switching:
         self.vlans = set()
         self.important = set()
         self.coverage = []
+        self.queries = []
+        self.selected_trees = set()
+        self.scoped = set()
+        self.virtual = defaultdict(list)
         self.conflicts = defaultdict(set)
         self.root_ports = defaultdict(list)
         self.tree_headers = {
@@ -253,7 +263,35 @@ class Switching:
             ]
             if p != "cisco_s300":
                 keys.append("stp_roots")
-            if p == "cisco_ios":
+            requested = tree_scopes.selections(selected)
+            if requested:
+                self.scoped.add(name)
+                keys.extend(requested)
+                for key in requested:
+                    query = selected[key]
+                    basis = tree_scopes.decision(p, key, d["results"])
+                    self.selected_trees.add((name, basis["vlan"]))
+                    self.queries.append(
+                        {
+                            "device": name,
+                            "platform": p,
+                            "dataset": key,
+                            "vlan": basis["vlan"],
+                            "command": query["command"],
+                            "basis": basis,
+                            "status": query["status"],
+                            "phase": query["phase"],
+                            "error": query["error"],
+                            "delivery": query["delivery"],
+                            "sha256": query["sha256"],
+                            "captured": query["captured"],
+                            "count": len(query["rows"])
+                            if query["status"] == "ok"
+                            else None,
+                            "earlier": name in self.earlier or self.recovery,
+                        }
+                    )
+            elif p == "cisco_ios":
                 keys.append("stp")
             neighbors = [k for k in ("lldp", "lldp_summary", "cdp") if k in selected]
             for dataset in keys + (neighbors or ["lldp"]):
@@ -273,7 +311,7 @@ class Switching:
                     }
                 )
             for row, ref in observed(d, *keys):
-                key = ref["dataset"]
+                key = "stp" if tree_scopes.tag(ref["dataset"]) else ref["dataset"]
                 if key in {"switchports", "ports", "interfaces", "stp"}:
                     label = (
                         row["interface"]
@@ -306,6 +344,12 @@ class Switching:
                         self.important.add(vlan)
                     if key == "stp" and row["role"] == "Root":
                         self.root_ports[name, vlan].append((local, row["status"], ref))
+                    if (
+                        key == "stp"
+                        and p == "cisco_nxos"
+                        and "vpc" in row["type"].casefold()
+                    ):
+                        self.virtual[name, vlan].append(ref)
                 self.rows[name, key, local, vlan].append((row, ref))
         self.observations = []
         for link in snapshot["links"]:
@@ -376,10 +420,18 @@ class Switching:
         active = (membership.get("status") or None) if p != "cisco_s300" else None
         if membership and (active or "").casefold() != "active":
             notes.append("vlan_status_unknown")
-        tree = one("stp", key, vlan) if p == "cisco_ios" else {}
+        bound = (p == "cisco_ios" and device not in self.scoped) or (
+            device,
+            vlan,
+        ) in self.selected_trees
+        tree = one("stp", key, vlan) if bound else {}
         stp = tree.get("status") or None
-        if p != "cisco_ios":
-            notes.append("per_port_stp_unavailable")
+        if not bound:
+            notes.append(
+                "vlan_not_selected"
+                if device in self.scoped
+                else "per_port_stp_unavailable"
+            )
         if tree and stp != "FWD":
             notes.append(
                 "stp_blocked" if stp in {"BLK", "DWN"} else "stp_not_forwarding"
@@ -388,7 +440,12 @@ class Switching:
         if p == "cisco_s300":
             notes.append("root_unavailable")
         header = self.tree_headers.get((device, vlan))
-        if p == "cisco_ios" and tree:
+        virtual = self.virtual.get((device, vlan), ())
+        if virtual:
+            notes.append("virtual_topology_unresolved")
+            if virtual[0] not in proof:
+                proof.append(_ref(virtual[0]))
+        if tree:
             if stp == "FWD" and tree["role"] not in ("Desg", "Root"):
                 notes.append(
                     "role_disagreement"
@@ -408,17 +465,36 @@ class Switching:
                     if ref not in proof:
                         proof.append(_ref(ref))
                 advertised = port_key(p, root["root_port"])
-                if not advertised:
-                    if roots or int(root["root_cost"]):
+                if p == "cisco_nxos" and advertised == "This bridge is root":
+                    advertised = ""
+                # Published NX-OS vPC output can have two root roles. Only
+                # apply the single-root model outside such a virtual tree.
+                if not virtual:
+                    if not advertised:
+                        if roots or int(root["root_cost"]):
+                            notes.append("root_port_disagreement")
+                    elif not roots:
+                        notes.append("root_port_unconfirmed")
+                    elif (
+                        len(roots) != 1
+                        or roots[0][:2] != (advertised, "FWD")
+                        or not int(root["root_cost"])
+                    ):
                         notes.append("root_port_disagreement")
-                elif not roots:
-                    notes.append("root_port_unconfirmed")
-                elif (
-                    len(roots) != 1
-                    or roots[0][:2] != (advertised, "FWD")
-                    or not int(root["root_cost"])
-                ):
-                    notes.append("root_port_disagreement")
+                    if device in self.scoped and header:
+                        if header.get("root_port"):
+                            origin = self.rows.get(
+                                (device, "stp", advertised, vlan), ()
+                            )
+                            if (
+                                port_key(p, header["root_port"]) != advertised
+                                or header["root_cost"] != root["root_cost"]
+                                or len(origin) != 1
+                                or origin[0][0]["port_id"] != header["port_id"]
+                            ):
+                                notes.append("root_detail_disagreement")
+                        elif advertised:
+                            notes.append("root_detail_unconfirmed")
         notes = _ordered(notes)
         return {
             "device": device,
@@ -506,7 +582,10 @@ class Switching:
                 )
             ):
                 notes.append("root_disagreement")
-            if source["stp"] == target["stp"] == "FWD":
+            if (
+                source["stp"] == target["stp"] == "FWD"
+                and "virtual_topology_unresolved" not in notes
+            ):
                 if {source["role"], target["role"]} != {"Root", "Desg"}:
                     if all(s["role"] in ("Root", "Desg") for s in (source, target)):
                         notes.append("role_disagreement")
@@ -587,6 +666,7 @@ class Switching:
         return {
             "snapshot": self.snapshot,
             "coverage": self.coverage,
+            **({"queries": self.queries} if self.queries else {}),
             "known": len(known),
             "omitted": max(0, len(known) - count),
             "pages": [self.view(tag) for tag in known[:count]],

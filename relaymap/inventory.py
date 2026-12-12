@@ -6,6 +6,7 @@ import re
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from . import tree_scopes
 from .accounts import DEFAULT, PASSWORD, groups
 from .catalog import COMMANDS, DEFAULT_DATASETS, command_for
 from .identification import VERSION_PROFILES, boundaries
@@ -125,6 +126,9 @@ class Device:
         named = {key: name_of(key) for key in self.datasets if name_of(key)}
         if named:
             result["requires_observed_vrf"] = named
+        selected = {key: tree_scopes.tag(key) for key in tree_scopes.selections(self.datasets)}
+        if selected:
+            result["requires_active_vlan"] = selected
         if not self.seed:
             result["via"] = list(self.via or DEFAULT_VIA)
         if self.disable_paging:
@@ -252,10 +256,12 @@ def _rows(data) -> list[Device]:
         defaults=("version",) if branches else SHARED if platform=="auto" else DEFAULT_DATASETS[platform]
         datasets = row.get("datasets", list(defaults))
         if (not isinstance(datasets, list) or not datasets
-                or any(not isinstance(k, str) or k not in options and not name_of(k) for k in datasets)
+                or any(not isinstance(k, str) or k not in options and not name_of(k)
+                       and not tree_scopes.tag(k) for k in datasets)
                 or len(set(datasets)) != len(datasets)):
             raise ValueError("invalid dataset selection")
         validate_scopes(datasets,platform)
+        tree_scopes.validate(datasets,platform)
         if (platform == "auto" or confirm) and datasets[0] != "version":
             raise ValueError("platform identification requires version first")
         port, seed = row.get("port", 22 if transport == "ssh" else 443), row.get("seed", True)

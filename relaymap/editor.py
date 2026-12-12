@@ -22,6 +22,9 @@ from .inventory import (
 )
 from .scopes import PROFILES, ROUTE_PREFIX, VIA_PREFIX, name_of
 from .storage import local_folder
+from .tree_scopes import PREFIX as TREE_PREFIX
+from .tree_scopes import PROFILES as TREE_PROFILES
+from .tree_scopes import selections, tag
 
 REQUIRED = {"name", "host", "platform"}
 OPTIONAL = {"transport", "port", "seed", "disable_paging", "confirm_platform", "datasets", "via",
@@ -206,8 +209,12 @@ def edit_inventory(parent, current=None):
             route_scope_input=field
         else:
             next_scope_input=field
-    tk.Label(form,text="Comma-separated names. Route VRFs add the VRF list.",fg=muted,
-             font=("Segoe UI",9),bg="white").grid(row=12,columnspan=2,sticky="w",pady=3)
+    selected_trees=tk.StringVar(win)
+    tk.Label(form,text="STP VLAN IDs",bg="white",fg=navy).grid(row=12,column=0,sticky="w",pady=3)
+    tree_input=ttk.Entry(form,textvariable=selected_trees)
+    tree_input.grid(row=12,column=1,sticky="ew",pady=3)
+    tk.Label(form,text="Separate names or IDs with commas. Prerequisite lists are added.",fg=muted,
+             font=("Segoe UI",9),bg="white").grid(row=13,columnspan=2,sticky="w",pady=3)
     account=tk.StringVar(win,DEFAULT)
     method=tk.StringVar(win,PASSWORD)
     login=tk.Frame(wrapper,bg="white")
@@ -250,6 +257,7 @@ def edit_inventory(parent, current=None):
     def defaults():
         p = values["platform"].get()
         route_scopes.set("")
+        selected_trees.set("")
         select_tables(SHARED if p == "auto" else DEFAULT_DATASETS[p])
 
     def branch_state(selection):
@@ -287,6 +295,8 @@ def edit_inventory(parent, current=None):
     def profile(*_):
         p = values["platform"].get()
         route_scope_input.configure(state="normal" if p in PROFILES else "disabled")
+        tree_input.configure(state="normal" if p in TREE_PROFILES else "disabled")
+        selected_trees.set("")
         api = [kind for kind, platform in API_PROFILES.items() if platform == p]
         inputs["transport"].configure(values=["ssh", *api])
         values["transport"].set("ssh")
@@ -336,6 +346,7 @@ def edit_inventory(parent, current=None):
         else:
             select_tables(entry["datasets"])
         route_scopes.set(", ".join(name_of(k) for k in entry["datasets"] if name_of(k)))
+        selected_trees.set(", ".join(tag(k) for k in selections(entry["datasets"])))
         next_scopes.set(", ".join(name_of(k,VIA_PREFIX) for k in entry.get("via",[]) if name_of(k,VIA_PREFIX)))
         apply_button.configure(text="Apply changes")
 
@@ -365,6 +376,10 @@ def edit_inventory(parent, current=None):
             if "vrfs" not in row["datasets"]:
                 row["datasets"].append("vrfs")
             row["datasets"].extend(ROUTE_PREFIX+v.strip() for v in route_scopes.get().split(","))
+        if selected_trees.get().strip():
+            if "vlans" not in row["datasets"]:
+                row["datasets"].append("vlans")
+            row["datasets"].extend(TREE_PREFIX+v.strip() for v in selected_trees.get().split(","))
         row.update({k: v[0].get() for k, v in toggles.items()})
         if not row["seed"]:
             choices_via = [key for key, flag in evidence.items() if flag.get()]

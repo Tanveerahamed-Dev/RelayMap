@@ -8,6 +8,7 @@ from importlib.resources import files
 
 import textfsm
 
+from . import tree_scopes
 from .catalog import COMMANDS, template_files
 from .facts import inventory_facts, observed
 from .meraki_contract import DATASETS, FIELDS, PROFILE
@@ -21,6 +22,9 @@ OPERATORS = {"equals", "not_equals", "contains", "one_of", "at_least", "at_most"
 
 @lru_cache(maxsize=256)
 def columns(platform, dataset):
+    if tree_scopes.tag(dataset):
+        tree_scopes.command(platform,dataset)
+        return columns("cisco_ios","stp")
     if name_of(dataset):
         route_command(platform, dataset)
         return columns(platform, "routes")

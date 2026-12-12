@@ -1,0 +1,3 @@
+Port      Name               Status       Vlan       Duplex  Speed Type
+Gi1/0/1   leaf-02            connected    trunk      a-full a-1000 10/100/1000BaseTX
+Gi1/0/2   leaf-02            connected    trunk      a-full a-1000 10/100/1000BaseTX

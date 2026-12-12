@@ -33,10 +33,12 @@ The labels below belong to RelayMap. [Each added selection](profiles.md) has a p
 | Profile | Useful inputs | Evidence limit |
 | --- | --- | --- |
 | Cisco IOS / XE | `lldp` or `cdp`, `ports`, `switchports`, `vlans`, `stp`, `stp_roots` | The reviewed layout has per-VLAN STP state and a separate root summary. |
-| Cisco NX-OS | `lldp` or `cdp`, `ports`, `switchports`, `vlans`, `stp_roots` | A trunk mismatch can be observed. A root summary alone cannot confirm port forwarding. |
+| Cisco NX-OS | `lldp` or `cdp`, `ports`, `switchports`, `vlans`, `stp_roots` and [one request per selected VLAN](vlan-queries.md) | A root summary alone cannot confirm port forwarding. Per-port evidence is supported for the reviewed Rapid PVST+ layout only. |
 | Cisco 300 Series | `lldp`, `interfaces`, `switchports`, `vlans` | Reported membership, tagging, forbidden entries and link state can be inspected. Active VLAN and per-port forwarding are unverified. |
 
 When supported, `lldp_summary` may help disambiguate a missing local label in a detail response. [Neighbor resolution](discovery.md) never grants a new login based on a name. For this view, a matching numeric slot sequence can correlate the documented [IOS Gi and GigabitEthernet forms](https://www.cisco.com/c/en/us/td/docs/switches/lan/catalyst2960xr/software/15-2_2_e/int_hw_components/configuration_guide/b_int_1522e_2960xr_cg/b_int_152ex1_2960-xr_cg_chapter_010.pdf#page=13) or the [Nexus Eth and Ethernet forms](https://www.cisco.com/c/en/us/td/docs/dcn/nx-os/nexus9000/104x/configuration/interfaces/cisco-nexus-9000-series-nx-os-interfaces-configuration-guide-release-104x.pdf#page=381). Original labels remain visible. Other spellings are matched literally. No physical member is mapped to a bundle by name alone.
+
+From 0.14, IOS can select [specific VLANs](vlan-queries.md) instead of the complete `stp` table. The same selection on NX-OS enables per-port checks. Confirmed virtual port channel entries prevent a simple chain assessment. The original five-device demo deliberately has no per-port selection for its Nexus switch.
 
 ## How a link is assessed
 

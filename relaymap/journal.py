@@ -4,7 +4,7 @@ import json
 import re
 from datetime import datetime
 
-from . import BRANCHED, TIMED
+from . import BRANCHED, TIMED, tree_scopes
 from .acquire import digest, interpret, selected, setup_error, status
 from .inventory import API_PROFILES, PAGING, read_file
 from .refresh import carried
@@ -149,10 +149,12 @@ def reconstruct(raw, i, device, plan, record):
             require(not gap and reason and row["error"]==reason and how=="not_sent"
                     and row["status"]=="skipped" and row["captured"] is None and row["elapsed_ms"] is None
                     and row["http_status"] is None and row["api"] is None and row["sha256"] is None,
-                    "invalid routing scope decision")
+                    "invalid VLAN selection decision" if tree_scopes.tag(key) else "invalid routing scope decision")
             row["rows"]=[]
             continue
         if reason and phase!="skipped":
+            if tree_scopes.tag(key):
+                raise ValueError("spanning tree request lacks an observed active VLAN")
             raise ValueError("routing request lacks observed scope")
         api = not offline and device.transport in API_PROFILES
         if row["http_status"] is not None:
