@@ -453,7 +453,9 @@ def _execute(args):
         if args.toolkit and any(d.platform not in {"cisco_ios", "cisco_nxos"} for d in devices):
             raise ValueError("toolkit import requires Cisco profiles")
         source = Files(args.folder, args.toolkit)
-        if args.refresh_from:
+        if args.continue_from:
+            retained=_retained(devices,args,source.mode,args.max_bytes)
+        elif args.refresh_from:
             retained=tuple(i for i,d in enumerate(devices) if d.name not in args.select)
 
     def progress(i, record):

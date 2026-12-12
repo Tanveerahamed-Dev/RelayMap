@@ -470,6 +470,34 @@ class RefreshTests(unittest.TestCase):
         self.assertEqual(
             preview(self.devices, recovery)["devices"][2]["action"], "retain_device"
         )
+        destination = self.root / "cli-continuation"
+        with (
+            redirect_stdout(io.StringIO()) as log,
+            redirect_stderr(io.StringIO()) as progress,
+        ):
+            code = main(
+                [
+                    "import",
+                    str(CONFIG),
+                    str(LAB / "after"),
+                    "--continue-from",
+                    str(recovery),
+                    "--out",
+                    str(destination),
+                ]
+            )
+        self.assertEqual(code, 2)
+        self.assertEqual(
+            json.loads(log.getvalue())["current_coverage"]["current_devices"], 1
+        )
+        states = {
+            int(line.split()[1]): line.split()[2]
+            for line in progress.getvalue().splitlines()
+            if line.startswith("Device ")
+        }
+        self.assertEqual(
+            states, {i: "complete" if i == 2 else "retained" for i in range(1, 7)}
+        )
         calls.clear()
 
         class Resume(Files):
