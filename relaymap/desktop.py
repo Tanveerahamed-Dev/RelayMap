@@ -19,6 +19,7 @@ from . import (
     manager_desktop,
     scheduling,
     seed_history,
+    site_jobs,
 )
 from .accounts import close_logins, groups, uses_accounts
 from .editor import edit_inventory, read_inventory
@@ -70,6 +71,10 @@ except ImportError:
 DEMO, RAW, TOOLKIT, LIVE = "Campus demo", "Response files", "Cisco toolkit", "Live collection"
 LAB, ANALYZE = "Change lab", "Compare snapshots"
 PAIR, REFERENCE, REFERENCE_DEMO = "RelayMap snapshots", "IP Fabric export", "IP Fabric comparison example"
+SITES_DEMO,SITES_PLAN,SITES_BUILD,SITES_NAMED=("Site collection example","Prepare site jobs",
+                                                "Review site returns","Combine named snapshots")
+SITE_VIEWS=(SITES_DEMO,SITES_PLAN,SITES_BUILD,SITES_NAMED)
+SITE_ACTION={SITES_DEMO:"Run example",SITES_PLAN:"Choose sites…",SITES_BUILD:"Review returns",SITES_NAMED:"Choose snapshots…"}
 ROUTING_DEMO = "Routing demo"
 VEDGE_DEMO = "Viptela SD-WAN"
 ROUTEROS_DEMO = "MikroTik RouterOS"
@@ -126,6 +131,7 @@ class Plan:
     limits: scheduling.Limits | None = None
     seed_choice: seed_history.Choice | None = None
     starts: dict | None = None
+    job: site_jobs.Job | None = None
 
 
 @dataclass(frozen=True)
@@ -173,6 +179,13 @@ def _source_kind(mode,devices):
     return {RAW:"files",TOOLKIT:"toolkit"}[mode]
 
 
+def _site_input(config):
+    if Path(config).name.casefold().endswith(".site.json"):
+        job=site_jobs.read_job(Path(config))
+        return job.devices,job
+    return collection_scope.frozen(read_inventory(config)),None
+
+
 def prepare(mode, config, source, destination, ca_file=None, resume=None, selection=None, options=None, seed_choice=None, *, demo_path=None):
     if mode not in MODES or not destination:
         raise ValueError
@@ -181,7 +194,10 @@ def prepare(mode, config, source, destination, ca_file=None, resume=None, select
         config, source = demo / "inventory.json", demo / "responses"
     if not config or not source and mode != LIVE:
         raise ValueError
-    devices = collection_scope.frozen(read_inventory(config))
+    devices,job=_site_input(config)
+    assignment=job.receipt() if job else None
+    if job:
+        job.bind(devices,_source_kind(mode,devices),starts=seed_choice)
     if seed_choice is not None and mode not in (LIVE,RAW):
         raise ValueError("historical seeds need a direct collection or individual response files")
     starts=seed_history.authorize(devices,seed_choice,_source_kind(mode,devices)) if seed_choice is not None else None
@@ -193,20 +209,24 @@ def prepare(mode, config, source, destination, ca_file=None, resume=None, select
             raise ValueError("invalid refresh selection")
         parent,kept=refresh_selection(selection.folder,devices,selection.names,source=_source_kind(mode,devices),
                                       expected=selection.expected,limit=4<<20,allow_retained=selection.allow_retained,
-                                      parent_settings=parent_settings,starts=starts)
+                                      parent_settings=parent_settings,starts=starts,assignment=assignment)
         anchor=parent["parent_sha256"]
     elif resume and mode in REFRESH_MODES:
         folder = local_folder(resume, strict=True)
         parent,kept = continuation(folder,devices,source=_source_kind(mode,devices),limit=4 << 20,
-                                   parent_settings=parent_settings,starts=starts)
+                                   parent_settings=parent_settings,starts=starts,assignment=assignment)
         anchor=parent["parent_sha256"]
         history=parent.get("refresh",{}).get("allow_retained_discovery")
     if options is not None:
         if mode not in REFRESH_MODES or not isinstance(options,limits_dialog.Options):
             raise ValueError("invalid collection limits")
         workers,limits=options.bind(devices,parent_settings)
+    elif job:
+        workers,limits=job.workers,job.limits
     else:
         workers,limits=scheduling.effective(devices,parent=parent_settings)
+    if job:
+        workers,limits=job.bind(devices,_source_kind(mode,devices),workers=workers,limits=limits)
     if mode == TOOLKIT and any(d.platform not in {"cisco_ios", "cisco_nxos"} for d in devices):
         raise ValueError
     path = Path(source) if source else None
@@ -229,8 +249,11 @@ def prepare(mode, config, source, destination, ca_file=None, resume=None, select
         checks=tuple(row["local_trust"] for row in inspected["devices"])
     else:
         path = local_folder(path, strict=True)
-    return Plan(mode,devices,path,_output(destination),pins,ca,ca_digest,folder,anchor,tuple(kept),checks,selection,
-                history,workers,limits,seed_choice,starts)
+    out=local_folder(destination,strict=True)/job.site if job else _output(destination)
+    if job and out.exists(follow_symlinks=False):
+        raise FileExistsError
+    return Plan(mode,devices,path,out,pins,ca,ca_digest,folder,anchor,tuple(kept),checks,selection,
+                history,workers,limits,seed_choice,starts,job)
 
 
 def preview(plan):
@@ -251,6 +274,9 @@ def preview(plan):
             *review["conditional_requests"],
         ])
     lines = [f"Overall limit  ·  {plan.workers} concurrent device transactions"]
+    if plan.job:
+        lines.extend([f"Site job  ·  {plan.job.site}  ·  {plan.job.method}",
+                      "Batch  "+plan.job.batch,"Job SHA-256  "+plan.job.digest,"Destination  "+str(plan.output)])
     if plan.starts:
         basis=plan.starts["basis"]
         window=(f'{plan.starts["days"]} days' if plan.starts["days"] else "since "+plan.starts["since"]+" UTC")
@@ -360,6 +386,31 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
         events.put(("comparison",(folder,summary["paired"],summary["inventory"],summary["review"])))
     temp = None
     try:
+        if existing is None and plan is None and request[0] in SITE_VIEWS:
+            from . import sites
+            if stop.is_set():
+                raise InterruptedError
+            method,destination,inputs=request
+            out=_output(destination)
+            error="Check site labels, collection method, original site inventories, session limits and destination."
+            if method==SITES_PLAN:
+                report=site_jobs.prepare(out,**inputs)
+                events.put(("site_prepared",(out,report)))
+                return
+            error="Check site folders, inventory receipts, source selections and available storage."
+            if method==SITES_DEMO:
+                report=sites.demo(out,stop=stop,progress=indexing)
+            else:
+                if method==SITES_BUILD and not (inputs["plan_root"] and inputs["returns"]):
+                    raise ValueError
+                report=sites.build(out,stop=stop,progress=indexing,**inputs)
+            if stop.is_set():
+                raise InterruptedError
+            events.put(("checking",None))
+            error="The site review changed during verification. Check the selected sources."
+            proof=sites.verify_sites(out,stop=stop,expected=report["sha256"],**inputs)
+            events.put(("site_ready",(out,proof["summary"])))
+            return
         if existing is None and plan is None and request[0]==REVIEW_SEEDS:
             error="Select an intact earlier run from the same collection method, current inventory and a valid time window."
             _,mode,config,folder,days,since=request
@@ -464,7 +515,7 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
         if existing is None and plan is None and request[0]==REVIEW_REFRESH:
             error="Choose a sealed device snapshot with the same inventory and collection method."
             mode,config,folder=request[1:]
-            devices=collection_scope.frozen(read_inventory(config))
+            devices,_job=_site_input(config)
             baseline=review(local_folder(folder,strict=True),devices,_source_kind(mode,devices))
             if stop.is_set():
                 raise InterruptedError
@@ -535,6 +586,12 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
             recover(original, existing)
         if existing is not None:
             folder = local_folder(existing, strict=True)
+            if (folder/"sites.sha256").exists(follow_symlinks=False):
+                from . import sites
+                error="For an external site review, verify the original returns via the CLI or review them again. Check example inputs for changes."
+                proof=sites.verify_sites(folder,stop=stop)
+                events.put(("site_ready",(folder,proof["summary"])))
+                return
             if (folder/"receipt.sha256").exists(follow_symlinks=False):
                 from .reference import verify_reference
                 error="For an external IP Fabric comparison, reselect the original files in Compare snapshots. Check example files for changes."
@@ -585,6 +642,8 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
                     error="Check the inventory, trust files and source. Review session limits again if the inventory changed."
                 if len(request)>8 and request[8]:
                     error="Check the original historical run, seed window, inventory, source and trust files. Clear seeds to reset the selection."
+                if request[1] and Path(request[1]).name.casefold().endswith(".site.json"):
+                    error="Check the site file and assigned method. Choose a parent without an existing site folder. The job sets its own limits and starting devices."
                 plan = prepare(*request, demo_path=Path(temp.name) if temp else None)
                 if plan.mode == LIVE:
                     events.put(("review", plan))
@@ -627,7 +686,7 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
             run(plan.devices, source, plan.output, progress=progress, stop=stop,workers=plan.workers,limits=plan.limits,
                 resume=plan.resume,expected=plan.anchor,refresh=pick.folder if pick else None,
                 selected=pick.names if pick else (),allow_retained=pick.allow_retained if pick else False,
-                seed_choice=plan.seed_choice)
+                seed_choice=plan.seed_choice,site_job=plan.job)
             existing = plan.output
         error = "Verification failed. Check the snapshot files and collector version."
         events.put(("checking", None))
@@ -659,6 +718,12 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
 
 def approve(root, plan):
     controller = isinstance(plan, (ControllerPlan,manager_desktop.Plan))
+    if not controller and plan.job:
+        digest_text=simpledialog.askstring("Check site assignment",
+            f"Site {plan.job.site} · Batch {plan.job.batch[:12]}\nEnter the job SHA-256 from the separately reviewed manifest.",
+            parent=root)
+        if not digest_text or digest_text.strip().lower()!=plan.job.digest:
+            return None
     if not controller and uses_accounts(plan.devices):
         from .account_dialog import approve_accounts
         return approve_accounts(root,plan,preview(plan))
@@ -770,14 +835,14 @@ class Desktop:
                                                          "current", "before", "rules", "resume", "interrupted",
                                                          "scope", MERAKI_FILES,HISTORY,
                                                          "manager_scope","manager_file","manager_folder","manager_ca",
-                                                         "ref_inventory","ref_files")}
+                                                         "ref_inventory","ref_files","site_plan","site_returns")}
         self.values["out"].set(str(Path.home()))
         self.ref_files=()
         self.comparison_kind=tk.StringVar(root,PAIR)
         self.comparison_label=tk.Label(frame,text="Compare with",bg="white",fg=NAVY,anchor="w")
         self.comparison_label.grid(row=3,column=0,sticky="w",pady=6)
         self.comparison_picker=ttk.Combobox(frame,textvariable=self.comparison_kind,
-                                              values=(PAIR,REFERENCE,REFERENCE_DEMO),state="readonly",width=36)
+                                              values=(PAIR,REFERENCE,REFERENCE_DEMO,*SITE_VIEWS),state="readonly",width=36)
         self.comparison_picker.grid(row=3,column=1,columnspan=2,sticky="ew",pady=6)
         self.comparison_picker.bind("<<ComboboxSelected>>",lambda _:self.select(ANALYZE))
         self.manager_kind=tk.StringVar(root,manager_desktop.DEMO)
@@ -935,7 +1000,11 @@ class Desktop:
         self.status.configure(text="Ready for review" if mode in (LIVE, MERAKI_LIVE) else "Offline  ·  Ready")
         self.gauge.configure(value=0)
         self.action.configure(text=MODES[mode][1])
-        if mode in self.seeds:
+        if mode in REFRESH_MODES and self.values["inventory"].get().casefold().endswith(".site.json"):
+            self.seed_button.grid_remove()
+            self.limits_button.pack_forget()
+            self.tip.configure(text="Site job selected. Starting devices and session limits come from this job. A new folder named for the site will be created under the destination.")
+        elif mode in self.seeds:
             selection=self.seeds[mode]
             self.info.configure(text=f"Additional first-round devices · {len(selection.names)}. "
                                 "The selected version response must match the prior platform and hardware serial. "
@@ -1017,7 +1086,20 @@ class Desktop:
             self.comparison_label.grid()
             self.comparison_picker.grid()
             kind=self.comparison_kind.get()
-            if kind==REFERENCE_DEMO:
+            if kind in SITE_VIEWS:
+                self.headline.configure(text="Site collections")
+                self.info.configure(text={
+                    SITES_DEMO:"Two simulated locations share one login address. A third site has no results. Inspect all three in the combined report.",
+                    SITES_PLAN:"Prepare one file for each site. Assign inventory, collection method and optional limits. No devices are contacted.",
+                    SITES_BUILD:"Match returns to their original job digests. Each site folder must have the exact site label under the returns folder.",
+                    SITES_NAMED:"Review existing snapshots with separate site labels. Labels supplied here do not establish a prior assignment."
+                }[kind])
+                self.action.configure(text=SITE_ACTION[kind])
+                entries=[(None,"")]*4+[("out","Save under")]
+                if kind==SITES_BUILD:
+                    entries[1:3]=[("site_plan","Site plan folder"),("site_returns","Returns folder")]
+                self.tip.configure(text="Keep plans and reports private. Separate sites can reuse the same login address without sharing credentials or routing evidence.")
+            elif kind==REFERENCE_DEMO:
                 self.action.configure(text="Run example")
                 self.info.configure(text="Six simulated devices. Compare hardware serials and login addresses, then inspect a conflicting ARP entry. No network access.")
                 entries=[(None,"")]*4+[("out","Save under")]
@@ -1101,6 +1183,8 @@ class Desktop:
             path = filedialog.askdirectory(parent=self.root, mustexist=True)
         if path:
             self.values[key].set(path)
+            if key=="inventory" and self.mode in REFRESH_MODES:
+                self.select(self.mode)
 
     def edit_filters(self):
         from .scope_dialog import choose
@@ -1212,6 +1296,18 @@ class Desktop:
         if self.mode==SCOPE and not self.scope_example.get() and existing is None and history_request is None:
             self.edit_filters()
             return
+        site_request=None
+        if self.mode==ANALYZE and existing is None and self.comparison_kind.get() in SITE_VIEWS:
+            method=self.comparison_kind.get()
+            options={}
+            if method in (SITES_PLAN,SITES_NAMED):
+                from .site_dialog import choose
+                options=choose(self.root,named=method==SITES_NAMED)
+                if not options:
+                    return
+            if method==SITES_BUILD:
+                options={"plan_root":self.values["site_plan"].get(),"returns":self.values["site_returns"].get()}
+            site_request=(method,self.values["out"].get(),options)
         self.busy, self.stop, self.running_path = True, threading.Event(), None
         self.controller_summary = None
         self.manager_summary=None
@@ -1231,11 +1327,14 @@ class Desktop:
         request = (self.mode, self.values["inventory"].get(), self.values.get(self.mode, self.values["out"]).get(),
                    self.values["out"].get(), self.values["ca"].get(),
                    self.values["resume"].get() if self.mode in REFRESH_MODES else "",self.selections.get(self.mode))
-        if self.mode in self.limits:
+        assigned=(self.mode in REFRESH_MODES and self.values["inventory"].get().casefold().endswith(".site.json"))
+        if not assigned and self.mode in self.limits:
             request=(*request,self.limits[self.mode])
-        if self.mode in self.seeds:
+        if not assigned and self.mode in self.seeds:
             request=(*request[:7],self.limits.get(self.mode),self.seeds[self.mode])
-        if seed_demo:
+        if site_request:
+            request=site_request
+        elif seed_demo:
             request=(SEED_DEMO,"","",self.values["out"].get())
         elif seed_review:
             request=(REVIEW_SEEDS,self.mode,self.values["inventory"].get(),*seed_review)
@@ -1313,7 +1412,8 @@ class Desktop:
             if kind=="history_progress":
                 if not self.stop.is_set():
                     self.gauge.configure(value=data[0],maximum=data[1])
-                    self.status.configure(text=f"History · {data[0]} of {data[1]} steps")
+                    title="Sites" if self.mode==ANALYZE else "History"
+                    self.status.configure(text=f"{title} · {data[0]} of {data[1]} steps")
                 continue
             if kind == "checking":
                 self.status.configure(text="Checking snapshot integrity…")
@@ -1343,6 +1443,23 @@ class Desktop:
                 self.selections[self.mode]=selected
                 self.select(self.mode)
                 return self.finish(f"Refresh ready · {len(selected.names)} of {selected.total} selected")
+            if kind=="site_prepared":
+                from .site_dialog import receipts
+                folder,report=data
+                self.values["site_plan"].set(str(folder))
+                self.finish(f"{report['sites']} site jobs prepared · No connections\n{folder.name}")
+                receipts(self.root,folder,report)
+                return
+            if kind=="site_ready":
+                folder,stats=data
+                self.gauge.configure(value=1,maximum=1)
+                try:
+                    opened=webbrowser.open_new_tab((folder/"report.html").as_uri())
+                except (webbrowser.Error,OSError,RuntimeError,ValueError):
+                    opened=False
+                result="Review coverage" if stats["review"] else "Verified"
+                return self.finish(f"{stats['reports']}/{stats['sites']} site reports · {result}"+
+                                   ("\n" if opened else "\nOpen report.html in ")+folder.name)
             if kind=="comparison":
                 folder,paired,total,review=data
                 self.gauge.configure(value=1,maximum=1)
@@ -1412,6 +1529,8 @@ class Desktop:
         self.routeros_toggle.configure(state="normal")
         if self.mode==ANALYZE and self.comparison_kind.get()==REFERENCE_DEMO:
             self.action.configure(text="Run example")
+        if self.mode==ANALYZE and self.comparison_kind.get() in SITE_VIEWS:
+            self.action.configure(text=SITE_ACTION[self.comparison_kind.get()])
         if self.mode==MANAGER and self.manager_kind.get()!=manager_desktop.DEMO:
             self.action.configure(text="Review Manager plan" if self.manager_kind.get()==manager_desktop.LIVE else "Import offline")
         if self.mode==ROUTING_DEMO and self.vedge_example.get():

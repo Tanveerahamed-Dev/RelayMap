@@ -8,6 +8,8 @@ The [IP Fabric discovery overview](https://docs.ipfabric.io/main/overview/How_Di
 
 ## Inside a run
 
+For [separate site jobs](sites.md), the collector binds the issued inventory, source method and session limits to the current plan. Continuations and refreshes require that assignment again. Independent returns may contain overlapping addresses. A site review never activates another run.
+
 By default only inventory seeds start in round one. [History seeds](history-seeds.md) require an earlier snapshot and a separate selection. The collector rechecks the source and selection before any session. It checks the first version record again before further device requests.
 
 1. Validate every device before opening a session. Reject duplicate names or addresses, unknown fields, unsupported platform and dataset pairs, nonliteral hosts and invalid ports. Print the plan with `relaymap plan INVENTORY`.

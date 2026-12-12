@@ -176,8 +176,9 @@ def prepare(
     allow_retained=False,
     parent_settings=None,
     starts=None,
+    assignment=None,
 ):
-    from . import seed_history
+    from . import seed_history, site_jobs
     from .engine import digest, encode
 
     chosen = _chosen(devices, names, allow_retained,starts)
@@ -185,6 +186,7 @@ def prepare(
         root, devices, expected=expected, source=source, limit=limit
     )
     seed_history.compatible(baseline,starts)
+    site_jobs.same(baseline,assignment)
     chosen_set = set(chosen)
     old = {i: d for i, d in enumerate(baseline["devices"]) if i not in chosen_set}
     parent = {"id": baseline["id"], "sha256": digest(encode(baseline))}
@@ -218,6 +220,7 @@ def assert_lineage(parent, child):
         or parent.get("inventory") != child.get("inventory")
         or parent.get("collection_scope") != child.get("collection_scope")
         or parent.get("seed_history") != child.get("seed_history")
+        or parent.get("site_job") != child.get("site_job")
     ):
         raise ValueError("refresh does not match the supplied parent")
     for key, expected in info["retained"].items():

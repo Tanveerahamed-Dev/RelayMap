@@ -33,6 +33,8 @@ def check_desktop():
     from relaymap.scheduling import summary
     from relaymap.seed_history import demo as seed_demo
     from relaymap.seed_history import evidence as seed_evidence
+    from relaymap.sites import demo as site_demo
+    from relaymap.sites import verify_sites
     from relaymap.switching import Switching
     from relaymap.timings import summarize
     from relaymap.vedge import observations as vedge_report
@@ -71,6 +73,12 @@ def check_desktop():
             if (len(results), sum(r["status"] == "ok" for r in results),
                     sum(len(r["rows"]) for r in results), len(snapshot["links"])) != (20, 19, 48, 6):
                 raise RuntimeError("Unexpected bundled demo results")
+            sites=Path(destination)/"sites"
+            combined=site_demo(sites)
+            if (combined!=verify_sites(sites) or combined["summary"]["reports"]!=2
+                    or combined["summary"]["devices"]!=10 or combined["summary"]["planned"]!=14
+                    or combined["summary"]["addresses"]!=1):
+                raise RuntimeError("Unexpected site coverage or overlap")
             seed_folder=Path(destination)/"seed-history"
             ros=build_routeros_demo(Path(destination)/"routeros")
             if ([d["depth"] for d in ros["devices"]]!=[0,1,1,None]

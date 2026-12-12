@@ -1,5 +1,7 @@
 # Start a collection
 
+For independent collectors, choose **Compare snapshots → Prepare site jobs**. Issue a separate inventory for each location. A `.site.json` file can be used in the corresponding direct collection mode. See [site job delivery and verification](sites.md).
+
 For [MikroTik RouterOS](routeros.md), use an explicit profile and plain root prompt. Choose `routeros_neighbor` under **Evidence sources** only for listed devices that may be reached from a generic neighbor report.
 
 To start a listed device from [prior evidence](history-seeds.md), choose **History seeds** under **Response files** or **Live collection**. Choose the same source method, set an age limit and explicitly mark each extra target. A later live review still requires the usual trust and credential checks.

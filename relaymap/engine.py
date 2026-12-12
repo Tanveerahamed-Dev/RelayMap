@@ -15,6 +15,7 @@ from . import (
     FILTERED,
     HISTORY_SEEDS,
     ROUTEROS,
+    SITE_JOBS,
     SWITCHING,
     TIMED,
     TREE_QUERIES,
@@ -24,6 +25,7 @@ from . import (
     routeros_tables,
     scheduling,
     seed_history,
+    site_jobs,
     switch_tables,
     tree_scopes,
     vedge_tables,
@@ -301,12 +303,13 @@ def _copy_record(root, out, index, record, limit, *, paged=True):
     _journal(out, index, record)
 
 
-def continuation(root, devices, *, expected=None, source=None, limit=None, parent_settings=None, starts=None):
+def continuation(root, devices, *, expected=None, source=None, limit=None, parent_settings=None, starts=None, assignment=None):
     """Bind a verified recovery to an independent, operator-supplied inventory."""
     prior = verify(root, expected=expected)
     if prior["schema"] != 3 or prior["source"] != "recovery":
         raise ValueError("continuation requires a verified version 3 recovery")
     seed_history.compatible(prior,starts)
+    site_jobs.same(prior,assignment)
     if prior["inventory"] != [d.record() for d in devices] or not collection_scope.same_receipt(prior,devices):
         raise ValueError("inventory differs from the recovered plan")
     if source is not None and prior["original_source"] != source:
@@ -359,17 +362,26 @@ def _bounded_batch(pool, indices, workers, submit, stop):
 
 
 def run(devices: list[Device], source, out: Path, *, workers=None, limit=4 << 20, progress=None, stop=None,
-        resume=None, expected=None, refresh=None, selected=(), allow_retained=False, limits=None, seed_choice=None):
+        resume=None, expected=None, refresh=None, selected=(), allow_retained=False, limits=None, seed_choice=None,
+        site_job=None):
     """Process seeds first. Evidence sources can select only listed non-seeds."""
     try:
-        return _run(devices,source,out,workers,limit,progress,stop,resume,expected,refresh,selected,allow_retained,limits,seed_choice)
+        return _run(devices,source,out,workers,limit,progress,stop,resume,expected,refresh,selected,allow_retained,
+                    limits,seed_choice,site_job)
     finally:
         if isinstance(source,BoundNetwork):
             source.close()
 
 
-def _run(devices,source,out,workers,limit,progress,stop,resume,expected,refresh,selected,allow_retained,limits,seed_choice):
+def _run(devices,source,out,workers,limit,progress,stop,resume,expected,refresh,selected,allow_retained,
+         limits,seed_choice,site_job):
     devices = collection_scope.validated(devices)
+    assignment=None
+    if site_job is not None:
+        if not isinstance(site_job,site_jobs.Job):
+            raise TypeError("expected a validated site job")
+        workers,limits=site_job.bind(devices,source.mode,workers=workers,limits=limits,starts=seed_choice)
+        assignment=site_job.receipt()
     if (workers is not None and (type(workers) is not int or not 1 <= workers <= 32)
             or type(limit) is not int or not 1 <= limit <= MAX_BODY):
         raise ValueError("workers must be 1..32 and bytes must be 1..16777216")
@@ -382,6 +394,8 @@ def _run(devices,source,out,workers,limit,progress,stop,resume,expected,refresh,
             "inventory": [d.record() for d in devices]}
     if isinstance(devices,collection_scope.Selection):
         plan["collection_scope"]=devices.receipt()
+    if assignment is not None:
+        plan["site_job"]=assignment
     starts=seed_history.authorize(devices,seed_choice,source.mode,plan["started"])
     if starts:
         plan["seed_history"]=starts
@@ -397,13 +411,14 @@ def _run(devices,source,out,workers,limit,progress,stop,resume,expected,refresh,
         raise ValueError("a selection or prior evidence permission requires a refresh parent")
     if resume is not None:
         plan["continuation"], kept = continuation(
-            resume, devices, expected=expected, source=source.mode, limit=limit, parent_settings=parent_settings,starts=starts)
+            resume, devices, expected=expected, source=source.mode, limit=limit, parent_settings=parent_settings,
+            starts=starts,assignment=assignment)
         if "refresh" in plan["continuation"]:
             plan["refresh"]=plan["continuation"].pop("refresh")
     elif refresh is not None:
         plan["refresh"],kept=refresh_selection(refresh,devices,selected,expected=expected,
                                                source=source.mode,limit=limit,allow_retained=allow_retained,
-                                               parent_settings=parent_settings,starts=starts)
+                                               parent_settings=parent_settings,starts=starts,assignment=assignment)
     elif expected is not None:
         raise ValueError("an expected parent digest requires a continuation")
     workers,limits=scheduling.effective(devices,workers,limits,parent_settings)
@@ -557,6 +572,10 @@ def _validate_plan(plan):
                 or not re.fullmatch("[0-9a-f]{32}", plan["recovered_from"])):
             raise ValueError("invalid recovery origin")
     schema = plan["schema"]
+    if schema==3 and "site_job" in plan:
+        if plan["versions"].get("relaymap") not in SITE_JOBS:
+            raise ValueError("site jobs require a compatible collector")
+        fields.add("site_job")
     if schema==3 and "seed_history" in plan:
         if plan["versions"].get("relaymap") not in HISTORY_SEEDS:
             raise ValueError("historical seeds require a compatible collector")
@@ -594,6 +613,7 @@ def _validate_plan(plan):
         raise ValueError("invalid snapshot plan")
     devices = collection_scope.bind(plan)
     seed_history.validate(plan,devices)
+    site_jobs.validate(plan,devices)
     if schema!=3 or versions["relaymap"] not in ROUTEROS:
         source=plan.get("collection_scope",{}).get("source",plan["inventory"])
         if any(d["platform"]==routeros_tables.PROFILE or routeros_tables.VIA in d.get("via",[]) for d in source):

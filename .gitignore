@@ -57,6 +57,15 @@ inventory*.json
 **/arp.csv
 **/receipt.json
 **/receipt.sha256
+**/*.site.json
+**/sites-receipt.json
+**/sites.sha256
+**/sites.json
+**/sites.csv
+**/overlaps.csv
+**/manifest.json
+**/manifest.sha256
+**/reports/
 **/devices.csv
 **/core.json
 !examples/lab/reference/devices.csv

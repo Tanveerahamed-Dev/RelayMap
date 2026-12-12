@@ -20,12 +20,12 @@ from .storage import local_folder
 
 
 def preview(devices, recovery=None, *, expected=None,refresh=None,selected=(),allow_retained=False,
-            parent_settings=None,starts=None):
+            parent_settings=None,starts=None,assignment=None):
     if refresh is not None:
         if recovery is not None:
             raise ValueError("choose either refresh or continuation")
         info,retained=refresh_selection(refresh,devices,selected,expected=expected,allow_retained=allow_retained,
-                                        parent_settings=parent_settings,starts=starts)
+                                        parent_settings=parent_settings,starts=starts,assignment=assignment)
         items=[]
         for i,d in enumerate(devices):
             if i in retained:
@@ -44,7 +44,8 @@ def preview(devices, recovery=None, *, expected=None,refresh=None,selected=(),al
         if isinstance(devices,collection_scope.Selection):
             return {"collection_scope":devices.review(),"devices":items}
         return items
-    info, retained = continuation(recovery, devices, expected=expected, parent_settings=parent_settings,starts=starts)
+    info, retained = continuation(recovery, devices, expected=expected, parent_settings=parent_settings,
+                                  starts=starts,assignment=assignment)
     items = []
     for i, device in enumerate(devices):
         if i in retained:
@@ -134,6 +135,7 @@ def job_status(root):
         row["state"] = state
         items.append(row)
     return {"id": metadata["id"], "source": metadata["source"],
+            **({"site_job":metadata["site_job"]} if "site_job" in metadata else {}),
             **collection_scope.summary(devices),
             "state": "verified" if sealed else "unsealed", "receipts": dict(states),
             "scope": ("Snapshot and report replayed." if sealed else

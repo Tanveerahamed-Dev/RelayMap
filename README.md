@@ -6,7 +6,9 @@ Collect a network snapshot from a defined inventory, inspect the evidence behind
 
 [Start with a simulated collection](#try-the-offline-campus) · [Choose a profile](#choose-a-collection-profile) · [Prepare an inventory](docs/operator.md) · [Build for Windows](windows/README.md) · [Check the command sources](docs/catalog.md)
 
-**New in 0.20** — [Inspect MikroTik RouterOS](docs/routeros.md) across fifteen fixed selections. Review neighbor evidence, compare ARP entries with bridge hosts, and choose a routing context before looking up an IPv4 prefix.
+**New in 0.21** — [Prepare and verify site collections](docs/sites.md). Distribute independent plans, check returned snapshots against their assignments, and review reused addresses without combining separate networks.
+
+[Inspect MikroTik RouterOS](docs/routeros.md) across fifteen fixed selections. Review neighbor evidence, compare ARP entries with bridge hosts, and choose a routing context before looking up an IPv4 prefix.
 
 [Review discovery rounds and historical seeds](docs/history-seeds.md). Choose additional first-round entries from a verified earlier collection. Stop follow-ups when the first response does not confirm the same profile and hardware serial.
 
@@ -27,6 +29,20 @@ Collect a network snapshot from a defined inventory, inspect the evidence behind
 **Automatic identification** rejects known mixed or duplicated version sections before follow-up commands. Use the [identification guide](docs/sessions.md#optional-platform-identification) to review the default scope and limitations. Builds before 0.11 can accept some joined version responses.
 
 [Review history](docs/history.md) · [Refresh selected devices](docs/refresh.md) · [Assign account groups](docs/accounts.md) · [Follow discovery](docs/discovery.md) · [Recover interrupted work](docs/recovery.md) · [Inspect large tables](docs/large-tables.md)
+
+## Review separate sites
+
+Open **Compare snapshots**, select **Site collection example**, and run it offline. The example has two returned sites, one missing site and two different devices at `192.0.2.1`. Choose **Overlaps**, open the address, and compare the independent reports.
+
+```powershell
+uv run --locked relaymap sites demo --out runs/sites
+uv run --locked relaymap sites verify runs/sites
+Invoke-Item -LiteralPath .\runs\sites\report.html
+```
+
+The first command returns 2 for the deliberate gaps. The second returns 0 after reconstructing the example from its original inputs. See the [site workflow](docs/sites.md) for real inventories and existing controller snapshots.
+
+![Returned and missing site results, device totals and repeated login addresses](docs/sites.png)
 
 ## Explore RouterOS
 
@@ -348,6 +364,9 @@ The SSH session expects a stable ASCII prompt or a [supported profile-specific p
 | Task | CLI after `uv run --locked relaymap` |
 | --- | --- |
 | List supported platform and dataset names | `catalog` |
+| Check an issued site plan | `sites review PLAN_FOLDER [--expected SHA256]` |
+| Match returned site folders | `sites build --plan PLAN_FOLDER --returns RETURNS --out NEW` |
+| Group existing snapshots by operator label | `sites build --run SITE SNAPSHOT --run SITE2 SNAPSHOT2 --out NEW` |
 | Review [RouterOS evidence](docs/routeros.md) | `routeros evidence RUN` |
 | Match an IPv4 prefix in one recorded RouterOS context | `routeros route RUN DEVICE IP [--context-row ROW]` |
 | Review possible additional starts offline | `seeds review INVENTORY PRIOR_RUN --days 7` |

@@ -59,6 +59,8 @@ def _routes(device, result):
 def _project(snapshot, checks):
     data = legacy_report._project(snapshot)
     data.update(_select(snapshot, "schema original_source recovered_from"))
+    if "site_job" in snapshot:
+        data["site_job"]=snapshot["site_job"]
     if "collection_scope" in snapshot:
         data["collection_scope"]=collection_scope.decisions(snapshot)
     if any(d["platform"]=="mikrotik_routeros" for d in snapshot["devices"]):
@@ -283,6 +285,8 @@ def workspace(snapshot, baseline=None, *, checks=None, reference=None):
     if reference is not None:
         script += "\n" + _asset("reference.js")
         style += "\n" + _asset("reference.css")
+    if any("site_job" in item for item in payload["runs"]):
+        script += "\n"+_asset("site-source.js")
     if packed_size:
         initializer = "const payload = JSON.parse($('snapshot').textContent);"
         if script.count(initializer) != 1:

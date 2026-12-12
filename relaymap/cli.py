@@ -13,6 +13,7 @@ from . import (
     decisions,
     scheduling,
     seed_history,
+    site_jobs,
     switching,
     timings,
     vedge,
@@ -64,6 +65,7 @@ from .workspace import (
 
 
 def _parents(parser):
+    parser.add_argument("--job-sha256",help="trusted digest of a portable site job, required for live site collection")
     parser.add_argument("--seed-from",type=Path,help="verified historical basis for additional first-round devices")
     parser.add_argument("--seed-device",action="append",default=[],metavar="DEVICE",help="explicit non-seed name, repeat for each")
     parser.add_argument("--seed-sha256",help="historical seed review digest from plan, required for live use")
@@ -86,6 +88,29 @@ def _parser():
     parser = argparse.ArgumentParser(prog="relaymap", description="Collect and replay network snapshots")
     parser.add_argument("--version", action="version", version=__version__)
     sub = parser.add_subparsers(dest="action", required=True)
+    sites=sub.add_parser("sites",help="prepare site jobs and review independently verified returns")
+    tasks=sites.add_subparsers(dest="operation",required=True)
+    prepare=tasks.add_parser("prepare")
+    prepare.add_argument("--site",nargs=3,action="append",required=True,metavar=("SITE","METHOD","INVENTORY"))
+    prepare.add_argument("--site-limits",nargs=2,action="append",default=[],metavar=("SITE","LIMITS"))
+    prepare.add_argument("--workers",type=int,help="per-collector count from 1 to 32")
+    prepare.add_argument("--out",type=Path,required=True)
+    review=tasks.add_parser("review")
+    review.add_argument("plan",type=Path)
+    review.add_argument("--expected",help="digest of the site manifest")
+    tasks.add_parser("demo").add_argument("--out",type=Path,required=True)
+    for operation in ("build","verify"):
+        cmd=tasks.add_parser(operation)
+        if operation=="build":
+            cmd.add_argument("--out",type=Path,required=True)
+        else:
+            cmd.add_argument("out",type=Path)
+            cmd.add_argument("--expected",help="trusted site review receipt digest")
+        cmd.add_argument("--plan",type=Path,help="folder containing manifest and jobs")
+        cmd.add_argument("--returns",type=Path,help="folder of returns named by site")
+        cmd.add_argument("--plan-sha256",help="trusted manifest digest")
+        cmd.add_argument("--run",action="append",nargs=2,default=[],metavar=("LABEL","SNAPSHOT"))
+        cmd.add_argument("--pin",action="append",nargs=2,default=[],metavar=("LABEL","SHA256"))
     ros=sub.add_parser("routeros",help="inspect MikroTik RouterOS observations offline")
     tasks=ros.add_subparsers(dest="operation",required=True)
     tasks.add_parser("demo").add_argument("--out",type=Path,required=True)
@@ -356,6 +381,8 @@ def _summary(path, snapshot):
             "sha256": digest(encode(snapshot)), "directory": str(path.resolve())}
     if "collection_scope" in snapshot:
         info.update(collection_scope.summary(collection_scope.bind(snapshot)))
+    if "site_job" in snapshot:
+        info["site_job"]=snapshot["site_job"]
     if "seed_history" in snapshot:
         evidence=seed_history.evidence(snapshot)
         info.update(history_seeds=len(evidence["decisions"]),identity_confirmed=evidence["confirmed"],
@@ -473,16 +500,16 @@ def _meraki(args):
     return _summary(args.out,verify(args.out))
 
 
-def _retained(devices,args,kind,limit=None,*,parent_settings=None,starts=None):
+def _retained(devices,args,kind,limit=None,*,parent_settings=None,starts=None,assignment=None):
     if args.continue_from:
         info,kept=continuation(args.continue_from,devices,expected=args.parent_sha256,source=kind,limit=limit,
-                                parent_settings=parent_settings,starts=starts)
+                                parent_settings=parent_settings,starts=starts,assignment=assignment)
         if info.get("refresh",{}).get("allow_retained_discovery"):
             print("This continuation uses retained baseline observations for selected conditional devices.",file=sys.stderr)
     elif args.refresh_from:
         info,kept=refresh_selection(args.refresh_from,devices,args.select,expected=args.parent_sha256,
                                      source=kind,limit=limit,allow_retained=args.allow_retained_discovery,
-                                      parent_settings=parent_settings,starts=starts)
+                                      parent_settings=parent_settings,starts=starts,assignment=assignment)
     else:
         return ()
     args.parent_sha256=info["parent_sha256"]
@@ -520,6 +547,24 @@ def _bound_source(devices,args,retained):
 
 
 def _execute(args):
+    if args.action=="sites":
+        from . import sites
+        if args.operation=="prepare":
+            _print(site_jobs.prepare(args.out,args.site,limits=args.site_limits,workers=args.workers))
+            return 0
+        if args.operation=="review":
+            _print(site_jobs.summarize(site_jobs.load(args.plan,args.expected)))
+            return 0
+        if args.operation=="demo":
+            result=sites.demo(args.out)
+        else:
+            params={"named":args.run,"pins":args.pin,"plan_sha256":args.plan_sha256}
+            if args.operation=="verify":
+                _print(sites.verify_sites(args.out,args.plan,args.returns,expected=args.expected,**params))
+                return 0
+            result=sites.build(args.out,args.plan,args.returns,**params)
+        _print(result)
+        return 2 if result["summary"]["review"] else 0
     if args.action=="routeros":
         from . import routeros
         if args.operation=="demo":
@@ -791,7 +836,18 @@ def _execute(args):
         recover(args.snapshot, args.out)
         return _summary(args.out, verify(args.out))
 
-    devices = read_inventory(args.inventory,scope_sha256=args.scope_sha256)
+    job=assignment=None
+    if args.inventory.name.casefold().endswith(".site.json") or args.job_sha256 is not None:
+        if args.action=="collect" and not args.job_sha256:
+            raise ValueError("provide --job-sha256 from the reviewed site manifest before collection")
+        job=site_jobs.read_job(args.inventory,args.job_sha256)
+        assignment=job.receipt()
+        devices=job.devices
+        if args.scope_sha256 is not None and (not isinstance(devices,collection_scope.Selection)
+                or args.scope_sha256!=devices.receipt()["sha256"]):
+            raise ValueError("site job does not match the expected collection scope")
+    else:
+        devices = read_inventory(args.inventory,scope_sha256=args.scope_sha256)
     limits=scheduling.parse_limits(read_json(args.limits),devices) if args.limits else None
     prior_settings={}
     if args.parent_sha256 and not (args.continue_from or args.refresh_from):
@@ -800,6 +856,10 @@ def _execute(args):
         raise ValueError("--select and --allow-retained-discovery require --refresh-from")
     needs_tls=any(d.transport!="ssh" for d in devices)
     kind="network" if needs_tls else "ssh"
+    if job:
+        mode=(None if args.action=="plan" else
+              ("toolkit" if args.toolkit else "files") if args.action=="import" else kind)
+        args.workers,limits=job.bind(devices,mode,workers=args.workers,limits=limits,starts=args.seed_from)
     choice=starts=None
     if args.seed_from:
         mode=(None if args.action=="plan" else
@@ -813,9 +873,12 @@ def _execute(args):
         raise ValueError("select a verified source with --seed-from")
     if args.action == "plan":
         review=preview(devices,args.continue_from,expected=args.parent_sha256,refresh=args.refresh_from,
-                       selected=args.select,allow_retained=args.allow_retained_discovery,parent_settings=prior_settings,starts=starts)
+                       selected=args.select,allow_retained=args.allow_retained_discovery,parent_settings=prior_settings,
+                       starts=starts,assignment=assignment)
         if starts:
             review=seed_history.annotate(review,starts)
+        if job:
+            review={**({"devices":review} if isinstance(review,list) else review),"site_job":assignment}
         workers,limits=scheduling.effective(devices,args.workers,limits,prior_settings)
         if limits or args.workers is not None:
             review={**({"devices":review} if isinstance(review,list) else review),
@@ -824,10 +887,12 @@ def _execute(args):
         return 0
     retained=()
     if args.action=="preflight":
-        retained=_retained(devices,args,kind,parent_settings=prior_settings,starts=starts)
+        retained=_retained(devices,args,kind,parent_settings=prior_settings,starts=starts,assignment=assignment)
         workers,limits=scheduling.effective(devices,args.workers,limits,prior_settings)
         assessment=inspect_local(devices,known_hosts=args.known_hosts,ca_file=args.ca_file,retained=retained)
         assessment.update(collection_scope.summary(devices))
+        if job:
+            assessment["site_job"]=assignment
         if starts:
             assessment["seed_history"]=starts
         if limits or args.workers is not None:
@@ -835,7 +900,7 @@ def _execute(args):
         _print(assessment)
         return 2 if assessment["attention"] else 0
     if args.action == "collect":
-        retained=_retained(devices,args,kind,args.max_bytes,parent_settings=prior_settings,starts=starts)
+        retained=_retained(devices,args,kind,args.max_bytes,parent_settings=prior_settings,starts=starts,assignment=assignment)
         args.workers,limits=scheduling.effective(devices,args.workers,limits,prior_settings)
         if not 1<=args.max_bytes<=MAX_BODY:
             raise ValueError("invalid response size limit")
@@ -870,7 +935,7 @@ def _execute(args):
             raise ValueError("toolkit import requires Cisco profiles")
         source = Files(args.folder, args.toolkit)
         if args.continue_from:
-            retained=_retained(devices,args,source.mode,args.max_bytes,starts=starts)
+            retained=_retained(devices,args,source.mode,args.max_bytes,starts=starts,assignment=assignment)
         elif args.refresh_from:
             retained=tuple(i for i,d in enumerate(devices) if d.name not in args.select)
 
@@ -881,7 +946,7 @@ def _execute(args):
 
     run(devices, source, args.out, workers=args.workers, limits=limits, limit=args.max_bytes, progress=progress,
         resume=args.continue_from,expected=args.parent_sha256,refresh=args.refresh_from,
-        selected=args.select,allow_retained=args.allow_retained_discovery,seed_choice=choice)
+        selected=args.select,allow_retained=args.allow_retained_discovery,seed_choice=choice,site_job=job)
     return _summary(args.out, verify(args.out))
 
 

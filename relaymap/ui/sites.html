@@ -1,0 +1,41 @@
+<header class="mast">
+  <div class="wrap mastInner">
+    <div class="brand">
+      <svg width="32" height="32" viewBox="0 0 34 34" fill="none" aria-hidden="true">
+        <rect width="34" height="34" rx="10" fill="#53dfc2"/>
+        <path d="M9 24V10h16L9 24h16" stroke="#0d3443" stroke-width="2.5" stroke-linejoin="round"/>
+        <g fill="#0d3443"><circle cx="9" cy="10" r="3.4"/><circle cx="25" cy="10" r="3.4"/>
+          <circle cx="9" cy="24" r="3.4"/><circle cx="25" cy="24" r="3.4"/></g>
+      </svg>
+      RelayMap
+    </div>
+    <span class="space">Collections</span>
+    <span class="offline">Offline workspace</span>
+  </div>
+</header>
+<main class="wrap">
+  <div class="heading">
+    <div><h1>Site collections</h1><p id="lead"></p></div>
+    <button class="secondary" id="basis">Review sources</button>
+  </div>
+  <noscript>This local report requires JavaScript to display the verified records.</noscript>
+  <section id="totals" aria-label="Site collection totals"></section>
+  <section id="attention" aria-label="Items for review"></section>
+  <section class="workspace">
+    <nav id="tabs" aria-label="Review tables"></nav>
+    <div class="tableHead"><div><h2 id="title"></h2><p id="hint"></p></div>
+    <a id="export" class="secondary">Download CSV</a></div>
+    <div class="controls">
+      <input id="query" type="search" placeholder="Find a site, device or address" aria-label="Search current records" autocomplete="off">
+      <select id="filter" aria-label="Filter results"></select>
+      <span id="count" role="status"></span>
+    </div>
+    <div class="scroll" id="table" tabindex="0" role="region" aria-label="Results"></div>
+    <div id="paging"></div>
+  </section>
+  <footer>Each site keeps its own scope, collection time and source records. Treat all downloaded files as private network evidence.</footer>
+</main>
+<dialog id="detail" aria-labelledby="detailTitle">
+  <div class="detailHead"><h2 id="detailTitle"></h2><button id="close" aria-label="Close details">Close</button></div>
+  <div id="body"></div>
+</dialog>
