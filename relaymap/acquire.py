@@ -79,7 +79,7 @@ def uncollected(device, mode, reason):
             "results": [_gap(device.platform, key, reason) for key in device.datasets]}
 
 
-def _commands(device, source, session, limit, stop, audit, save):
+def _commands(device, source, session, limit, stop, audit, save, progress):
     """Return timed responses from exactly one session or explicit file source."""
     if session is None:
         audit["stage"] = "offline"
@@ -91,6 +91,8 @@ def _commands(device, source, session, limit, stop, audit, save):
             start = time.monotonic_ns()
         return
 
+    if device.transport == "ssh":
+        progress("opening")
     start = time.monotonic_ns()
     current = None
     try:
@@ -100,6 +102,7 @@ def _commands(device, source, session, limit, stop, audit, save):
             if device.disable_paging:
                 if stop.is_set():
                     raise InterruptedError
+                progress("setup_pending")
                 start = time.monotonic_ns()
                 command = PAGING[device.platform]
                 setup = audit["setup"] = {"command": command, "sha256": None}
@@ -114,7 +117,9 @@ def _commands(device, source, session, limit, stop, audit, save):
                     raise TransportError(problem)
             for key in device.datasets:
                 if stop.is_set():
+                    progress("stopped")
                     raise InterruptedError
+                progress("command_pending")
                 current, start = key, time.monotonic_ns()
                 command = selected(audit.get("effective", device.platform), key)
                 if command is None:
@@ -136,7 +141,7 @@ def _commands(device, source, session, limit, stop, audit, save):
         audit.update(attempted=session.attempted, authenticated=session.authenticated)
 
 
-def acquire(device, source, depth, limit, stop, save):
+def acquire(device, source, depth, limit, stop, save, checkpoint=None):
     """A setup failure never becomes evidence that a dataset command was sent."""
     if stop.is_set():
         raise InterruptedError
@@ -152,13 +157,39 @@ def acquire(device, source, depth, limit, stop, save):
     results = []
     skip = None
     session = None
+
+    def progress(phase):
+        """A checkpoint proves a completed prefix, never receipt of the next command."""
+        if checkpoint is None:
+            return
+        pending = device.datasets[len(results):]
+        if not pending:
+            return
+        observed = {k: v for k, v in audit.items() if k != "effective"}
+        observed.update(stage="interrupted", error="interrupted")
+        if session is not None:
+            observed.update(attempted=session.attempted, authenticated=session.authenticated)
+            if phase == "opening":
+                observed.update(attempted=None, authenticated=None)
+            if phase == "setup_pending":
+                observed["setup"] = {"command": PAGING[device.platform], "delivery": "uncertain",
+                                     "elapsed_ms": None, "sha256": None}
+            if phase == "command_pending" and device.transport != "ssh" and not results:
+                observed.update(attempted=None, authenticated=None)
+        remainder = [_gap(platform, key, "interrupted") for key in pending]
+        if phase == "command_pending":
+            remainder[0].update(delivery="uncertain", phase="interrupted")
+        partial = [*results, *remainder]
+        checkpoint({**record, "session": observed, "results": partial, "status": status(partial),
+                    "platform": platform, "finished": timestamp(), "elapsed_ms": elapsed(start)})
+
     try:
         session = None if offline else source.session(device, limit)
     except TransportError as exc:
         audit.update(error=exc.code, stage="initialize")
         skip = exc.code
     if not skip:
-        stream = _commands(device, source, session, limit, stop, audit, save)
+        stream = _commands(device, source, session, limit, stop, audit, save, progress)
         try:
             for key, response, delivery, phase, ms, http_status in stream:
                 if len(results) >= len(device.datasets) or key != device.datasets[len(results)]:
@@ -197,6 +228,8 @@ def acquire(device, source, depth, limit, stop, save):
                     if audit["error"] is None:
                         audit.update(error=error, stage="identification")
                     break
+                if offline:
+                    progress("file")
         finally:
             stream.close()
     audit.pop("effective", None)

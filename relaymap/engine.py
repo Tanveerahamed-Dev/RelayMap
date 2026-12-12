@@ -5,7 +5,7 @@ import os
 import re
 import threading
 import uuid
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from dataclasses import dataclass
 from importlib.metadata import version
 from pathlib import Path
@@ -123,21 +123,32 @@ class Network(SSH):
         return APISession(device, self.username, self._password, self.context, self.timeout, limit)
 
 
-def _acquire(out, index, device, source, limit, depth, stop):
+def _acquire(out, index, device, source, limit, depth, stop, plan_hash):
     def save(key, body, extension):
         write(out / "raw" / f"{index}-{key}.{extension}", body)
 
-    record = acquire(device, source, depth, limit, stop, save)
+    def checkpoint(record):
+        envelope = {"index": index, "plan_sha256": plan_hash, "record": _entry(record)}
+        temp = out / "journal" / f"{index}.next"
+        write(temp, encode({**envelope, "sha256": digest(encode(envelope))}))
+        temp.replace(temp.with_suffix(".progress"))
+
+    record = acquire(device, source, depth, limit, stop, save, checkpoint)
     _journal(out, index, record)
+    # Only this task writes these names under a freshly created run directory.
+    (out / "journal" / f"{index}.progress").unlink(missing_ok=True)
     return record
 
 
-def _journal(out, index, record):
+def _entry(record):
     # Store the acquisition journal independently of parser output for recovery.
     results = record["results"]
-    entry = {**record, "results": [{k: v for k, v in r.items() if k != "rows"} for r in results]}
+    return {**record, "results": [{k: v for k, v in r.items() if k != "rows"} for r in results]}
+
+
+def _journal(out, index, record):
     temp = out / "journal" / f"{index}.pending"
-    write(temp, encode(entry))
+    write(temp, encode(_entry(record)))
     temp.rename(temp.with_suffix(".json"))
 
 
@@ -162,10 +173,77 @@ def _seal(out, snapshot):
     return snapshot
 
 
-def run(devices: list[Device], source, out: Path, *, workers=4, limit=4 << 20, progress=None, stop=None):
+def _copy_record(root, out, index, record, limit):
+    copies = {}
+    setup = record.get("session", {}).get("setup")
+    if setup and setup["sha256"]:
+        copies[f"{index}-paging.bin"] = setup["sha256"]
+    for result in record["results"]:
+        if result["sha256"]:
+            copies[f"{index}-{result['dataset']}.bin"] = result["sha256"]
+        if result.get("api"):
+            copies[f"{index}-{result['dataset']}.json"] = result["api"]["response_sha256"]
+    for name, expected in copies.items():
+        body = read_file(root / "raw" / name, limit)
+        if digest(body) != expected:
+            raise ValueError("response digest mismatch")
+        write(out / "raw" / name, body)
+    _journal(out, index, record)
+
+
+def continuation(root, devices, *, expected=None, source=None, limit=None):
+    """Bind a verified recovery to an independent, operator-supplied inventory."""
+    prior = verify(root, expected=expected)
+    if prior["schema"] != 3 or prior["source"] != "recovery":
+        raise ValueError("continuation requires a verified version 3 recovery")
+    if prior["inventory"] != [d.record() for d in devices]:
+        raise ValueError("inventory differs from the recovered plan")
+    if source is not None and prior["original_source"] != source:
+        raise ValueError("collection source differs from the recovered plan")
+    if limit is not None and limit < prior["max_bytes"]:
+        raise ValueError("byte limit smaller than the recovered plan")
+    if not any(d["session"]["error"] == "interrupted" for d in prior["devices"]):
+        raise ValueError("recovery has no interrupted devices")
+    kept = {i: r for i, r in enumerate(prior["devices"])
+            if r["depth"] is not None and r["session"]["stage"] != "interrupted"}
+    # Every inherited non-seed must be justified by a prior complete device
+    # transaction. Never allow an unsealed partial response to create scope.
+    permitted = {d.host for d in devices if d.seed}
+    for level in sorted({r["depth"] for r in kept.values()}):
+        batch = [r for r in kept.values() if r["depth"] == level]
+        if any(r["host"] not in permitted for r in batch):
+            raise ValueError("inherited discovery chain cannot be verified")
+        for record in batch:
+            permitted.update(n["address"] for n in neighbors(record) if n["address"])
+    info = {"parent_id": prior["id"], "parent_sha256": digest(encode(prior)),
+            "original_source": prior["original_source"],
+            "retained": {str(i): digest(encode(r)) for i, r in kept.items()}}
+    return info, kept
+
+
+def _bounded_batch(pool, indices, workers, submit, stop):
+    """Submit at most one index per worker. A stop never drains an entire queued fleet."""
+    pending = iter(indices)
+    active = {}
+    while True:
+        while len(active) < workers and not stop.is_set():
+            index = next(pending, None)
+            if index is None:
+                break
+            active[submit(pool, index)] = index
+        if not active:
+            return
+        done, _ = wait(active, return_when=FIRST_COMPLETED)
+        for future in done:
+            yield active.pop(future), future.result()
+
+
+def run(devices: list[Device], source, out: Path, *, workers=4, limit=4 << 20, progress=None, stop=None,
+        resume=None, expected=None):
     """Process seeds first. Only a validated management IP may enable a non-seed."""
     devices = inventory({"devices": [d.record() for d in devices]})
-    if not 1 <= workers <= 32 or not 1 <= limit <= MAX_BODY:
+    if (type(workers) is not int or not 1 <= workers <= 32
+            or type(limit) is not int or not 1 <= limit <= MAX_BODY):
         raise ValueError("workers must be 1..32 and bytes must be 1..16777216")
     if source.mode == "ssh" and any(d.transport != "ssh" for d in devices):
         raise ValueError("HTTPS devices require the network source")
@@ -173,23 +251,40 @@ def run(devices: list[Device], source, out: Path, *, workers=4, limit=4 << 20, p
         raise ValueError("a known-hosts file is required for SSH")
     if source.mode == "toolkit" and any(d.platform not in {"cisco_ios", "cisco_nxos"} for d in devices):
         raise ValueError("toolkit import requires Cisco profiles")
-    plan = {"schema": 2, "id": uuid.uuid4().hex, "started": timestamp(),
+    plan = {"schema": 3, "id": uuid.uuid4().hex, "started": timestamp(),
             "source": source.mode, "versions": _versions(), "max_bytes": limit,
             "inventory": [d.record() for d in devices]}
     plan["settings"] = {"workers": workers}
     if source.mode not in OFFLINE:
         plan["settings"].update(exchange_seconds=source.timeout, ssh_login_seconds=source.login_timeout)
+    kept = {}
+    if resume is not None:
+        plan["continuation"], kept = continuation(
+            resume, devices, expected=expected, source=source.mode, limit=limit)
+    elif expected is not None:
+        raise ValueError("an expected parent digest requires a continuation")
+    _validate_plan(plan)
     out.mkdir(parents=True, exist_ok=False, mode=0o700)
     (out / "raw").mkdir()
     (out / "journal").mkdir()
-    write(out / "plan.json", encode(plan))
-    estimated = len(encode(plan))
+    metadata = encode(plan)
+    write(out / "plan.json", metadata)
+    estimated = len(metadata)
+    plan_hash = digest(metadata)
     pending = set(range(len(devices)))
     records = [None] * len(devices)
     allowed = {d.host for d in devices if d.seed}
     if stop is None:
         stop = threading.Event()
     depth = 0
+    for i, prior in kept.items():
+        if stop.is_set():
+            raise InterruptedError
+        _copy_record(resume, out, i, prior, limit)
+
+    def submit(executor, index):
+        return executor.submit(_acquire, out, index, devices[index], source, limit, depth, stop, plan_hash)
+
     with ThreadPoolExecutor(max_workers=workers) as pool:
         try:
             while pending:
@@ -200,11 +295,16 @@ def run(devices: list[Device], source, out: Path, *, workers=4, limit=4 << 20, p
                     batch = sorted(pending)
                     depth = None
                 pending.difference_update(batch)
-                jobs = {pool.submit(_acquire, out, i, devices[i], source, limit, depth, stop): i
-                        for i in batch}
-                for future in as_completed(jobs):
-                    index = jobs[future]
-                    record = records[index] = future.result()
+                for index in batch:
+                    if index in kept:
+                        record = records[index] = kept[index]
+                        estimated += len(encode(record))
+                        if progress:
+                            progress(index, record)
+                        allowed.update(n["address"] for n in neighbors(record) if n["address"])
+                remaining = (i for i in batch if i not in kept)
+                for index, record in _bounded_batch(pool, remaining, workers, submit, stop):
+                    records[index] = record
                     estimated += len(encode(record))
                     if estimated > MAX_MANIFEST:
                         raise ValueError("snapshot exceeds manifest limit, split the inventory")
@@ -236,7 +336,18 @@ def _check_settings(plan):
         raise ValueError("invalid collection settings")
 
 
-def _reconstruct(root, plan, require_all):
+def _progress(path, plan_hash, index):
+    data = read_json(path)
+    if not isinstance(data, dict) or set(data) != {"index", "plan_sha256", "sha256", "record"}:
+        raise ValueError("invalid checkpoint envelope")
+    expected = data.pop("sha256")
+    if (expected != digest(encode(data)) or data["plan_sha256"] != plan_hash or data["index"] != index
+            or data["record"]["session"]["stage"] != "interrupted"):
+        raise ValueError("checkpoint does not match this plan or index")
+    return data["record"]
+
+
+def _validate_plan(plan):
     fields = {"schema", "versions", "inventory", "max_bytes", "source", "started", "id"}
     if plan["source"] == "recovery":
         fields.update(("original_source", "recovered_from"))
@@ -244,30 +355,61 @@ def _reconstruct(root, plan, require_all):
                 or not re.fullmatch("[0-9a-f]{32}", plan["recovered_from"])):
             raise ValueError("invalid recovery origin")
     schema = plan["schema"]
+    if schema == 3 and "continuation" in plan:
+        fields.add("continuation")
+        origin = plan["continuation"]
+        if (not isinstance(origin, dict)
+                or set(origin) != {"parent_id", "parent_sha256", "original_source", "retained"}
+                or not re.fullmatch("[0-9a-f]{32}", origin["parent_id"])
+                or not re.fullmatch("[0-9a-f]{64}", origin["parent_sha256"])
+                or origin["original_source"] != plan.get("original_source", plan["source"])
+                or not isinstance(origin["retained"], dict)
+                or any(not i.isdecimal() or not 0 <= int(i) < len(plan["inventory"]) or str(int(i)) != i
+                       or not re.fullmatch("[0-9a-f]{64}", sha) for i, sha in origin["retained"].items())):
+            raise ValueError("invalid continuation receipt")
     versions = _versions()
-    if schema == 2:
+    if schema in (2, 3):
         fields.add("settings")
         _check_settings(plan)
+        if schema == 2:
+            versions["relaymap"] = "0.2.0"
     elif schema == 1:
         versions["relaymap"] = "0.1.0"
     if (set(plan) != fields or plan["source"] not in {"recovery", "files", "toolkit", "ssh", "network"}
             or not re.fullmatch("[0-9a-f]{32}", plan["id"])):
         raise ValueError("invalid snapshot plan")
     devices = inventory({"devices": plan["inventory"]})
-    if (type(schema) is not int or schema not in {1, 2} or plan["versions"] != versions
+    if (type(schema) is not int or schema not in {1, 2, 3} or plan["versions"] != versions
             or type(plan["max_bytes"]) is not int or not 1 <= plan["max_bytes"] <= MAX_BODY):
         raise ValueError("snapshot requires its original engine and parser versions")
+    return devices
+
+
+def _reconstruct(root, plan, require_all):
+    devices = _validate_plan(plan)
+    schema = plan["schema"]
+    plan_hash = digest(encode(plan))
     raw = checked_subdir(root, "raw")
     journal = checked_subdir(root, "journal")
     records = []
     for i, device in enumerate(devices):
         path = journal / f"{i}.json"
         if not require_all and not path.exists(follow_symlinks=False):
-            records.append(None)
+            progress = path.with_suffix(".progress")
+            if schema == 3 and progress.exists(follow_symlinks=False):
+                partial = _progress(progress, plan_hash, i)
+                recovery = {**plan, "source": "recovery", "original_source": plan["source"]}
+                records.append(reconstruct(raw, i, device, recovery, partial))
+            else:
+                records.append(None)
             continue
         d = read_json(path)
-        if schema == 2:
-            records.append(reconstruct(raw, i, device, plan, d))
+        if schema in (2, 3):
+            record = reconstruct(raw, i, device, plan, d)
+            retained_hash = plan.get("continuation", {}).get("retained", {}).get(str(i))
+            if retained_hash is not None and digest(encode(record)) != retained_hash:
+                raise ValueError("inherited device differs from its original receipt")
+            records.append(record)
             continue
         legacy = _legacy_record(device)
         if (set(d) != set(legacy) | {"started", "finished", "depth", "status", "results"}
@@ -307,12 +449,19 @@ def recover(root: Path, out: Path):
         raise ValueError("snapshot was sealed, use replay")
     try:
         original = read_json(root / "plan.json", 8 << 20)
+        if original["source"] == "recovery":
+            raise ValueError("restart recovery from the original run")
         records = _reconstruct(root, original, False)
         devices = inventory({"devices": original["inventory"]})
         if not any(records):
-            raise ValueError("no completed device journals")
+            raise ValueError("no completed device journals or command checkpoints")
         plan = {**original, "id": uuid.uuid4().hex, "recovered_from": original["id"],
                 "source": "recovery", "original_source": original["source"]}
+        if "continuation" in plan:
+            # An interruption can happen while copying inherited device files.
+            prior = plan["continuation"]
+            retained = {k: v for k, v in prior["retained"].items() if records[int(k)] is not None}
+            plan["continuation"] = {**prior, "retained": retained}
     except (KeyError, IndexError, TypeError, AttributeError, RecursionError):
         raise ValueError("invalid journal structure") from None
     out.mkdir(parents=True, exist_ok=False, mode=0o700)
@@ -320,7 +469,7 @@ def recover(root: Path, out: Path):
     (out / "journal").mkdir()
     write(out / "plan.json", encode(plan))
     for i, (record, device) in enumerate(zip(records, devices, strict=True)):
-        if record is None and plan["schema"] == 2:
+        if record is None and plan["schema"] in (2, 3):
             mode = original["source"] if original["source"] in OFFLINE else device.transport
             record = records[i] = uncollected(device, mode, "interrupted")
         if record is None:
@@ -329,21 +478,7 @@ def recover(root: Path, out: Path):
                 "results": [{"dataset": k, "command": v, "captured": None, "status": "skipped",
                              "sha256": None, "rows": [], "error": "interrupted"}
                             for k, v in device.commands.items()]}
-        copies = {}
-        setup = record.get("session", {}).get("setup")
-        if setup and setup["sha256"]:
-            copies[f"{i}-paging.bin"] = setup["sha256"]
-        for result in record["results"]:
-            if result["sha256"]:
-                copies[f"{i}-{result['dataset']}.bin"] = result["sha256"]
-            if result.get("api"):
-                copies[f"{i}-{result['dataset']}.json"] = result["api"]["response_sha256"]
-        for name, expected in copies.items():
-            body = read_file(root / "raw" / name, original["max_bytes"])
-            if digest(body) != expected:
-                raise ValueError("response digest mismatch")
-            write(out / "raw" / name, body)
-        _journal(out, i, record)
+        _copy_record(root, out, i, record, original["max_bytes"])
     return _seal(out, _build(plan, records, timestamp()))
 
 

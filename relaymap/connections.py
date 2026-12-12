@@ -6,6 +6,8 @@ from collections import Counter
 def _outcome(device, session):
     if not session:
         return "legacy_unknown"
+    if session["stage"] == "interrupted":
+        return "interrupted"
     if device["depth"] is None:
         return session["error"]
     if session["mode"] in {"files", "toolkit"}:
@@ -26,7 +28,8 @@ def _outcome(device, session):
 def connections(snapshot):
     summary = Counter()
     rows = []
-    for device in snapshot["devices"]:
+    retained = snapshot.get("continuation", {}).get("retained", {})
+    for index, device in enumerate(snapshot["devices"]):
         session = device.get("session", {})
         results = device["results"]
         outcome = _outcome(device, session)
@@ -44,10 +47,18 @@ def connections(snapshot):
             "gaps": [{k: r.get(k) for k in ("dataset", "phase", "delivery", "elapsed_ms", "error")}
                      for r in results if r["status"] != "ok"],
         }
+        if str(index) in retained:
+            row.update(retained=True, prior_outcome=row["outcome"], outcome="retained")
+            summary[outcome] -= 1
+            if not summary[outcome]:
+                del summary[outcome]
+            summary["retained"] += 1
         rows.append(row)
     legacy = "legacy_unknown" in summary
+    current = [r for r in rows if not r.get("retained")]
+    uncertain = any(r["attempted"] is None for r in current)
     return {"snapshot": snapshot["id"], "source": snapshot["source"], "listed": len(rows),
-            "attempted": None if legacy else sum(bool(r["attempted"]) for r in rows),
-            "authenticated": None if legacy else sum(bool(r["authenticated"]) for r in rows),
+            "attempted": None if legacy or uncertain else sum(bool(r["attempted"]) for r in current),
+            "authenticated": None if legacy or uncertain else sum(bool(r["authenticated"]) for r in current),
             "incomplete": legacy or snapshot["source"] == "recovery" or any(r["gaps"] for r in rows),
             "outcomes": dict(summary), "devices": rows}

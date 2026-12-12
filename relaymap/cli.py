@@ -17,6 +17,7 @@ from .editor import read_inventory
 from .engine import MAX_BODY, SSH, Files, Network, digest, encode, recover, run, verify
 from .facts import inventory_facts
 from .inventory import identify, read_file, read_json
+from .jobs import job_status, preview
 from .paths import adjacency, route_candidates
 from .workspace import build_lab, build_workspace
 
@@ -26,6 +27,8 @@ def _parser():
     parser.add_argument("--version", action="version", version=__version__)
     sub = parser.add_subparsers(dest="action", required=True)
     sub.add_parser("catalog", help="list supported platform and command pairs")
+    state = sub.add_parser("status", help="read durable progress without contacting devices")
+    state.add_argument("run", type=Path)
     lab = sub.add_parser("lab", help="replay two simulated multi-vendor runs offline")
     lab.add_argument("--out", type=Path, required=True)
     report = sub.add_parser("workspace", help="make an offline analysis workspace from verified inputs")
@@ -66,6 +69,8 @@ def _parser():
     ]:
         p = sub.add_parser(action, help=message)
         p.add_argument("inventory", type=Path)
+        p.add_argument("--continue-from", type=Path, help="verified interrupted recovery with this exact inventory")
+        p.add_argument("--parent-sha256", help="trusted SHA-256 of the recovery snapshot")
         if action == "plan":
             continue
         if action == "collect":
@@ -84,7 +89,7 @@ def _parser():
     p.add_argument("snapshot", type=Path)
     p.add_argument("--expected", help="trusted snapshot SHA-256")
     p.add_argument("--report", type=Path, help="write a new report when the original is missing")
-    p = sub.add_parser("recover", help="salvage completed device journals offline")
+    p = sub.add_parser("recover", help="salvage complete commands and device journals offline")
     p.add_argument("snapshot", type=Path)
     p.add_argument("--out", type=Path, required=True)
     for name, help_text in [("compare", "compare exact rows and report coverage gaps"),
@@ -114,14 +119,22 @@ def _summary(path, snapshot):
     devices = snapshot["devices"]
     results = [r for d in devices for r in d["results"]]
     ok = sum(r["status"] == "ok" for r in results)
-    _print({"snapshot": snapshot["id"], "source": snapshot["source"], "devices": len(devices),
+    info = {"snapshot": snapshot["id"], "source": snapshot["source"], "devices": len(devices),
             "requested": len(results), "parsed": ok, "rows": sum(len(r["rows"]) for r in results),
             "observations": len(snapshot["links"]), "gaps": len(results) - ok,
-            "sha256": digest(encode(snapshot)), "directory": str(path.resolve())})
-    return 0 if ok == len(results) else 2
+            "sha256": digest(encode(snapshot)), "directory": str(path.resolve())}
+    if "continuation" in snapshot:
+        info["parent"] = snapshot["continuation"]["parent_id"]
+        info["retained"] = len(snapshot["continuation"]["retained"])
+    _print(info)
+    return 0 if ok == len(results) and snapshot["source"] != "recovery" else 2
 
 
 def _execute(args):
+    if args.action == "status":
+        result = job_status(args.run)
+        _print(result)
+        return 0 if result["state"] == "verified" else 2
     if args.action in {"lab", "workspace"}:
         if args.action == "lab":
             info = build_lab(args.out)
@@ -201,8 +214,10 @@ def _execute(args):
         return _summary(args.out, verify(args.out))
 
     devices = read_inventory(args.inventory)
+    if args.parent_sha256 and not args.continue_from:
+        raise ValueError("a parent digest requires a continuation")
     if args.action == "plan":
-        _print([d.preview() for d in devices])
+        _print(preview(devices, args.continue_from, expected=args.parent_sha256))
         return 0
     if args.action == "collect":
         needs_pins = any(d.transport == "ssh" for d in devices)
@@ -236,7 +251,8 @@ def _execute(args):
         count = sum(r["status"] == "ok" for r in record["results"])
         print(f"Device {i + 1}  {record['status']}  {count}/{len(record['results'])}", file=sys.stderr)
 
-    run(devices, source, args.out, workers=args.workers, limit=args.max_bytes, progress=progress)
+    run(devices, source, args.out, workers=args.workers, limit=args.max_bytes, progress=progress,
+        resume=args.continue_from, expected=args.parent_sha256)
     return _summary(args.out, verify(args.out))
 
 
@@ -251,7 +267,7 @@ def main(argv=None):
     except (getpass.GetPassWarning, EOFError):
         message = "a terminal with hidden password input is required"
     except KeyboardInterrupt:
-        print("Interrupted. Completed device journals are available for offline recovery.", file=sys.stderr)
+        print("Interrupted. Inspect durable receipts with status, then recover into a new folder.", file=sys.stderr)
         return 130
     except ValueError as exc:
         message = str(exc)

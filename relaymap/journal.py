@@ -1,4 +1,4 @@
-"""Verify v2 acquisition journals against inventory, wire captures and parser output."""
+"""Verify device journals against inventory, wire captures and parser output."""
 
 import re
 from datetime import datetime
@@ -12,7 +12,7 @@ OFFLINE = {"files", "toolkit"}
 LIVE = {"ssh", *API_PROFILES}
 STAGES = {"initialize", "known_hosts", "socket", "connect", "negotiation", "host_key",
           "authentication", "shell", "prompt", "paging", "dispatch", "request", "response",
-          "tls", "envelope", "identification", "skipped", "finished", "offline"}
+          "tls", "envelope", "identification", "skipped", "finished", "offline", "interrupted"}
 DELIVERY = {"not_sent", "sent", "uncertain", "offline"}
 
 
@@ -42,8 +42,11 @@ def _body(raw, name, expected, limit):
 def _session(audit, device, offline, original, raw, i, limit):
     require(set(audit) == {"mode", "attempted", "authenticated", "stage", "error", "login_ms", "setup"})
     require(audit["mode"] == (original if offline else device.transport))
-    require(audit["stage"] in STAGES and type(audit["attempted"]) is bool
-            and type(audit["authenticated"]) is bool)
+    require(audit["stage"] in STAGES)
+    if audit["stage"] == "interrupted" and audit["attempted"] is None:
+        require(not offline and audit["authenticated"] is None and audit["setup"] is None)
+    else:
+        require(type(audit["attempted"]) is bool and type(audit["authenticated"]) is bool)
     require(not audit["authenticated"] or audit["attempted"])
     require(audit["error"] is None or _error(audit["error"]))
     require(audit["login_ms"] is None or _duration(audit["login_ms"]))
@@ -56,8 +59,13 @@ def _session(audit, device, offline, original, raw, i, limit):
     if setup is not None:
         require(device.disable_paging and audit["authenticated"] and set(setup) == {
             "command", "sha256", "elapsed_ms", "delivery"})
-        require(setup["command"] == PAGING[device.platform] and _duration(setup["elapsed_ms"])
+        require(setup["command"] == PAGING[device.platform]
                 and setup["delivery"] in DELIVERY - {"offline"})
+        if setup["elapsed_ms"] is None:
+            require(setup["sha256"] is None and setup["delivery"] == "uncertain"
+                    and audit["stage"] == "interrupted")
+            return
+        require(_duration(setup["elapsed_ms"]))
         if setup["sha256"] is not None:
             body = _body(raw, f"{i}-paging.bin", setup["sha256"], limit)
             problem = setup_error(device.platform, body)
@@ -107,6 +115,10 @@ def reconstruct(raw, i, device, plan, record):
         require(type(record["depth"]) is int and 0 <= record["depth"] < len(plan["inventory"]))
         require(device.seed == (record["depth"] == 0) and _duration(record["elapsed_ms"])
                 and _time(record["started"]) and _time(record["finished"]) and audit["stage"] != "skipped")
+    partial = audit["stage"] == "interrupted"
+    if partial:
+        require(plan["schema"] >= 3 and plan["source"] == "recovery" and audit["error"] == "interrupted")
+        require(record["results"][-1]["phase"] in {"interrupted", "skipped"})
     effective = device.platform
     gap = audit["error"] if audit["stage"] == "skipped" else None
     for row in record["results"]:
@@ -119,6 +131,16 @@ def reconstruct(raw, i, device, plan, record):
         api = not offline and device.transport in API_PROFILES
         if row["http_status"] is not None:
             require(api and type(row["http_status"]) is int and 100 <= row["http_status"] < 1000)
+        if phase == "interrupted":
+            require(partial and not offline and not gap and how == "uncertain" and row["error"] == "interrupted")
+            require(row["captured"] is None and row["elapsed_ms"] is None and row["http_status"] is None
+                    and row["sha256"] is None and row["api"] is None and row["status"] == "skipped")
+            require(api or (audit["attempted"] and audit["authenticated"]))
+            if device.disable_paging:
+                require(audit["setup"] and audit["setup"]["sha256"])
+            row["rows"] = []
+            gap = "interrupted"
+            continue
         if phase == "skipped":
             require(how == "not_sent" and row["captured"] is None and row["elapsed_ms"] is None
                     and row["http_status"] is None and row["error"] == (gap or audit["error"]))
@@ -127,7 +149,8 @@ def reconstruct(raw, i, device, plan, record):
             require(not gap and _time(row["captured"]) and _duration(row["elapsed_ms"]))
             require(offline == (how == "offline"))
             if not offline:
-                require(not device.disable_paging or (audit["setup"] and audit["stage"] != "paging"))
+                require(not device.disable_paging or (audit["setup"] and audit["setup"]["sha256"]
+                                                       and audit["stage"] != "paging"))
                 if how in {"sent", "uncertain"}:
                     require(audit["attempted"] and (api or audit["authenticated"]))
         if row["sha256"] is not None:

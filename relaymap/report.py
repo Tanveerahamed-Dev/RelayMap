@@ -43,6 +43,11 @@ def _routes(device, result):
 def _project(snapshot, checks):
     data = legacy_report._project(snapshot)
     data.update(_select(snapshot, "schema original_source recovered_from"))
+    if snapshot.get("continuation"):
+        parent = snapshot["continuation"]
+        data["continuation"] = {
+            "id": parent["parent_id"], "sha256": parent["parent_sha256"],
+            "retained": [snapshot["devices"][int(i)]["name"] for i in sorted(parent["retained"], key=int)]}
     for original, device in zip(snapshot["devices"], data["devices"], strict=True):
         device.update(_select(original, "port depth started finished elapsed_ms declared_platform transport seed"))
         for raw, result in zip(original["results"], device["results"], strict=True):
@@ -83,6 +88,8 @@ def workspace(snapshot, baseline=None, *, checks=None):
     style = _asset("workspace.css")
     modules = ("base.js", "tables.js", "topology.js", "analysis.js", "workspace.js")
     script = "'use strict';\n" + _SEARCH + "\n".join(_asset(name) for name in modules)
+    if any(record["schema"] >= 3 for record in snapshots):
+        script += "\n" + _asset("receipts.js")
     policy = ("default-src 'none'; base-uri 'none'; form-action 'none'; "
               f"script-src 'sha256-{legacy_report._hash(script)}'; "
               f"style-src 'sha256-{legacy_report._hash(style)}'")

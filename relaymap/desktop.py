@@ -12,7 +12,7 @@ from importlib.metadata import files
 from pathlib import Path
 
 from .editor import edit_inventory, read_inventory
-from .engine import SSH, Files, Network, digest, run, verify
+from .engine import SSH, Files, Network, continuation, digest, recover, run, verify
 from .inventory import Device, read_file
 from .storage import local_folder
 from .transport import PINS_LIMIT
@@ -27,12 +27,14 @@ except ImportError:
 
 DEMO, RAW, TOOLKIT, LIVE = "Campus demo", "Response files", "Cisco toolkit", "Live collection"
 LAB, ANALYZE = "Change lab", "Compare snapshots"
+RECOVER = "Recover collection"
 MODES = {
     DEMO: ("Four simulated switches. One deliberately missing capture. No network access.", "Run demo"),
     LAB: ("Compare two six-device snapshots. Trace the routing change and inspect a missing LLDP capture.", "Run change lab"),
     LIVE: ("Review commands before connecting. SSH requires known hosts. HTTPS uses system trust unless you select a CA.", "Review plan"),
     RAW: ("Choose the parent of the device folders containing dataset text files.", "Import files"),
     TOOLKIT: ("Select the parent of the indexed Cisco device folders. Original hashes are required.", "Import archive"),
+    RECOVER: ("Recover durable command evidence from a stopped, unsealed run. No devices will be contacted.", "Recover offline"),
     ANALYZE: ("Open a verified snapshot with optional baseline and rule files. Original captures remain unchanged.", "Create report"),
 }
 BLUE, NAVY, MUTED, PALE = "#087869", "#103347", "#52647e", "#e5f5f1"
@@ -48,6 +50,9 @@ class Plan:
     pins_digest: str = ""
     ca_file: Path | None = None
     ca_digest: str = ""
+    resume: Path | None = None
+    anchor: str | None = None
+    retained: tuple[int, ...] = ()
 
 
 def _source_demo():
@@ -67,7 +72,7 @@ def _output(destination):
     return local_folder(destination, strict=True) / name
 
 
-def prepare(mode, config, source, destination, ca_file=None, *, demo_path=None):
+def prepare(mode, config, source, destination, ca_file=None, resume=None, *, demo_path=None):
     if mode not in MODES or not destination:
         raise ValueError
     if mode == DEMO:
@@ -92,16 +97,31 @@ def prepare(mode, config, source, destination, ca_file=None, *, demo_path=None):
             ca_digest = digest(read_file(ca, 4 << 20))
     else:
         path = local_folder(path, strict=True)
+    if resume and mode in (RAW, TOOLKIT, LIVE):
+        folder = local_folder(resume, strict=True)
+        kind = {RAW: "files", TOOLKIT: "toolkit", LIVE: "ssh"}[mode]
+        if mode == LIVE and any(d.transport != "ssh" for d in devices):
+            kind = "network"
+        parent, retained = continuation(folder, devices, source=kind, limit=4 << 20)
+        return Plan(mode, devices, path, _output(destination), pins, ca, ca_digest,
+                    folder, parent["parent_sha256"], tuple(retained))
     return Plan(mode, devices, path, _output(destination), pins, ca, ca_digest)
 
 
 def preview(plan):
     lines = []
+    if plan.resume:
+        lines.extend([f"Continuation from {plan.resume.name} • {len(plan.retained)} devices retained",
+                      "Interrupted devices restart from their first command. In-flight delivery is uncertain.",
+                      f"Recovery SHA-256 {plan.anchor}", ""])
     if any(d.transport != "ssh" for d in plan.devices):
         lines.append("TLS trust • " + (plan.ca_file.name if plan.ca_file else "system root certificates"))
     if any("version" in d.datasets and d.platform in ("auto", "cisco_nxos") for d in plan.devices):
         lines.append("Review Nexus 9000 7.0(3)I7(4) targets. The version command may hang on this release.")
-    for device in plan.devices:
+    for index, device in enumerate(plan.devices):
+        if index in plan.retained:
+            lines.append(f"{device.name}   {device.host}   Retain previous transaction. No new session.")
+            continue
         label = "seed" if device.seed else "only if observed"
         plan_entry = device.preview()
         lines.append(f"{device.name}   {device.host}   port {device.port}   {device.platform}   {label}   {device.transport}")
@@ -127,6 +147,13 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
     error = "Check the inventory, input files and local destination folder."
     temp = None
     try:
+        if existing is None and plan is None and request[0] == RECOVER:
+            if not request[1] or stop.is_set():
+                raise ValueError
+            original = local_folder(request[1], strict=True)
+            existing = _output(request[3])
+            error = "Recovery unavailable. Check for an unsealed run with intact response files and receipts."
+            recover(original, existing)
         if existing is not None:
             folder = local_folder(existing, strict=True)
             if (folder / "workspace.json").exists(follow_symlinks=False):
@@ -158,6 +185,8 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
                 if request[0] == DEMO and not _source_demo().is_dir():
                     temp = tempfile.TemporaryDirectory()
                     _copy_wheel_demo(Path(temp.name))
+                if len(request) > 5 and request[5]:
+                    error = "Check the recovery folder, original inventory, session settings and input source."
                 plan = prepare(*request, demo_path=Path(temp.name) if temp else None)
                 if plan.mode == LIVE:
                     events.put(("review", plan))
@@ -190,7 +219,9 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
 
             error = "Collection stopped. Check free space, permissions and the source files."
             local_folder(plan.output.parent, strict=True)
-            run(plan.devices, source, plan.output, progress=progress, stop=stop)
+            events.put(("starting", plan.output))
+            run(plan.devices, source, plan.output, progress=progress, stop=stop,
+                resume=plan.resume, expected=plan.anchor)
             existing = plan.output
         error = "Verification failed. Check the snapshot files and collector version."
         events.put(("checking", None))
@@ -200,7 +231,7 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
         parsed = sum(r["status"] == "ok" for r in results)
         events.put(("verified", (folder, parsed, len(results))))
     except InterruptedError:
-        events.put(("error", "Stopped. Completed device journals may be recoverable."))
+        events.put(("error", "Stopped. Open Recover collection to inspect saved work."))
     except (OSError, ValueError, TypeError, LookupError, ImportError, RuntimeError, ArithmeticError, MemoryError):
         events.put(("error", error))
     finally:
@@ -270,7 +301,7 @@ class Desktop:
                  bg=NAVY, padx=9).pack(anchor="w", pady=(0, 6))
         self.tabs = {}
         for label, actions in (("EXPLORE", (DEMO, LAB)), ("COLLECT", (LIVE, RAW, TOOLKIT)),
-                               ("ANALYZE", (ANALYZE,))):
+                               ("ANALYZE", (ANALYZE, RECOVER))):
             tk.Label(rail, text=label, bg=NAVY, fg="#aec7d1", padx=10,
                      font=("Segoe UI", 8, "bold")).pack(anchor="w", pady=(14, 4))
             for name in actions:
@@ -284,7 +315,7 @@ class Desktop:
         frame = tk.Frame(root, bg="white", padx=26, pady=23)
         frame.grid(row=0, column=1, sticky="nsew")
         frame.columnconfigure(1, weight=1)
-        frame.rowconfigure(7, weight=1)
+        frame.rowconfigure(8, weight=1)
         header = tk.Frame(frame, bg="white")
         header.grid(row=0, columnspan=3, sticky="ew", pady=(0, 14))
         self.open = ttk.Button(header, text="Open snapshot…", command=self.open_snapshot)
@@ -296,10 +327,10 @@ class Desktop:
         self.info = tk.Label(frame, bg="white", fg=MUTED, wraplength=524, justify="left")
         self.info.grid(row=2, columnspan=3, sticky="w", pady=(4, 18))
         self.values = {key: tk.StringVar(root) for key in ("inventory", RAW, TOOLKIT, LIVE, "ca", "out",
-                                                         "current", "before", "rules")}
+                                                         "current", "before", "rules", "resume", "interrupted")}
         self.values["out"].set(str(Path.home()))
         self.fields = []
-        for i in range(4):
+        for i in range(5):
             widgets = (tk.Label(frame, bg="white", fg=NAVY, anchor="w"),
                        ttk.Entry(frame, state="readonly", width=37), ttk.Button(frame, text="Browse…"))
             for j, widget in enumerate(widgets):
@@ -307,14 +338,14 @@ class Desktop:
             self.fields.append(widgets)
         self.tip = tk.Label(frame, text="Each run creates a new folder. Keep network evidence in a private location.",
                             wraplength=510, justify="left", bg="white", fg=MUTED)
-        self.tip.grid(row=7, columnspan=3, sticky="sw", pady=(18, 12))
+        self.tip.grid(row=8, columnspan=3, sticky="sw", pady=(18, 12))
         self.gauge = ttk.Progressbar(frame)
-        self.gauge.grid(row=8, columnspan=3, sticky="ew")
+        self.gauge.grid(row=9, columnspan=3, sticky="ew")
         self.status = tk.Label(frame, fg=NAVY, bg="white", justify="left", wraplength=350, anchor="w")
-        self.status.grid(row=9, columnspan=2, sticky="w", pady=(14, 0))
+        self.status.grid(row=10, columnspan=2, sticky="w", pady=(14, 0))
         self.action = tk.Button(frame, bg=BLUE, fg="white", activebackground=NAVY,
                                 activeforeground="white", relief="flat", padx=14, pady=9, command=self.start)
-        self.action.grid(row=9, column=2, sticky="e", pady=(14, 0))
+        self.action.grid(row=10, column=2, sticky="e", pady=(14, 0))
         self.select(DEMO)
 
     def select(self, mode):
@@ -327,12 +358,14 @@ class Desktop:
         self.gauge.configure(value=0)
         self.action.configure(text=MODES[mode][1])
         entries = [("inventory", "Inventory JSON / CSV"), (mode, "SSH known hosts" if mode == LIVE else "Input folder"),
-                   ("ca", "HTTPS CA (optional)"), ("out", "Save under")]
+                   ("ca", "HTTPS CA (optional)"), ("resume", "Recovery (optional)"), ("out", "Save under")]
         if mode == ANALYZE:
             entries = [("current", "Current snapshot"), ("before", "Baseline (optional)"),
-                       ("rules", "Checks (optional)"), ("out", "Save under")]
+                       ("rules", "Checks (optional)"), (None, ""), ("out", "Save under")]
+        if mode == RECOVER:
+            entries = [("interrupted", "Interrupted run"), (None, ""), (None, ""), (None, ""), ("out", "Save under")]
         for (key, title), widgets in zip(entries, self.fields, strict=True):
-            if (mode in (DEMO, LAB) and key != "out") or (mode != LIVE and key == "ca"):
+            if key is None or (mode in (DEMO, LAB) and key != "out") or (mode != LIVE and key == "ca"):
                 for widget in widgets:
                     widget.grid_remove()
                 continue
@@ -340,7 +373,8 @@ class Desktop:
                 widget.grid()
             label, entry, button = widgets
             label.configure(text=title)
-            entry.configure(textvariable=self.values[key], state="normal" if key in {"ca","before","rules"} else "readonly")
+            entry.configure(textvariable=self.values[key],
+                            state="normal" if key in {"ca", "before", "rules", "resume"} else "readonly")
             button.configure(command=lambda k=key: self.pick(k))
 
     def edit_devices(self):
@@ -373,16 +407,19 @@ class Desktop:
         if self.busy:
             self.cancel()
             return
-        self.busy, self.stop = True, threading.Event()
+        self.busy, self.stop, self.running_path = True, threading.Event(), None
         for widget in [self.open, self.edit, *self.tabs.values(), *(row[2] for row in self.fields)]:
             widget.configure(state="disabled")
         self.action.configure(text="Stop")
         self.status.configure(text="Checking local files…")
         self.gauge.configure(value=0)
         request = (self.mode, self.values["inventory"].get(), self.values.get(self.mode, self.values["out"]).get(),
-                   self.values["out"].get(), self.values["ca"].get())
+                   self.values["out"].get(), self.values["ca"].get(),
+                   self.values["resume"].get() if self.mode in (LIVE, RAW, TOOLKIT) else "")
         if self.mode == ANALYZE:
             request = (ANALYZE, *(self.values[k].get() for k in ("current", "before", "out", "rules")))
+        elif self.mode == RECOVER:
+            request = (RECOVER, self.values["interrupted"].get(), "", self.values["out"].get())
         self.launch(request=request, existing=existing)
 
     def launch(self, **kwargs):
@@ -392,6 +429,9 @@ class Desktop:
     def poll(self):
         while not self.events.empty():
             kind, data = self.events.get_nowait()
+            if kind == "starting":
+                self.running_path = data
+                continue
             if kind == "progress":
                 if not self.stop.is_set():
                     self.gauge.configure(value=data[0], maximum=data[1])
@@ -401,6 +441,9 @@ class Desktop:
                 self.status.configure(text="Checking snapshot integrity…")
                 continue
             if self.stop.is_set():
+                if self.running_path and kind != "verified":
+                    self.values["interrupted"].set(str(self.running_path))
+                    return self.finish("Stopped. Use Recover collection for this run.")
                 return self.finish("Stopped. No report opened.")
             if kind == "review":
                 credentials = approve(self.root, data)
@@ -410,6 +453,8 @@ class Desktop:
                 return self.launch(plan=data, credentials=credentials)
             if kind == "verified":
                 folder, ok, total = data
+                if self.mode in (LIVE, RAW, TOOLKIT) and self.running_path:
+                    self.values["resume"].set("")
                 self.gauge.configure(value=1, maximum=1)
                 try:
                     opened = webbrowser.open_new_tab((folder / "report.html").as_uri())
@@ -418,6 +463,8 @@ class Desktop:
                 gap = "1 gap" if total - ok == 1 else f"{total - ok} gaps"
                 summary = f"Evidence checked  ·  {ok}/{total} parsed  ·  {gap}"
                 return self.finish(summary + ("\n" if opened else "\nOpen report.html in ") + folder.name)
+            if self.running_path:
+                self.values["interrupted"].set(str(self.running_path))
             return self.finish(data)
         self.root.after(80, self.poll)
 
