@@ -1,5 +1,7 @@
 # Run RelayMap on Windows
 
+Under **Compare snapshots**, choose **IP Fabric comparison example** or **IP Fabric export**. The [comparison guide](../docs/reference.md) explains how to check a serial conflict, verify an original file and inspect ARP observations. The device file chooser supports multiple selections. Use **Clear files** before choosing a different set.
+
 Choose **SD-WAN Manager** for a [simulated export](../examples/manager/README.md), a single-file import, saved Manager responses or verified HTTPS collection. Use **Build Manager plan** for the Manager IP, port, specific system IDs and follow-ups. Review the [Manager guide](../docs/manager.md) before live use.
 
 For direct Viptela text collection, open **Routing demo** and check **Explore vEdge control connections and VPNs**. Choose **Run vEdge demo** and follow the [guide](../docs/vedge.md) to inspect the records offline.

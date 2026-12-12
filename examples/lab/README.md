@@ -1,5 +1,7 @@
 # Change lab
 
+The [simulated reference CSV](reference/devices.csv) and [device excerpt](reference/core.json) exercise a separate, offline [IP Fabric comparison](../../docs/reference.md) against the before files. They contain fictional observations and deliberate differences. Neither file supplies collection targets.
+
 Compare two simulated collections of the same six listed devices. The NX-OS core is the only seed. Its LLDP observations make three IOS switches, an EOS border device and a Junos router eligible in round two. The two input directories are independent. No device connections or credentials are needed.
 
 From the repository root with the CLI installed, use unused output directories.

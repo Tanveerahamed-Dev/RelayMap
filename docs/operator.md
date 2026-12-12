@@ -1,5 +1,7 @@
 # Start a collection
 
+To check a collection against IP Fabric, open **Compare snapshots** and select **IP Fabric export**. Choose one verified local run, an inventory CSV or JSON and optional individual device JSON files. The [comparison guide](reference.md) lists the exact source fields. No connections are made.
+
 For controller-based SD-WAN data, use [SD-WAN Manager](manager.md). **Import DevNet export** reads one local file. **Saved Manager responses** takes an explicit plan and a local folder. **Live HTTPS** presents the origin and all possible GET requests before asking for an existing bearer token. Keep the initial inventory response private. It may contain devices beyond the follow-up list.
 
 The [Viptela collector](vedge.md) has an explicit text profile and an offline example. For a listed non-seed, **vEdge ARP VPNs** enables ARP evidence only for the selected VPN IDs. Other checked evidence sources remain alternatives.

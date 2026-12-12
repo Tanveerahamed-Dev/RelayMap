@@ -67,6 +67,7 @@ except ImportError:
 
 DEMO, RAW, TOOLKIT, LIVE = "Campus demo", "Response files", "Cisco toolkit", "Live collection"
 LAB, ANALYZE = "Change lab", "Compare snapshots"
+PAIR, REFERENCE, REFERENCE_DEMO = "RelayMap snapshots", "IP Fabric export", "IP Fabric comparison example"
 ROUTING_DEMO = "Routing demo"
 VEDGE_DEMO = "Viptela SD-WAN"
 WIRELESS_DEMO = "Wireless campus"
@@ -333,8 +334,32 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
         events.put(("history_progress",(done,total)))
         if stop.is_set():
             raise InterruptedError
+    def comparison(folder, receipt):
+        summary=receipt["summary"]
+        events.put(("comparison",(folder,summary["paired"],summary["inventory"],summary["review"])))
     temp = None
     try:
+        if existing is None and plan is None and request[0] in {REFERENCE,REFERENCE_DEMO}:
+            from .reference import build_demo, build_reference, verify_reference
+            error="Check the verified snapshot, Device Inventory Search export, optional device JSON files and destination."
+            if stop.is_set():
+                raise InterruptedError
+            kind,folder,source,destination,details=request
+            out=_output(destination)
+            if kind==REFERENCE_DEMO:
+                receipt=build_demo(out,stop=stop)
+                data=()
+            else:
+                if not folder or not source:
+                    raise ValueError
+                data=(local_folder(folder,strict=True),Path(source),tuple(Path(p) for p in details))
+                receipt=build_reference(out,*data)
+            if stop.is_set():
+                raise InterruptedError
+            error="Cannot verify this comparison. Check the original files and the new report."
+            events.put(("checking",None))
+            comparison(out,verify_reference(out,*data,expected=receipt["receipt_sha256"]))
+            return
         if existing is None and (isinstance(plan,manager_desktop.Plan) or
                                  plan is None and request[0]==MANAGER):
             if stop.is_set():
@@ -468,6 +493,11 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
             recover(original, existing)
         if existing is not None:
             folder = local_folder(existing, strict=True)
+            if (folder/"receipt.sha256").exists(follow_symlinks=False):
+                from .reference import verify_reference
+                error="For an external IP Fabric comparison, reselect the original files in Compare snapshots. Check example files for changes."
+                comparison(folder,verify_reference(folder))
+                return
             if (folder/"history.json").exists(follow_symlinks=False):
                 error="History verification failed. Check the local catalog and report."
                 model=history.verify_history(folder)
@@ -571,7 +601,7 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
             events.put(("manager_summary",(len(data["receipts"]),data["halt"],data["incomplete"])))
         events.put(("verified", (folder, parsed, len(results))))
     except InterruptedError:
-        events.put(("error", "Stopped. No report opened." if request and request[0] in (HISTORY,HISTORY_PICK)
+        events.put(("error", "Stopped. No report opened." if request and request[0] in (HISTORY,HISTORY_PICK,REFERENCE,REFERENCE_DEMO)
                     else "Stopped. Open Recover collection to inspect saved work."))
     except (OSError, ValueError, TypeError, LookupError, ImportError, RuntimeError, ArithmeticError, MemoryError):
         events.put(("error", error))
@@ -689,8 +719,17 @@ class Desktop:
         self.values = {key: tk.StringVar(root) for key in ("inventory", RAW, TOOLKIT, LIVE, "ca", "out",
                                                          "current", "before", "rules", "resume", "interrupted",
                                                          "scope", MERAKI_FILES,HISTORY,
-                                                         "manager_scope","manager_file","manager_folder","manager_ca")}
+                                                         "manager_scope","manager_file","manager_folder","manager_ca",
+                                                         "ref_inventory","ref_files")}
         self.values["out"].set(str(Path.home()))
+        self.ref_files=()
+        self.comparison_kind=tk.StringVar(root,PAIR)
+        self.comparison_label=tk.Label(frame,text="Compare with",bg="white",fg=NAVY,anchor="w")
+        self.comparison_label.grid(row=3,column=0,sticky="w",pady=6)
+        self.comparison_picker=ttk.Combobox(frame,textvariable=self.comparison_kind,
+                                              values=(PAIR,REFERENCE,REFERENCE_DEMO),state="readonly",width=36)
+        self.comparison_picker.grid(row=3,column=1,columnspan=2,sticky="ew",pady=6)
+        self.comparison_picker.bind("<<ComboboxSelected>>",lambda _:self.select(ANALYZE))
         self.manager_kind=tk.StringVar(root,manager_desktop.DEMO)
         self.manager_label=tk.Label(frame,text="Data source",bg="white",fg=NAVY,anchor="w")
         self.manager_label.grid(row=3,column=0,sticky="w",pady=6)
@@ -896,8 +935,24 @@ class Desktop:
         else:
             self.scope_toggle.grid_remove()
         if mode == ANALYZE:
-            entries = [("current", "Current snapshot"), ("before", "Baseline (optional)"),
-                       ("rules", "Checks (optional)"), (None, ""), ("out", "Save under")]
+            self.comparison_label.grid()
+            self.comparison_picker.grid()
+            kind=self.comparison_kind.get()
+            if kind==REFERENCE_DEMO:
+                self.action.configure(text="Run example")
+                self.info.configure(text="Six simulated devices. Compare hardware serials and login addresses, then inspect a conflicting ARP entry. No network access.")
+                entries=[(None,"")]*4+[("out","Save under")]
+            elif kind==REFERENCE:
+                self.info.configure(text="Compare one RelayMap snapshot with a local IP Fabric inventory CSV or JSON export. Device JSON files are optional. No network access.")
+                self.tip.configure(text="Keep the original files for verification. The report contains device evidence. Save it privately.")
+                entries=[(None,""),("current","RelayMap snapshot"),("ref_inventory","IP Fabric inventory"),
+                         ("ref_files","Device JSON (optional)"),("out","Save under")]
+            else:
+                entries = [(None,""),("current", "Current snapshot"), ("before", "Baseline (optional)"),
+                           ("rules", "Checks (optional)"), ("out", "Save under")]
+        else:
+            self.comparison_label.grid_remove()
+            self.comparison_picker.grid_remove()
         if mode == RECOVER:
             entries = [("interrupted", "Interrupted run"), (None, ""), (None, ""), (None, ""), ("out", "Save under")]
         if mode==HISTORY:
@@ -924,7 +979,8 @@ class Desktop:
             label.configure(text=title)
             entry.configure(textvariable=self.values[key],
                             state="normal" if key in {"ca", "before", "rules", "resume", "scope","manager_ca"} else "readonly")
-            button.configure(command=lambda k=key: self.pick(k))
+            button.configure(text="Clear files" if key=="ref_files" and self.ref_files else "Browse…",
+                             command=lambda k=key: self.pick(k))
 
     def edit_devices(self):
         if self.mode==MANAGER:
@@ -952,7 +1008,15 @@ class Desktop:
             self.status.configure(text="Inventory saved. No connections opened.")
 
     def pick(self, key):
-        if key in ("inventory", LIVE, "ca", "rules", "scope","manager_scope","manager_file","manager_ca"):
+        if key=="ref_files":
+            if self.ref_files:
+                self.ref_files=()
+            else:
+                self.ref_files=tuple(filedialog.askopenfilenames(parent=self.root,title="Choose device JSON files"))
+            self.values[key].set(f"{len(self.ref_files)} selected" if self.ref_files else "")
+            self.select(ANALYZE)
+            return
+        if key in ("inventory", LIVE, "ca", "rules", "scope","manager_scope","manager_file","manager_ca","ref_inventory"):
             path = filedialog.askopenfilename(parent=self.root)
         else:
             path = filedialog.askdirectory(parent=self.root, mustexist=True)
@@ -1053,6 +1117,7 @@ class Desktop:
         self.controller_summary = None
         self.manager_summary=None
         self.manager_picker.configure(state="disabled")
+        self.comparison_picker.configure(state="disabled")
         self.refresh_summary=None
         for widget in [self.open,self.edit,self.refresh_button,self.partial_toggle,self.account_toggle,self.vedge_toggle,self.wireless_toggle,self.query_toggle,
                        self.history_button,self.history_toggle,self.limits_button,self.limit_toggle,self.network_toggle,self.profile_toggle,self.switching_toggle,self.scope_toggle,
@@ -1092,7 +1157,11 @@ class Desktop:
             if self.limit_lab.get():
                 request=(*request,True)
         elif self.mode == ANALYZE:
-            request = (ANALYZE, *(self.values[k].get() for k in ("current", "before", "out", "rules")))
+            if self.comparison_kind.get()==PAIR:
+                request = (ANALYZE, *(self.values[k].get() for k in ("current", "before", "out", "rules")))
+            else:
+                request=(self.comparison_kind.get(),self.values["current"].get(),
+                         self.values["ref_inventory"].get(),self.values["out"].get(),self.ref_files)
         elif self.mode == RECOVER:
             request = (RECOVER, self.values["interrupted"].get(), "", self.values["out"].get())
         elif self.mode == ROUTING_DEMO:
@@ -1154,6 +1223,16 @@ class Desktop:
                 self.selections[self.mode]=selected
                 self.select(self.mode)
                 return self.finish(f"Refresh ready · {len(selected.names)} of {selected.total} selected")
+            if kind=="comparison":
+                folder,paired,total,review=data
+                self.gauge.configure(value=1,maximum=1)
+                try:
+                    opened=webbrowser.open_new_tab((folder/"report.html").as_uri())
+                except (webbrowser.Error,OSError,RuntimeError,ValueError):
+                    opened=False
+                result="Review comparison" if review else "Values agree"
+                return self.finish(f"{paired}/{total} paired  ·  {result}"+
+                                   ("\n" if opened else "\nOpen report.html in ")+folder.name)
             if kind=="history_ready":
                 self.book=data
                 self.select(HISTORY)
@@ -1207,6 +1286,9 @@ class Desktop:
             widget.configure(state="normal")
         self.action.configure(text=MODES[self.mode][1], state="normal")
         self.manager_picker.configure(state="readonly")
+        self.comparison_picker.configure(state="readonly")
+        if self.mode==ANALYZE and self.comparison_kind.get()==REFERENCE_DEMO:
+            self.action.configure(text="Run example")
         if self.mode==MANAGER and self.manager_kind.get()!=manager_desktop.DEMO:
             self.action.configure(text="Review Manager plan" if self.manager_kind.get()==manager_desktop.LIVE else "Import offline")
         if self.mode==ROUTING_DEMO and self.vedge_example.get():

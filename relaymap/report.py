@@ -134,7 +134,7 @@ def _project(snapshot, checks):
     return data
 
 
-def workspace(snapshot, baseline=None, *, checks=None):
+def workspace(snapshot, baseline=None, *, checks=None, reference=None):
     """Call only with verified records. No raw CLI, auth headers or source paths."""
     if checks is not None:
         validate_rules(checks)
@@ -145,6 +145,10 @@ def workspace(snapshot, baseline=None, *, checks=None):
         raise ValueError("split the report, more than 256 MiB of packed table content")
     payload = {"runs": [_project(item, checks) for item in snapshots],
                "changes": changes(baseline, snapshot) if baseline is not None else None}
+    if reference is not None:
+        if baseline is not None or reference["snapshot"]["id"] != snapshot["id"]:
+            raise ValueError("reference requires a single matching snapshot")
+        payload["reference"] = reference
     # Both fresh and replayed records render identically. Keep the native
     # display column order separately from canonical JSON object key order.
     data = json.dumps(payload, ensure_ascii=True, sort_keys=True, allow_nan=False, separators=(",", ":"))
@@ -245,6 +249,9 @@ def workspace(snapshot, baseline=None, *, checks=None):
         script=script.replace("if (snapshot.controller || d.name!==name ||","if (snapshot.manager || snapshot.controller || d.name!==name ||")
         script+="\n"+_asset("manager.js")
         style+="\n"+_asset("manager.css")
+    if reference is not None:
+        script += "\n" + _asset("reference.js")
+        style += "\n" + _asset("reference.css")
     if packed_size:
         initializer = "const payload = JSON.parse($('snapshot').textContent);"
         if script.count(initializer) != 1:

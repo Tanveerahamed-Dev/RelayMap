@@ -66,6 +66,7 @@ uv run --isolated --no-project --with playwright python tests/check_report_brows
 
 | Check | Evidence and remaining limits |
 | --- | --- |
+| [Reference comparison](reference.md) | The IP Fabric search examples produce equivalent inventory rows. The published device file is partial. The six-device simulation checks pairing and source attribution offline. |
 | [Collection scope](collection-scope.md) | A synthetic inventory of 4,096 entries retained 128 requests and verified 128 response files. The original 20,480 selections included 20,352 deliberate omissions. A separate loopback test confirmed that removed commands did not reach SSH or HTTPS. |
 | Encrypted SSH loopback | Twenty-one profiles returned 1,742 expected rows across 204 fixed selections. The same NX-OS and EOS fixtures were also delivered over loopback HTTPS. Neither establishes device compatibility. |
 | Parser corpus | 515 full examples matched pinned YAML directly. Two more S300 VLAN examples use [separately verified continuations](expanded.md#s300-vlan-continuations). Another 24 were refused and five separate excerpts passed. Wrong-dataset checks rejected 7,772 combinations. See the [original cases](catalog.md#reproduce-the-corpus-check) and [extended cases](profiles.md#what-was-checked). |

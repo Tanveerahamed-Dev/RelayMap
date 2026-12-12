@@ -50,7 +50,7 @@ def lab_assets():
         return
     with tempfile.TemporaryDirectory() as tmp:
         copy_wheel_resources(Path(tmp), "relaymap_lab",
-                             r"(?:(?:inventory|checks|session-limits|filters)\.json|(?:before|after)/[\w-]+/[a-z_]+\.txt)")
+                             r"(?:(?:inventory|checks|session-limits|filters)\.json|reference/(?:devices\.csv|core\.json)|(?:before|after)/[\w-]+/[a-z_]+\.txt)")
         yield Path(tmp)
 
 

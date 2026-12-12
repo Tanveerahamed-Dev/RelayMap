@@ -51,6 +51,15 @@ inventory*.json
 **/changes.json
 **/workspace.json
 **/evaluations.json
+**/comparison.json
+**/comparison.csv
+**/arp.csv
+**/receipt.json
+**/receipt.sha256
+**/devices.csv
+**/core.json
+!examples/lab/reference/devices.csv
+!examples/lab/reference/core.json
 *.bin
 *.json.gz
 *.whl

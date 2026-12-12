@@ -1,0 +1,40 @@
+{
+  "ip": "192.0.2.1",
+  "isLoggedIn": true,
+  "versionDetail": {
+    "vendor": "cisco",
+    "family": "nx-os",
+    "model": "C9396PX",
+    "version": "6.1(2)I3(1)"
+  },
+  "sn": {
+    "snHw": "SIMCORE0001"
+  },
+  "arp": [
+    {
+      "ip": "192.0.2.11",
+      "mac": "0200.0000.0011",
+      "intL3Name": "Vlan10"
+    },
+    {
+      "ip": "192.0.2.12",
+      "mac": "0200.0000.0099",
+      "intL3Name": "Vlan10"
+    },
+    {
+      "ip": "192.0.2.13",
+      "mac": "0200.0000.0013",
+      "intL3Name": "Vlan20"
+    },
+    {
+      "ip": "192.0.2.21",
+      "mac": "0200.0000.0021",
+      "intL3Name": "Vlan10"
+    },
+    {
+      "ip": "192.0.2.45",
+      "mac": "0200.0000.0045",
+      "intL3Name": "Vlan10"
+    }
+  ]
+}

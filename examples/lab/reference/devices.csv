@@ -1,0 +1,7 @@
+"Hostname","Site","Vendor","Family","Platform","Model","Version","Login IP","Serial Number","Type"
+"core-01","Atrium","cisco","nx-os","","C9396PX","6.1(2)I3(1)","192.0.2.1","SIMCORE0001",""
+"border-01","Atrium","arista","eos","","CCS-720XP-24ZY4-F","","192.0.2.21","SIMEDGE0021",""
+"lab-01","Studio","juniper","junos","","mx240","13.3R1.4","192.0.2.31","",""
+"floor-01","Studio","cisco","ios-xe","","WS-C3850-48U","03.06.05E","192.0.2.11","SIMFLR00002",""
+"retired-name","Studio","cisco","ios-xe","","WS-C3850-48U","03.06.05E","192.0.2.13","SIMFLR00003",""
+"annex-01","Annex","","","","","","192.0.2.45","SIMANNEX001",""

@@ -4,7 +4,11 @@ Collect a network snapshot from a defined inventory, inspect the evidence behind
 
 **Status** — Independent implementation. Tested with local SSH and TLS simulators and pinned public parser fixtures. Physical-device compatibility, production scale and full IP Fabric parity remain unverified. The offline demo needs no appliance, credentials or production data.
 
-**New in 0.17** — [Inspect SD-WAN Manager evidence](docs/manager.md) from a Cisco DevNet export, saved JSON responses or a reviewed HTTPS plan. Compare BFD directions, interface records and transport colors.
+[Start with a simulated collection](#try-the-offline-campus) · [Choose a profile](#choose-a-collection-profile) · [Prepare an inventory](docs/operator.md) · [Build for Windows](windows/README.md) · [Check the command sources](docs/catalog.md)
+
+**New in 0.18** — [Compare IP Fabric exports](docs/reference.md) against a verified RelayMap snapshot. Check IP addresses and hardware serials independently. Follow model, version and ARP differences back to the recorded rows.
+
+[Inspect SD-WAN Manager evidence](docs/manager.md) from a Cisco DevNet export, saved JSON responses or a reviewed HTTPS plan. Compare BFD directions, interface records and transport colors.
 
 [Review Cisco vEdge observations](docs/vedge.md) for interfaces, ARP, control connections and OMP. Trace a VPN-specific discovery decision back to its original response.
 
@@ -19,6 +23,20 @@ Collect a network snapshot from a defined inventory, inspect the evidence behind
 **Automatic identification** rejects known mixed or duplicated version sections before follow-up commands. Use the [identification guide](docs/sessions.md#optional-platform-identification) to review the default scope and limitations. Builds before 0.11 can accept some joined version responses.
 
 [Review history](docs/history.md) · [Refresh selected devices](docs/refresh.md) · [Assign account groups](docs/accounts.md) · [Follow discovery](docs/discovery.md) · [Recover interrupted work](docs/recovery.md) · [Inspect large tables](docs/large-tables.md)
+
+## Compare with IP Fabric
+
+Open **Compare snapshots**, choose **IP Fabric comparison example**, and select **Run example**. The simulation includes three paired devices, an address-only observation and a serial conflict. In **ARP entries**, select the row with a different MAC and inspect the local response.
+
+```powershell
+uv run --locked relaymap reference demo --out runs/reference
+uv run --locked relaymap reference verify runs/reference
+Invoke-Item -LiteralPath .\runs\reference\report.html
+```
+
+The demo returns 2 for review. A successful verification returns 0. The [comparison guide](docs/reference.md) explains the supported local files, their sources and the distinction between agreement and completeness.
+
+![Six simulated IP Fabric inventory rows compared with the current collection](docs/reference.png)
 
 ## Review a Manager export
 
@@ -217,8 +235,8 @@ A deliberate failed rule makes this lab return **exit code 3**. The [expected re
 
 | Family | Platform value | Available datasets |
 | --- | --- | ---: |
-| Cisco IOS and IOS XE | `cisco_ios` | 25 |
-| Cisco NX-OS | `cisco_nxos` | 25 |
+| Cisco IOS and IOS XE | `cisco_ios` | 27 |
+| Cisco NX-OS | `cisco_nxos` | 26 |
 | Arista EOS | `arista_eos` | 16 |
 | Juniper Junos | `juniper_junos` | 14 |
 | Cisco IOS XR | `cisco_xr` | 9 |
@@ -233,10 +251,11 @@ A deliberate failed rule makes this lab return **exit code 3**. The [expected re
 | ArubaOS | `aruba_os` | 3 |
 | Check Point Gaia | `checkpoint_gaia` | 8 |
 | ExtremeXOS | `extreme_exos` | 3 |
-| Cisco S300 | `cisco_s300` | 8 |
+| Cisco S300 | `cisco_s300` | 9 |
 | Nokia SR OS | `alcatel_sros` | 3 |
 | Alcatel AOS | `alcatel_aos` | 8 |
 | Brocade FastIron | `brocade_fastiron` | 5 |
+| [Cisco Viptela vEdge](docs/vedge.md) | `cisco_viptela` | 4 |
 
 Review the [base command references](docs/catalog.md), [extended commands and defaults](docs/profiles.md) and [session controls](docs/sessions.md). For supported version transcripts the `auto` profile selects among the first four families by default. [Explicit branches](docs/profile-branches.md) can include four more. Review the [Nexus 9000 release caveat](docs/sessions.md#optional-platform-identification) before selecting a version command.
 
@@ -296,6 +315,8 @@ The SSH session expects a stable ASCII prompt or a [supported profile-specific p
 | Task | CLI after `uv run --locked relaymap` |
 | --- | --- |
 | List supported platform and dataset names | `catalog` |
+| Compare an [IP Fabric export](docs/reference.md) | `reference compare RUN EXPORT --out NEW [--device-json FILE]` |
+| Rebuild a comparison against the input files | `reference verify REPORT RUN EXPORT [--device-json FILE] [--expected SHA256]` |
 | Inspect controller, AP, WLAN and switch observations | `wireless RUN [--table TABLE]` |
 | Build a local [discovery history](docs/history.md) | `history build FOLDER --out NEW` |
 | Verify the history and original data | `history verify HISTORY --source FOLDER` |

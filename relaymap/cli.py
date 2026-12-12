@@ -78,6 +78,22 @@ def _parser():
     parser = argparse.ArgumentParser(prog="relaymap", description="Collect and replay network snapshots")
     parser.add_argument("--version", action="version", version=__version__)
     sub = parser.add_subparsers(dest="action", required=True)
+    reference=sub.add_parser("reference",help="compare local IP Fabric exports with a verified snapshot")
+    tasks=reference.add_subparsers(dest="operation",required=True)
+    for action in ("compare","verify","demo"):
+        cmd=tasks.add_parser(action)
+        if action=="verify":
+            cmd.add_argument("out",type=Path,help="existing comparison directory")
+            cmd.add_argument("--expected",help="separately retained receipt SHA-256")
+        else:
+            cmd.add_argument("--out",required=True,type=Path)
+        if action!="demo":
+            shape={"nargs":"?"} if action=="verify" else {}
+            cmd.add_argument("snapshot",type=Path,**shape)
+            cmd.add_argument("inventory",type=Path,help="Device Inventory Search CSV or JSON",**shape)
+            cmd.add_argument("--device-json",action="append",default=[],type=Path,help="one device file, repeat in order")
+            cmd.add_argument("--snapshot-sha256",help="separately retained snapshot SHA-256")
+            cmd.add_argument("--inventory-sha256",help="separately retained inventory SHA-256")
     mode=sub.add_parser("scope",help="reduce device and dataset selections without opening a connection")
     stages=mode.add_subparsers(dest="operation",required=True)
     for operation in ("preview","save","review","evidence","demo"):
@@ -467,6 +483,20 @@ def _bound_source(devices,args,retained):
 
 
 def _execute(args):
+    if args.action=="reference":
+        from . import reference
+        if args.operation=="demo":
+            info=reference.build_demo(args.out)
+        else:
+            inputs=(args.out,args.snapshot,args.inventory,args.device_json)
+            anchors={"snapshot_sha256":args.snapshot_sha256,"inventory_sha256":args.inventory_sha256}
+            if args.operation=="verify":
+                info=reference.verify_reference(*inputs,expected=args.expected,**anchors)
+                _print(info)
+                return 0
+            info=reference.build_reference(*inputs,**anchors)
+        _print(info)
+        return 2 if info["summary"]["review"] else 0
     if args.action=="vedge-demo":
         return _summary(args.out,build_vedge_demo(args.out))
     if args.action=="vedge":

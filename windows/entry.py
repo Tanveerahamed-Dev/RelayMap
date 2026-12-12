@@ -27,6 +27,8 @@ def check_desktop():
     from relaymap.meraki_input import Responses
     from relaymap.meraki_observations import observations
     from relaymap.paths import route_candidates
+    from relaymap.reference import build_demo as reference_demo
+    from relaymap.reference import verify_reference
     from relaymap.scheduling import summary
     from relaymap.switching import Switching
     from relaymap.timings import summarize
@@ -65,6 +67,11 @@ def check_desktop():
             if (len(results), sum(r["status"] == "ok" for r in results),
                     sum(len(r["rows"]) for r in results), len(snapshot["links"])) != (20, 19, 48, 6):
                 raise RuntimeError("Unexpected bundled demo results")
+            comparison=Path(destination)/"reference"
+            receipt=reference_demo(comparison)
+            if (receipt!=verify_reference(comparison) or receipt["summary"]["paired"]!=3
+                    or receipt["summary"]["arp"]["agree"]!=2 or not receipt["summary"]["review"]):
+                raise RuntimeError("Unexpected reference comparison")
             folder = Path(destination) / "change-lab"
             info = build_lab(folder)
             if (verify_lab(folder) != info or info["changes"].get("rows_changed") != 6

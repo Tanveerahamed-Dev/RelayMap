@@ -1,0 +1,25 @@
+.refPanel{margin:0 0 16px}
+.refTabs,.refIntro,.refLegend{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.refTabs{border-bottom:1px solid var(--line);padding-bottom:9px}
+.refTab,.refSources{display:flex;align-items:center;gap:6px;padding:8px 12px;font-size:13px;color:#36556a;border-radius:8px}
+.refTab small{font-size:11px;font-weight:600;color:#577185;background:#e1eaf0;border-radius:20px;padding:1px 6px}
+.refTab[aria-pressed=true]{background:var(--deep);color:white}
+.refTab[aria-pressed=true] small{background:#35726e;color:white}
+.refTab:hover,.refSources:hover,.refFilter:hover{box-shadow:inset 0 0 0 1px #9ab7c6}
+.refSources{margin-left:auto;color:#00695d;font-weight:600}
+.refLegend{gap:5px 12px;padding-top:8px}
+.refFilter{display:flex;align-items:center;gap:7px;padding:5px 8px;color:#355065;font-size:12px;border-radius:6px}
+.refPoint{width:8px;height:8px;border-radius:50%;background:#ae7223}
+.refPoint.paired{background:#008878}
+.refPoint.conflict{background:#c25043}
+.refPoint.elsewhere{background:#6f8495}
+.refIntro{justify-content:space-between;gap:10px;margin:12px 0}
+#referenceFile{display:block;max-width:100%;margin:14px 0}
+[data-view=reference] td .badge,[data-view=reference] td .mono{white-space:nowrap}
+[data-view=reference] td .stack{min-width:100px}
+@media(max-width:720px){
+  .refTabs,.refLegend{gap:4px}
+  .refTab,.refSources{padding:6px 7px;font-size:12px}
+  .refSources{margin-left:0}
+  .refFilter{font-size:11px;padding:3px}
+}
