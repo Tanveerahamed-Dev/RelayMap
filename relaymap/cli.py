@@ -51,6 +51,7 @@ from .wireless import wireless_facts
 from .workspace import (
     build_identification_demo,
     build_lab,
+    build_manager_demo,
     build_routing_demo,
     build_scope_demo,
     build_switching_demo,
@@ -103,6 +104,25 @@ def _parser():
             task.add_argument("--expected",help="separately retained history digest")
         if name=="trace":
             task.add_argument("query")
+    from .manager_analysis import TABLES as MANAGER_TABLES
+    manager=sub.add_parser("manager",help="review Cisco SD-WAN Manager records or collect selected read-only tables")
+    actions=manager.add_subparsers(dest="operation",required=True)
+    for operation in ("demo","plan","import-export","files","collect","evidence"):
+        cmd=actions.add_parser(operation)
+        if operation in ("plan","files","collect"):
+            cmd.add_argument("scope",type=Path)
+        if operation in ("files","import-export","evidence"):
+            cmd.add_argument("source",type=Path)
+        if operation in ("demo","files","import-export","collect"):
+            cmd.add_argument("--out",type=Path,required=True)
+        if operation=="collect":
+            cmd.add_argument("--ca-file",type=Path)
+            cmd.add_argument("--timeout",type=int,default=20)
+        if operation in ("files","collect"):
+            cmd.add_argument("--plan-sha256",help="separately retained digest from manager plan")
+        if operation=="evidence":
+            cmd.add_argument("--expected",help="separately retained snapshot SHA-256")
+            cmd.add_argument("--table",choices=MANAGER_TABLES)
     meraki = sub.add_parser("meraki", help="scoped Dashboard GETs, file import and request evidence")
     choices = meraki.add_subparsers(dest="operation", required=True)
     example=choices.add_parser("demo", help="run the included offline Dashboard simulation")
@@ -299,6 +319,10 @@ def _summary(path, snapshot):
                     selected_devices=current["current_devices"],selected_datasets=current["requested"],
                     selected_parsed=current["parsed"])
     controller = snapshot.get("controller", {})
+    if "manager" in snapshot:
+        manager=snapshot["manager"]
+        info.update(receipts=len(manager["receipts"]),withheld=len(manager["withheld"]),
+                    unselected=manager["unselected"],incomplete=manager["incomplete"],halt=manager["halt"])
     if controller:
         info.update(controller_requests=len(controller["requests"]), review_items=len(controller["issues"]),
                     incomplete=controller["incomplete"], halt=controller["halt"])
@@ -308,7 +332,50 @@ def _summary(path, snapshot):
                         shared_gaps=sum(g["error"] is not None for g in groups))
     _print(info)
     return 0 if (ok == len(results) and snapshot["source"] != "recovery" and
-                 not controller.get("incomplete") and not previous(snapshot)) else 2
+                 not controller.get("incomplete") and not snapshot.get("manager",{}).get("incomplete")
+                 and not previous(snapshot)) else 2
+
+
+def _manager(args):
+    from . import manager_analysis, manager_contract
+    from .manager_capture import collect
+    from .manager_input import Export, Manager, Responses
+    if args.operation=="evidence":
+        record=verify(args.source,expected=args.expected)
+        info=manager_analysis.observations(record)
+        if args.table:
+            for key in manager_analysis.TABLES:
+                if key!=args.table:
+                    del info[key]
+        _print(info)
+        return 2 if record["manager"]["incomplete"] or info["counts"]["review"] else 0
+    if args.operation=="demo":
+        return _summary(args.out,build_manager_demo(args.out))
+    if args.operation=="import-export":
+        collect(None,Export(args.source),args.out)
+        return _summary(args.out,verify(args.out))
+    scope=manager_contract.parse_scope(read_json(args.scope))
+    proposal=manager_contract.proposal(scope)
+    pin=digest(encode(proposal))
+    if args.operation=="plan":
+        _print({**proposal,"plan_sha256":pin})
+        return 0
+    if args.plan_sha256 is not None and args.plan_sha256!=pin:
+        raise ValueError("Manager plan digest mismatch")
+    if args.out.exists():
+        raise FileExistsError
+    if args.operation=="collect":
+        manager_contract.live_host(scope)
+        if not 1<=args.timeout<=180:
+            raise ValueError("choose an exchange timeout from 1 to 180 seconds")
+        print(f"Manager {scope.manager}, port {scope.port}. Inventory and at most {proposal['max_requests']-1} selected GETs.",file=sys.stderr)
+        with warnings.catch_warnings():
+            warnings.simplefilter("error",getpass.GetPassWarning)
+            source=Manager(scope,getpass.getpass("Manager bearer token (hidden): "),ca_file=args.ca_file,timeout=args.timeout)
+    else:
+        source=Responses(args.source)
+    collect(scope,source,args.out)
+    return _summary(args.out,verify(args.out))
 
 
 def _meraki(args):
@@ -456,6 +523,8 @@ def _execute(args):
             report["sources_replayed"]=args.source is not None
         _print(report)
         return 2 if report.get("issues") or report.get("matches")==0 else 0
+    if args.action == "manager":
+        return _manager(args)
     if args.action == "meraki":
         return _meraki(args)
     if args.action=="freshness":

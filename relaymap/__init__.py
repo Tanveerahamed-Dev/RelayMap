@@ -1,10 +1,11 @@
 """RelayMap network snapshot collector."""
 
-__version__ = "0.16.0"
+__version__ = "0.17.0"
 
 # Explicit tested recording generations. Never accept unknown versions based
 # only on a numeric comparison.
-VEDGE = (__version__,)
+MANAGER = (__version__,)
+VEDGE = ("0.16.0", *MANAGER)
 FILTERED = ("0.15.0", *VEDGE)
 TREE_QUERIES = ("0.14.0", *FILTERED)
 SWITCHING = ("0.13.0", *TREE_QUERIES)

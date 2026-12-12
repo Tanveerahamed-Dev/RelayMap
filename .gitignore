@@ -46,6 +46,7 @@ inventory*.json
 **/scope.json
 !examples/controller/scope.json
 !examples/dashboard/scope.json
+!examples/manager/scope.json
 **/tables/
 **/changes.json
 **/workspace.json

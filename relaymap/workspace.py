@@ -127,6 +127,25 @@ def build_identification_demo(out, *, stop=None, progress=None):
 
 
 @contextmanager
+def manager_assets():
+    source=Path(getattr(sys,"_MEIPASS",Path(__file__).resolve().parents[1]))/"examples"/"manager"
+    if source.is_dir():
+        yield source
+        return
+    with tempfile.TemporaryDirectory() as tmp:
+        copy_wheel_resources(Path(tmp),"relaymap_manager",r"(?:export|scope)\.json")
+        yield Path(tmp)
+
+
+def build_manager_demo(out, *, stop=None):
+    from .manager_capture import collect
+    from .manager_input import Export
+    with manager_assets() as assets:
+        collect(None,Export(assets/"export.json"),out,stop=stop)
+    return verify(out)
+
+
+@contextmanager
 def vedge_assets():
     source=Path(getattr(sys,"_MEIPASS",Path(__file__).resolve().parents[1]))/"examples"/"vedge"
     if source.is_dir():

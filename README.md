@@ -1,10 +1,12 @@
 # RelayMap
 
-Collect a network snapshot from a defined inventory, inspect the evidence behind each table, and compare two runs offline. The collector supports 204 fixed platform and dataset combinations across 21 device profiles, [named VRF routes](docs/routing-scopes.md) on three profiles and 16 [Meraki Dashboard GET operations](docs/meraki.md). Device sessions use SSH or [Nexus NX-API and Arista eAPI over HTTPS](docs/vendor-api.md).
+Collect a network snapshot from a defined inventory, inspect the evidence behind each table, and compare two runs offline. The collector supports 204 fixed platform and dataset combinations across 21 device profiles, [named VRF routes](docs/routing-scopes.md) on three profiles, 16 [Meraki Dashboard GET operations](docs/meraki.md) and five [Cisco SD-WAN Manager GET operations](docs/manager.md). Device sessions use SSH or [Nexus NX-API and Arista eAPI over HTTPS](docs/vendor-api.md).
 
 **Status** — Independent implementation. Tested with local SSH and TLS simulators and pinned public parser fixtures. Physical-device compatibility, production scale and full IP Fabric parity remain unverified. The offline demo needs no appliance, credentials or production data.
 
-**New in 0.16** — [Review Cisco vEdge observations](docs/vedge.md) for interfaces, ARP, control connections and OMP. Trace a VPN-specific discovery decision back to its original response.
+**New in 0.17** — [Inspect SD-WAN Manager evidence](docs/manager.md) from a Cisco DevNet export, saved JSON responses or a reviewed HTTPS plan. Compare BFD directions, interface records and transport colors.
+
+[Review Cisco vEdge observations](docs/vedge.md) for interfaces, ARP, control connections and OMP. Trace a VPN-specific discovery decision back to its original response.
 
 [Filter an inventory](docs/collection-scope.md) before choosing credentials. Reduce the device list and selected datasets, inspect removed commands, and save a separate plan. Existing site and account limits still apply.
 
@@ -17,6 +19,20 @@ Collect a network snapshot from a defined inventory, inspect the evidence behind
 **Automatic identification** rejects known mixed or duplicated version sections before follow-up commands. Use the [identification guide](docs/sessions.md#optional-platform-identification) to review the default scope and limitations. Builds before 0.11 can accept some joined version responses.
 
 [Review history](docs/history.md) · [Refresh selected devices](docs/refresh.md) · [Assign account groups](docs/accounts.md) · [Follow discovery](docs/discovery.md) · [Recover interrupted work](docs/recovery.md) · [Inspect large tables](docs/large-tables.md)
+
+## Review a Manager export
+
+In **SD-WAN Manager**, run the simulated export. Choose **Manager tables**, select a count from central to ridge and inspect a source row. The matrix compares opposite BFD observations. It does not establish a physical connection.
+
+```powershell
+uv run --locked relaymap manager demo --out runs/manager
+uv run --locked relaymap manager evidence runs/manager --table review
+Invoke-Item -LiteralPath .\runs\manager\report.html
+```
+
+The [example](examples/manager/README.md) contains two empty groups and returns 2 to preserve that uncertainty. The [guide](docs/manager.md) explains the five GET paths, inventory scope, digest checks and historical data limits.
+
+![Directional BFD evidence, endpoint comparison and receipt links](docs/manager.png)
 
 ## Explore SD-WAN evidence
 

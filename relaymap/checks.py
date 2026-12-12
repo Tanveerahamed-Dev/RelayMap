@@ -22,6 +22,11 @@ OPERATORS = {"equals", "not_equals", "contains", "one_of", "at_least", "at_most"
 
 @lru_cache(maxsize=256)
 def columns(platform, dataset):
+    if platform=="cisco_sdwan_manager":
+        from .manager_contract import PROPERTIES
+        if dataset not in PROPERTIES:
+            raise ValueError("unknown Manager dataset")
+        return tuple(PROPERTIES[dataset])
     if tree_scopes.tag(dataset):
         tree_scopes.command(platform,dataset)
         return columns("cisco_ios","stp")

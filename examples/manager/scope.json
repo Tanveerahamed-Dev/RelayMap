@@ -1,0 +1,15 @@
+{
+  "manager": "192.0.2.200",
+  "port": 443,
+  "system_ips": [
+    "192.0.2.11",
+    "192.0.2.12",
+    "192.0.2.13"
+  ],
+  "tables": [
+    "interfaces",
+    "wan_interfaces",
+    "bfd_sessions",
+    "control_connections"
+  ]
+}

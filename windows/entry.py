@@ -21,6 +21,7 @@ def check_desktop():
     from relaymap.history import build as build_history
     from relaymap.history import verify_history
     from relaymap.inventory import read_json
+    from relaymap.manager_analysis import observations as manager_view
     from relaymap.meraki_capture import collect
     from relaymap.meraki_contract import parse_scope
     from relaymap.meraki_input import Responses
@@ -34,6 +35,7 @@ def check_desktop():
     from relaymap.workspace import (
         build_identification_demo,
         build_lab,
+        build_manager_demo,
         build_routing_demo,
         build_scope_demo,
         build_switching_demo,
@@ -104,6 +106,10 @@ def check_desktop():
                     or sum(r["relation"]=="subnet_candidate" for r in tables["static_routes"])!=3):
                 raise RuntimeError("Unexpected network and stack observations")
             scoped=build_routing_demo(Path(destination)/"routing")
+            manager_result=manager_view(build_manager_demo(Path(destination)/"manager"))
+            if (manager_result["total_rows"]!=37 or manager_result["reciprocal_pairs"]!=3
+                    or manager_result["mirrored_pairs"]!=2 or manager_result["counts"]["review"]!=6):
+                raise RuntimeError("Unexpected Manager observations")
             wan=build_vedge_demo(Path(destination)/"vedge")
             observations_wan=vedge_report(wan)
             if (observations_wan["counts"]!={"interfaces":6,"arp":6,"control_connections":7,

@@ -33,6 +33,8 @@ def compare(before, after):
     selection=collection_scope.Difference(before,after)
     retained=retained_names(after)
     limited = any(s.get("controller", {}).get("incomplete") for s in (before, after))
+    if any(s.get("manager",{}).get("incomplete") for s in (before,after)):
+        limited=True
     if limited:
         gaps.append({"device": None, "reason": "incomplete_controller_scope"})
     for name in sorted(old.keys() | new.keys()):
@@ -47,6 +49,8 @@ def compare(before, after):
             continue
         bindings = ("organizationId", "networkId", "platform") if left.get("transport") == "meraki" else (
             "host", "port", "platform")
+        if left.get("transport")=="manager":
+            bindings=("host","platform","manager_origin","manager_identity")
         if any(left.get(k) != right.get(k) for k in bindings) or left.get("transport","ssh")!=right.get("transport","ssh"):
             gaps.append({"device": name, "reason": "binding_changed"})
             continue

@@ -1,5 +1,7 @@
 # Start a collection
 
+For controller-based SD-WAN data, use [SD-WAN Manager](manager.md). **Import DevNet export** reads one local file. **Saved Manager responses** takes an explicit plan and a local folder. **Live HTTPS** presents the origin and all possible GET requests before asking for an existing bearer token. Keep the initial inventory response private. It may contain devices beyond the follow-up list.
+
 The [Viptela collector](vedge.md) has an explicit text profile and an offline example. For a listed non-seed, **vEdge ARP VPNs** enables ARP evidence only for the selected VPN IDs. Other checked evidence sources remain alternatives.
 
 To reduce an existing direct-device inventory, choose **Collection scope** and follow the [filter guide](collection-scope.md). The scope editor works offline and preserves your source inventory. Choose the saved JSON as the input to file import or live collection. Review the exclusions and selected command text before providing credentials.

@@ -84,6 +84,15 @@ def job_status(root):
         return {"state":"preparing","id":plan["id"],"source":plan["source"],"incomplete":True,
                 "scope":"The retained copy has no committed plan. No collection session is authorized yet."}
     metadata = read_json(root / "plan.json", 8 << 20)
+    if metadata.get("provider")=="sdwan_manager":
+        from .manager_capture import count, validate
+        validate(metadata)
+        if not (root/"snapshot.sha256").exists(follow_symlinks=False):
+            return {"state":"unsealed","committed_requests":count(root),
+                    "scope":"Unverified Manager receipts. No connection made."}
+        snapshot=verify(root)
+        return {"state":"verified","id":snapshot["id"],"source":snapshot["source"],
+                "receipts":len(snapshot["manager"]["receipts"]),"incomplete":snapshot["manager"]["incomplete"]}
     if metadata.get("provider") == "meraki":
         if not (root/"snapshot.sha256").exists(follow_symlinks=False):
             from .meraki_capture import interrupted_count
@@ -146,6 +155,8 @@ def inspect_result(root, name, key, *, offset=0, limit=100, raw_out=None):
         if raw_out is not None:
             if snap.get("provider") == "meraki":
                 raise ValueError("controller runs retain selected JSON under responses, not raw CLI bodies")
+            if snap.get("provider")=="sdwan_manager":
+                raise ValueError("Manager source responses are in the separate responses directory")
             if not result["sha256"]:
                 raise ValueError("no complete response body was stored")
             local_folder(raw_out.parent)

@@ -11,7 +11,14 @@ from datetime import datetime
 from importlib.metadata import files
 from pathlib import Path
 
-from . import collection_scope, history, history_dialog, limits_dialog, scheduling
+from . import (
+    collection_scope,
+    history,
+    history_dialog,
+    limits_dialog,
+    manager_desktop,
+    scheduling,
+)
 from .accounts import close_logins, groups, uses_accounts
 from .editor import edit_inventory, read_inventory
 from .engine import (
@@ -66,6 +73,7 @@ WIRELESS_DEMO = "Wireless campus"
 IDENTIFICATION_DEMO = "Profile selection"
 SWITCHING_DEMO = "VLAN evidence"
 SCOPE = "Collection scope"
+MANAGER = manager_desktop.NAME
 RECOVER = "Recover collection"
 MERAKI_DEMO, MERAKI_FILES, MERAKI_LIVE = "Meraki demo", "Dashboard files", "Live Dashboard"
 CONTROLLER_MODES = {MERAKI_DEMO, MERAKI_FILES, MERAKI_LIVE}
@@ -74,6 +82,7 @@ REVIEW_REFRESH = "Verify refresh parent"
 HISTORY="Discovery history"
 HISTORY_PICK="Use verified snapshots"
 MODES = {
+    MANAGER: ("Read a local export or review a single Manager origin. Device system IPs are not login targets.", "Run example"),
     SCOPE: ("Review exclusions before loading credentials. The example filters six simulated devices offline.", "Run scope demo"),
     HISTORY: ("Review local collection history. Choose one snapshot to inspect or two to compare. No network access.", "Build history"),
     DEMO: ("Four simulated switches. One deliberately missing capture. No network access.", "Run demo"),
@@ -214,6 +223,8 @@ def prepare(mode, config, source, destination, ca_file=None, resume=None, select
 
 
 def preview(plan):
+    if isinstance(plan,manager_desktop.Plan):
+        return manager_desktop.describe(plan)
     if isinstance(plan, ControllerPlan):
         review = proposal(plan.scope)
         return "\n".join([
@@ -324,6 +335,20 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
             raise InterruptedError
     temp = None
     try:
+        if existing is None and (isinstance(plan,manager_desktop.Plan) or
+                                 plan is None and request[0]==MANAGER):
+            if stop.is_set():
+                raise InterruptedError
+            error="Check the Manager scope, source, local trust and output folder. Simulation addresses are offline only."
+            if plan is None:
+                _,kind,config,source,destination,ca=request
+                plan=manager_desktop.prepare(kind,_output(destination),config,source,ca)
+                if plan.kind==manager_desktop.LIVE:
+                    events.put(("review",plan))
+                    return
+            error="Manager collection stopped. Check the reviewed scope, trust files and selected source."
+            manager_desktop.run(plan,credentials,stop,events)
+            existing=plan.output
         if existing is None and plan is None and request[0]==HISTORY:
             error="Check the history folder, local output location and size limits."
             if stop.is_set():
@@ -541,6 +566,9 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
             data = snapshot["controller"]
             events.put(("dashboard_summary", (len(data["requests"]), len(data["issues"]),
                                               data["halt"], data["incomplete"])))
+        if "manager" in snapshot:
+            data=snapshot["manager"]
+            events.put(("manager_summary",(len(data["receipts"]),data["halt"],data["incomplete"])))
         events.put(("verified", (folder, parsed, len(results))))
     except InterruptedError:
         events.put(("error", "Stopped. No report opened." if request and request[0] in (HISTORY,HISTORY_PICK)
@@ -555,14 +583,15 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
 
 
 def approve(root, plan):
-    controller = isinstance(plan, ControllerPlan)
+    controller = isinstance(plan, (ControllerPlan,manager_desktop.Plan))
     if not controller and uses_accounts(plan.devices):
         from .account_dialog import approve_accounts
         return approve_accounts(root,plan,preview(plan))
 
     class Review(simpledialog.Dialog):
         def body(self, frame):
-            heading = (f"{len(plan.scope.networks)} networks    ·    Cisco Meraki Dashboard" if controller else
+            heading = ("Cisco SD-WAN Manager    ·    Read-only HTTPS" if isinstance(plan,manager_desktop.Plan) else
+                       f"{len(plan.scope.networks)} networks    ·    Cisco Meraki Dashboard" if controller else
                        f"{len(plan.devices)} listed devices    ·    20 seconds per exchange")
             ttk.Label(frame, text=heading,
                       font=("Segoe UI", 11, "bold")).grid(row=0, columnspan=2, sticky="w", pady=6)
@@ -625,7 +654,7 @@ class Desktop:
                  bg=NAVY, padx=9).pack(anchor="w", pady=(0, 6))
         self.tabs = {}
         for label, actions in (("EXPLORE", (DEMO, LAB, ROUTING_DEMO, MERAKI_DEMO)), ("DEVICES", (LIVE, RAW, TOOLKIT,SCOPE)),
-                               ("MERAKI", (MERAKI_LIVE, MERAKI_FILES)),
+                               ("CONTROLLERS", (MERAKI_LIVE, MERAKI_FILES,MANAGER)),
                                ("ANALYZE", (HISTORY, ANALYZE, RECOVER))):
             tk.Label(rail, text=label, bg=NAVY, fg="#aec7d1", padx=10,
                      font=("Segoe UI", 8, "bold")).pack(anchor="w", pady=(9, 3))
@@ -659,8 +688,16 @@ class Desktop:
         self.info.grid(row=2, columnspan=3, sticky="w", pady=(4, 18))
         self.values = {key: tk.StringVar(root) for key in ("inventory", RAW, TOOLKIT, LIVE, "ca", "out",
                                                          "current", "before", "rules", "resume", "interrupted",
-                                                         "scope", MERAKI_FILES,HISTORY)}
+                                                         "scope", MERAKI_FILES,HISTORY,
+                                                         "manager_scope","manager_file","manager_folder","manager_ca")}
         self.values["out"].set(str(Path.home()))
+        self.manager_kind=tk.StringVar(root,manager_desktop.DEMO)
+        self.manager_label=tk.Label(frame,text="Data source",bg="white",fg=NAVY,anchor="w")
+        self.manager_label.grid(row=3,column=0,sticky="w",pady=6)
+        self.manager_picker=ttk.Combobox(frame,textvariable=self.manager_kind,values=manager_desktop.KINDS,
+                                          state="readonly",width=36)
+        self.manager_picker.grid(row=3,column=1,columnspan=2,sticky="ew",pady=6)
+        self.manager_picker.bind("<<ComboboxSelected>>",lambda _:self.select(MANAGER))
         self.scope_example=tk.BooleanVar(root,True)
         self.scope_toggle=tk.Checkbutton(frame,text="Use six simulated devices and example filters",
                           variable=self.scope_example,anchor="w",bg="white",fg=NAVY,
@@ -780,6 +817,8 @@ class Desktop:
             self.account_toggle.grid_remove()
             self.vedge_toggle.grid_remove()
         self.edit.configure(text="Build scope…" if mode in CONTROLLER_MODES else "Build inventory…")
+        if mode==MANAGER:
+            self.edit.configure(text="Build Manager plan…")
         for key, button in self.tabs.items():
             button.configure(bg="#1f5b5b" if key == mode else NAVY, fg="white" if key == mode else "#d7e8ef")
         self.headline.configure(text=mode)
@@ -825,6 +864,26 @@ class Desktop:
             self.query_toggle.grid_remove()
         entries = [("inventory", "Inventory JSON / CSV"), (mode, "SSH known hosts" if mode == LIVE else "Input folder"),
                    ("ca", "HTTPS CA (optional)"), ("resume", "Recovery (optional)"), ("out", "Save under")]
+        if mode==MANAGER:
+            self.manager_label.grid()
+            self.manager_picker.grid()
+            method=self.manager_kind.get()
+            entries=[(None,""),("manager_scope" if method in (manager_desktop.FOLDER,manager_desktop.LIVE) else None,"Manager scope JSON"),
+                     ("manager_file" if method==manager_desktop.FILE else None,"DevNet export JSON"),
+                     ("manager_folder" if method==manager_desktop.FOLDER else "manager_ca" if method==manager_desktop.LIVE else None,
+                      "Responses" if method==manager_desktop.FOLDER else "HTTPS CA (optional)"),("out","Save under")]
+            if method==manager_desktop.DEMO:
+                self.info.configure(text="Four simulated devices, seven BFD observations and three history rows. Open Manager tables to compare directions. No connection needed.")
+            elif method==manager_desktop.LIVE:
+                self.action.configure(text="Review Manager plan")
+                self.info.configure(text="Only the specified Manager receives HTTPS GET requests. Review the full inventory request and conditional paths before supplying a token.")
+                self.tip.configure(text="The original inventory response may include all visible systems. Save evidence privately.")
+            else:
+                self.action.configure(text="Import offline")
+                self.info.configure(text="Read a local Cisco DevNet export or the saved JSON files listed in a Manager plan. No network connection is made.")
+        else:
+            self.manager_picker.grid_remove()
+            self.manager_label.grid_remove()
         if mode==SCOPE:
             self.scope_toggle.grid()
             example=self.scope_example.get()
@@ -864,10 +923,19 @@ class Desktop:
             label, entry, button = widgets
             label.configure(text=title)
             entry.configure(textvariable=self.values[key],
-                            state="normal" if key in {"ca", "before", "rules", "resume", "scope"} else "readonly")
+                            state="normal" if key in {"ca", "before", "rules", "resume", "scope","manager_ca"} else "readonly")
             button.configure(command=lambda k=key: self.pick(k))
 
     def edit_devices(self):
+        if self.mode==MANAGER:
+            path=manager_desktop.edit(self.root,self.values["manager_scope"].get())
+            if path:
+                self.values["manager_scope"].set(str(path))
+                if self.manager_kind.get() in (manager_desktop.DEMO,manager_desktop.FILE):
+                    self.manager_kind.set(manager_desktop.FOLDER)
+                self.select(MANAGER)
+                self.status.configure(text="Manager plan saved. No connection made.")
+            return
         if self.mode in CONTROLLER_MODES:
             path = edit_scope(self.root, self.values["scope"].get())
             if path:
@@ -884,7 +952,7 @@ class Desktop:
             self.status.configure(text="Inventory saved. No connections opened.")
 
     def pick(self, key):
-        if key in ("inventory", LIVE, "ca", "rules", "scope"):
+        if key in ("inventory", LIVE, "ca", "rules", "scope","manager_scope","manager_file","manager_ca"):
             path = filedialog.askopenfilename(parent=self.root)
         else:
             path = filedialog.askdirectory(parent=self.root, mustexist=True)
@@ -983,6 +1051,8 @@ class Desktop:
             return
         self.busy, self.stop, self.running_path = True, threading.Event(), None
         self.controller_summary = None
+        self.manager_summary=None
+        self.manager_picker.configure(state="disabled")
         self.refresh_summary=None
         for widget in [self.open,self.edit,self.refresh_button,self.partial_toggle,self.account_toggle,self.vedge_toggle,self.wireless_toggle,self.query_toggle,
                        self.history_button,self.history_toggle,self.limits_button,self.limit_toggle,self.network_toggle,self.profile_toggle,self.switching_toggle,self.scope_toggle,
@@ -998,6 +1068,11 @@ class Desktop:
             request=(*request,self.limits[self.mode])
         if history_request:
             request=history_request
+        elif self.mode==MANAGER:
+            method=self.manager_kind.get()
+            source="manager_file" if method==manager_desktop.FILE else "manager_folder"
+            request=(MANAGER,method,self.values["manager_scope"].get(),self.values[source].get(),
+                     self.values["out"].get(),self.values["manager_ca"].get())
         elif self.mode==SCOPE:
             request=(SCOPE,True,"",self.values["out"].get())
         elif self.mode == DEMO and self.query_example.get():
@@ -1045,6 +1120,9 @@ class Desktop:
                 continue
             if kind == "dashboard_summary":
                 self.controller_summary = data
+                continue
+            if kind=="manager_summary":
+                self.manager_summary=data
                 continue
             if kind=="refresh_summary":
                 self.refresh_summary=data
@@ -1111,6 +1189,10 @@ class Desktop:
                     count, issues, halt, incomplete = self.controller_summary
                     state = "Stopped" if halt else "Partial coverage" if incomplete else "Evidence checked"
                     summary = f"{state}  ·  {count} requests  ·  {issues} review items  ·  {gap}"
+                if self.manager_summary:
+                    count,halt,incomplete=self.manager_summary
+                    state="Stopped" if halt else "Partial coverage" if incomplete else "Evidence checked"
+                    summary=f"{state}  ·  {count} receipts  ·  {gap}"
                 return self.finish(summary + ("\n" if opened else "\nOpen report.html in ") + folder.name)
             if self.running_path:
                 self.values["interrupted"].set(str(self.running_path))
@@ -1124,6 +1206,9 @@ class Desktop:
                        *self.tabs.values(), *(row[2] for row in self.fields)]:
             widget.configure(state="normal")
         self.action.configure(text=MODES[self.mode][1], state="normal")
+        self.manager_picker.configure(state="readonly")
+        if self.mode==MANAGER and self.manager_kind.get()!=manager_desktop.DEMO:
+            self.action.configure(text="Review Manager plan" if self.manager_kind.get()==manager_desktop.LIVE else "Import offline")
         if self.mode==ROUTING_DEMO and self.vedge_example.get():
             self.action.configure(text="Run vEdge demo")
         if self.mode==SCOPE and not self.scope_example.get():

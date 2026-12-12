@@ -1,6 +1,8 @@
 # Run RelayMap on Windows
 
-For the SD-WAN example, open **Routing demo** and check **Explore vEdge control connections and VPNs**. Choose **Run vEdge demo** and follow the [guide](../docs/vedge.md) to inspect the records offline.
+Choose **SD-WAN Manager** for a [simulated export](../examples/manager/README.md), a single-file import, saved Manager responses or verified HTTPS collection. Use **Build Manager plan** for the Manager IP, port, specific system IDs and follow-ups. Review the [Manager guide](../docs/manager.md) before live use.
+
+For direct Viptela text collection, open **Routing demo** and check **Explore vEdge control connections and VPNs**. Choose **Run vEdge demo** and follow the [guide](../docs/vedge.md) to inspect the records offline.
 
 Unpack the whole folder. Keep `RelayMap.exe`, `RelayMap-CLI.exe` and `_internal` together.
 
@@ -38,6 +40,6 @@ uv pip install --python $python pyinstaller==6.22.3
 .\dist\RelayMap\RelayMap-CLI.exe --check-desktop
 ```
 
-The spec takes public examples from `examples/demo`, `examples/lab`, `examples/controller`, `examples/dashboard`, `examples/routing`, `examples/accounts`, `examples/wireless`, `examples/identification`, `examples/switching` and `examples/vedge`. Keep these folders free of private files. The unsigned executables share a runtime and 209 selected template resources. This build does not imply code signing, hardware qualification or validation on another Windows host.
+The spec takes public examples from `examples/demo`, `examples/lab`, `examples/controller`, `examples/dashboard`, `examples/routing`, `examples/accounts`, `examples/wireless`, `examples/identification`, `examples/switching`, `examples/vedge` and `examples/manager`. Keep these folders free of private files. The unsigned executables share a runtime and 209 selected template resources. This build does not imply code signing, hardware qualification or validation on another Windows host.
 
 The source launcher can also run with `uv run --locked python -m relaymap.desktop` if the selected interpreter has Tk. The CLI works without Tk.

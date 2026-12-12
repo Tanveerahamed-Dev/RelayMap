@@ -1,0 +1,493 @@
+{
+  "devices": [
+    {
+      "deviceId": "192.0.2.11",
+      "system-ip": "192.0.2.11",
+      "host-name": "central",
+      "site-id": "101",
+      "uuid": "00000000-0000-4000-8000-000000000011",
+      "device-type": "vedge",
+      "device-model": "vedge-C8000V",
+      "reachability": "reachable",
+      "status": "normal"
+    },
+    {
+      "deviceId": "192.0.2.12",
+      "system-ip": "192.0.2.12",
+      "host-name": "ridge",
+      "site-id": "202",
+      "uuid": "00000000-0000-4000-8000-000000000012",
+      "device-type": "vedge",
+      "device-model": "vedge-C8000V",
+      "reachability": "reachable",
+      "status": "normal"
+    },
+    {
+      "deviceId": "192.0.2.13",
+      "system-ip": "192.0.2.13",
+      "host-name": "harbor",
+      "site-id": "303",
+      "uuid": "00000000-0000-4000-8000-000000000013",
+      "device-type": "vedge",
+      "device-model": "vedge-C8000V",
+      "reachability": "reachable",
+      "status": "normal"
+    },
+    {
+      "deviceId": "192.0.2.100",
+      "system-ip": "192.0.2.100",
+      "host-name": "control",
+      "site-id": "500",
+      "uuid": "00000000-0000-4000-8000-000000000100",
+      "device-type": "vsmart",
+      "device-model": "vsmart",
+      "reachability": "reachable",
+      "status": "normal"
+    }
+  ],
+  "interfaces": {
+    "192.0.2.11": [
+      {
+        "vdevice-name": "192.0.2.11",
+        "vdevice-host-name": "central",
+        "vpn-id": "0",
+        "ifname": "GigabitEthernet1",
+        "ip-address": "198.51.100.11",
+        "if-admin-status": "Up",
+        "if-oper-status": "Up",
+        "af-type": "ipv4"
+      },
+      {
+        "vdevice-name": "192.0.2.11",
+        "vdevice-host-name": "central",
+        "vpn-id": "0",
+        "ifname": "GigabitEthernet2",
+        "ip-address": "203.0.113.11",
+        "if-admin-status": "Up",
+        "if-oper-status": "Up",
+        "af-type": "ipv4"
+      },
+      {
+        "vdevice-name": "192.0.2.11",
+        "vdevice-host-name": "central",
+        "vpn-id": "10",
+        "ifname": "Loopback10",
+        "ip-address": "192.0.2.61",
+        "if-admin-status": "Up",
+        "if-oper-status": "Up"
+      }
+    ],
+    "192.0.2.12": [
+      {
+        "vdevice-name": "192.0.2.12",
+        "vdevice-host-name": "ridge",
+        "vpn-id": "0",
+        "ifname": "GigabitEthernet1",
+        "ip-address": "198.51.100.12",
+        "if-admin-status": "Up",
+        "if-oper-status": "Up",
+        "af-type": "ipv4"
+      },
+      {
+        "vdevice-name": "192.0.2.12",
+        "vdevice-host-name": "ridge",
+        "vpn-id": "0",
+        "ifname": "GigabitEthernet2",
+        "ip-address": "203.0.113.12",
+        "if-admin-status": "Up",
+        "if-oper-status": "Up",
+        "af-type": "ipv4"
+      },
+      {
+        "vdevice-name": "192.0.2.12",
+        "vdevice-host-name": "ridge",
+        "vpn-id": "10",
+        "ifname": "Loopback10",
+        "ip-address": "192.0.2.62",
+        "if-admin-status": "Up",
+        "if-oper-status": "Up"
+      }
+    ],
+    "192.0.2.13": [
+      {
+        "vdevice-name": "192.0.2.13",
+        "vdevice-host-name": "harbor",
+        "vpn-id": "0",
+        "ifname": "GigabitEthernet1",
+        "ip-address": "198.51.100.13",
+        "if-admin-status": "Up",
+        "if-oper-status": "Up",
+        "af-type": "ipv4"
+      },
+      {
+        "vdevice-name": "192.0.2.13",
+        "vdevice-host-name": "harbor",
+        "vpn-id": "10",
+        "ifname": "Loopback10",
+        "ip-address": "192.0.2.63",
+        "if-admin-status": "Up",
+        "if-oper-status": "Up"
+      }
+    ],
+    "192.0.2.100": [
+      {
+        "vdevice-name": "192.0.2.100",
+        "vdevice-host-name": "control",
+        "vpn-id": "0",
+        "ifname": "eth1",
+        "ip-address": "203.0.113.100",
+        "if-admin-status": "Up",
+        "if-oper-status": "Up",
+        "af-type": "ipv4"
+      },
+      {
+        "vdevice-name": "192.0.2.100",
+        "vdevice-host-name": "control",
+        "vpn-id": "0",
+        "ifname": "eth1",
+        "ip-address": "-",
+        "if-admin-status": "Up",
+        "if-oper-status": "Up",
+        "af-type": "ipv6",
+        "ipv6-address": "2001:db8:1::100/64"
+      }
+    ]
+  },
+  "wan_interfaces": {
+    "192.0.2.11": [
+      {
+        "vdevice-name": "192.0.2.11",
+        "vdevice-host-name": "central",
+        "interface": "GigabitEthernet1",
+        "color": "mpls",
+        "admin-state": "up",
+        "operation-state": "up",
+        "carrier": "default",
+        "private-ip": "198.51.100.11",
+        "public-ip": "198.51.100.11",
+        "private-port": 12346,
+        "public-port": 12346
+      },
+      {
+        "vdevice-name": "192.0.2.11",
+        "vdevice-host-name": "central",
+        "interface": "GigabitEthernet2",
+        "color": "biz-internet",
+        "admin-state": "up",
+        "operation-state": "up",
+        "carrier": "default",
+        "private-ip": "203.0.113.11",
+        "public-ip": "203.0.113.11",
+        "private-port": 12346,
+        "public-port": 12346
+      }
+    ],
+    "192.0.2.12": [
+      {
+        "vdevice-name": "192.0.2.12",
+        "vdevice-host-name": "ridge",
+        "interface": "GigabitEthernet1",
+        "color": "mpls",
+        "admin-state": "up",
+        "operation-state": "up",
+        "carrier": "default",
+        "private-ip": "198.51.100.12",
+        "public-ip": "198.51.100.12",
+        "private-port": 12346,
+        "public-port": 12346
+      },
+      {
+        "vdevice-name": "192.0.2.12",
+        "vdevice-host-name": "ridge",
+        "interface": "GigabitEthernet2",
+        "color": "biz-internet",
+        "admin-state": "up",
+        "operation-state": "up",
+        "carrier": "default",
+        "private-ip": "203.0.113.12",
+        "public-ip": "203.0.113.12",
+        "private-port": 12346,
+        "public-port": 12346
+      }
+    ],
+    "192.0.2.13": [
+      {
+        "vdevice-name": "192.0.2.13",
+        "vdevice-host-name": "harbor",
+        "interface": "GigabitEthernet1",
+        "color": "mpls",
+        "admin-state": "up",
+        "operation-state": "up",
+        "carrier": "default",
+        "private-ip": "198.51.100.13",
+        "public-ip": "198.51.100.13",
+        "private-port": 12346,
+        "public-port": 12346
+      }
+    ],
+    "192.0.2.100": [
+      {
+        "vdevice-name": "192.0.2.100",
+        "vdevice-host-name": "control",
+        "interface": "eth1",
+        "color": "default",
+        "admin-state": "up",
+        "operation-state": "up",
+        "carrier": "default",
+        "private-ip": "203.0.113.100",
+        "public-ip": "203.0.113.100",
+        "private-port": 12346,
+        "public-port": 12346
+      }
+    ]
+  },
+  "bfd_sessions": {
+    "192.0.2.11": [
+      {
+        "vdevice-name": "192.0.2.11",
+        "vdevice-host-name": "central",
+        "system-ip": "192.0.2.12",
+        "site-id": 202,
+        "local-color": "mpls",
+        "color": "mpls",
+        "state": "up",
+        "src-ip": "198.51.100.11",
+        "dst-ip": "198.51.100.12",
+        "proto": "ipsec",
+        "src-port": 12346,
+        "dst-port": 12346
+      },
+      {
+        "vdevice-name": "192.0.2.11",
+        "vdevice-host-name": "central",
+        "system-ip": "192.0.2.12",
+        "site-id": 202,
+        "local-color": "biz-internet",
+        "color": "biz-internet",
+        "state": "up",
+        "src-ip": "203.0.113.11",
+        "dst-ip": "203.0.113.12",
+        "proto": "ipsec",
+        "src-port": 12346,
+        "dst-port": 12346
+      },
+      {
+        "vdevice-name": "192.0.2.11",
+        "vdevice-host-name": "central",
+        "system-ip": "192.0.2.13",
+        "site-id": 303,
+        "local-color": "mpls",
+        "color": "mpls",
+        "state": "up",
+        "src-ip": "198.51.100.11",
+        "dst-ip": "198.51.100.13",
+        "proto": "ipsec",
+        "src-port": 12346,
+        "dst-port": 12346
+      }
+    ],
+    "192.0.2.12": [
+      {
+        "vdevice-name": "192.0.2.12",
+        "vdevice-host-name": "ridge",
+        "system-ip": "192.0.2.11",
+        "site-id": 101,
+        "local-color": "mpls",
+        "color": "mpls",
+        "state": "up",
+        "src-ip": "198.51.100.12",
+        "dst-ip": "198.51.100.11",
+        "proto": "ipsec",
+        "src-port": 12346,
+        "dst-port": 12346
+      },
+      {
+        "vdevice-name": "192.0.2.12",
+        "vdevice-host-name": "ridge",
+        "system-ip": "192.0.2.11",
+        "site-id": 101,
+        "local-color": "biz-internet",
+        "color": "biz-internet",
+        "state": "up",
+        "src-ip": "203.0.113.12",
+        "dst-ip": "203.0.113.11",
+        "proto": "ipsec",
+        "src-port": 12346,
+        "dst-port": 12346
+      },
+      {
+        "vdevice-name": "192.0.2.12",
+        "vdevice-host-name": "ridge",
+        "system-ip": "192.0.2.13",
+        "site-id": 303,
+        "local-color": "mpls",
+        "color": "mpls",
+        "state": "up",
+        "src-ip": "198.51.100.12",
+        "dst-ip": "198.51.100.13",
+        "proto": "ipsec",
+        "src-port": 12346,
+        "dst-port": 12346
+      }
+    ],
+    "192.0.2.13": [
+      {
+        "vdevice-name": "192.0.2.13",
+        "vdevice-host-name": "harbor",
+        "system-ip": "192.0.2.11",
+        "site-id": 101,
+        "local-color": "mpls",
+        "color": "mpls",
+        "state": "up",
+        "src-ip": "198.51.100.88",
+        "dst-ip": "198.51.100.11",
+        "proto": "ipsec",
+        "src-port": 12486,
+        "dst-port": 12346
+      }
+    ],
+    "192.0.2.100": []
+  },
+  "control_connections": {
+    "192.0.2.11": [
+      {
+        "vdevice-name": "192.0.2.11",
+        "vdevice-host-name": "central",
+        "system-ip": "192.0.2.100",
+        "peer-type": "vsmart",
+        "site-id": 500,
+        "domain-id": 1,
+        "state": "up",
+        "protocol": "dtls",
+        "local-color": "mpls",
+        "remote-color": "default"
+      },
+      {
+        "vdevice-name": "192.0.2.11",
+        "vdevice-host-name": "central",
+        "system-ip": "192.0.2.100",
+        "peer-type": "vsmart",
+        "site-id": 500,
+        "domain-id": 1,
+        "state": "up",
+        "protocol": "dtls",
+        "local-color": "biz-internet",
+        "remote-color": "default"
+      }
+    ],
+    "192.0.2.12": [
+      {
+        "vdevice-name": "192.0.2.12",
+        "vdevice-host-name": "ridge",
+        "system-ip": "192.0.2.100",
+        "peer-type": "vsmart",
+        "site-id": 500,
+        "domain-id": 1,
+        "state": "up",
+        "protocol": "dtls",
+        "local-color": "mpls",
+        "remote-color": "default"
+      }
+    ],
+    "192.0.2.13": [
+      {
+        "vdevice-name": "192.0.2.13",
+        "vdevice-host-name": "harbor",
+        "system-ip": "192.0.2.100",
+        "peer-type": "vsmart",
+        "site-id": 501,
+        "domain-id": 1,
+        "state": "up",
+        "protocol": "dtls",
+        "local-color": "mpls",
+        "remote-color": "default"
+      }
+    ],
+    "192.0.2.100": [
+      {
+        "vdevice-name": "192.0.2.100",
+        "vdevice-host-name": "control",
+        "system-ip": "192.0.2.11",
+        "peer-type": "vedge",
+        "site-id": 101,
+        "domain-id": 1,
+        "state": "up",
+        "protocol": "dtls",
+        "local-color": "default",
+        "remote-color": "mpls"
+      },
+      {
+        "vdevice-name": "192.0.2.100",
+        "vdevice-host-name": "control",
+        "system-ip": "192.0.2.12",
+        "peer-type": "vedge",
+        "site-id": 202,
+        "domain-id": 1,
+        "state": "up",
+        "protocol": "dtls",
+        "local-color": "default",
+        "remote-color": "mpls"
+      },
+      {
+        "vdevice-name": "192.0.2.100",
+        "vdevice-host-name": "control",
+        "system-ip": "192.0.2.13",
+        "peer-type": "vedge",
+        "site-id": 303,
+        "domain-id": 1,
+        "state": "up",
+        "protocol": "dtls",
+        "local-color": "default",
+        "remote-color": "mpls"
+      }
+    ]
+  },
+  "control_connections_history": {
+    "192.0.2.11": [
+      {
+        "vdevice-name": "192.0.2.11",
+        "vdevice-host-name": "central",
+        "system-ip": "192.0.2.100",
+        "peer-type": "vsmart",
+        "site-id": 500,
+        "domain-id": 1,
+        "state": "tear_down",
+        "protocol": "dtls",
+        "local-color": "mpls",
+        "remote-color": "default",
+        "local_enum-desc": "Received Teardown."
+      }
+    ],
+    "192.0.2.12": [
+      {
+        "vdevice-name": "192.0.2.12",
+        "vdevice-host-name": "ridge",
+        "system-ip": "192.0.2.100",
+        "peer-type": "vsmart",
+        "site-id": 500,
+        "domain-id": 1,
+        "state": "tear_down",
+        "protocol": "dtls",
+        "local-color": "mpls",
+        "remote-color": "default",
+        "local_enum-desc": "Received Teardown."
+      }
+    ],
+    "192.0.2.13": [
+      {
+        "vdevice-name": "192.0.2.13",
+        "vdevice-host-name": "harbor",
+        "system-ip": "192.0.2.100",
+        "peer-type": "vsmart",
+        "site-id": 500,
+        "domain-id": 1,
+        "state": "tear_down",
+        "protocol": "dtls",
+        "local-color": "mpls",
+        "remote-color": "default",
+        "local_enum-desc": "Received Teardown."
+      }
+    ],
+    "192.0.2.100": []
+  }
+}

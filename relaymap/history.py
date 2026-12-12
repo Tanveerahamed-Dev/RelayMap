@@ -102,6 +102,8 @@ def _family(snapshot):
 
 
 def _binding(family, d):
+    if d.get("transport")=="manager":
+        return [family,d["manager_origin"],d["name"],d["manager_identity"]]
     if d.get("transport") == "meraki":
         return [family, d["organizationId"], d["networkId"], d["name"]]
     return [
@@ -137,7 +139,7 @@ def _table(t):
 
 def _device(snapshot, index, device, session):
     method = device.get("transport", "ssh")
-    controller = method == "meraki"
+    controller = method in ("meraki","manager")
     asset = identity(device)
     family = _family(snapshot)
     marker = digest(encode(_binding(family, device)))
@@ -218,6 +220,10 @@ def summarize(snapshot, folder):
         raise ValueError("duplicate endpoint within one snapshot")
     current = [d for d in devices if d["basis"] == CURRENT]
     ctrl = snapshot.get("controller", {})
+    if "manager" in snapshot:
+        metadata=snapshot["manager"]
+        calls=metadata["receipts"] if _family(snapshot)=="manager_https" else []
+        ctrl={"requests":calls,"halt":metadata["halt"],"issues":metadata["withheld"]}
     parent = snapshot.get("refresh")
     return {
         "folder": folder,
@@ -336,7 +342,7 @@ def _bindings(runs):
             family = entry["family"]
             if row["host"]:
                 address[family, row["host"]].add(slot)
-            if row["transport"] != "meraki":
+            if row["transport"] not in ("meraki","manager"):
                 labels[family, row["device"].casefold()].add(slot)
             for serial in row["serials"]:
                 seen_serials[family, serial].add(slot)

@@ -37,6 +37,7 @@ IDENTITY_INPUTS = {
 # Label, administrative indication, link, protocol, addresses. Preserve the
 # reported words. In XR the NTC admin_state is captured from "line protocol is".
 INTERFACE_FIELDS = {
+    ("cisco_sdwan_manager","interfaces"):("ifname","if-admin-status","if-oper-status",None,("ip-address","ipv6-address")),
     ("cisco_viptela","interfaces"):("interface","admin_status","oper_status",None,("ip_address",)),
     ("cisco_ios", "interfaces"): ("interface", None, "status", "proto", ("ip_address",)),
     ("cisco_nxos", "interfaces"): ("interface", "status", "link", "proto", ("ip_address",)),
@@ -123,8 +124,12 @@ def _serials(value):
 def identity(device):
     names, versions, models, serials, evidence = [], [], [], [], []
     profile = device["platform"]
-    for row, ref in observed(device, "version", "hostname", "inventory", "assigned","system"):
-        if profile == PROFILE and ref["dataset"] == "assigned":
+    for row, ref in observed(device, "version", "hostname", "inventory", "assigned","system","devices"):
+        if profile=="cisco_sdwan_manager" and ref["dataset"]=="devices":
+            names.extend(_strings(row["host-name"]))
+            versions.extend(_strings(row.get("version")))
+            models.extend(_strings(row.get("device-model")))
+        elif profile == PROFILE and ref["dataset"] == "assigned":
             names.extend(_strings(row.get("name")))
             versions.extend(_strings(row.get("firmware")))
             models.extend(_strings(row.get("model")))
@@ -146,7 +151,7 @@ def identity(device):
         else:
             continue
         evidence.append(ref)
-    return {"device": device["name"], "login_ip": None if profile==PROFILE else device["host"], "platform": profile,
+    return {"device": device["name"], "login_ip": None if profile in (PROFILE,"cisco_sdwan_manager") else device["host"], "platform": profile,
             "reported_names": _distinct(names), "software": _distinct(versions),
             "models": _distinct(models), "serials": _distinct(serials), "evidence": evidence}
 
@@ -218,6 +223,7 @@ def interfaces(device):
                         addresses.append({**item, "field": key})
             yield {"device": device["name"], "dataset": result["dataset"], "row": index,
                    **({"vpn":row["vpn"]} if device["platform"]=="cisco_viptela" else {}),
+                   **({"vpn":row["vpn-id"]} if device["platform"]=="cisco_sdwan_manager" else {}),
                    "sha256": result["sha256"], "name": _label(row.get(label)),
                    "admin": _label(row.get(admin)), "link": _label(row.get(link)),
                    "protocol": _label(row.get(proto)), "vrf": _label(row.get("vrf")),

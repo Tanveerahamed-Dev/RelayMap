@@ -1,0 +1,30 @@
+.mgrPanel{margin-bottom:16px}
+.mgrTabs,.mgrProof{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.mgrTab{font-size:13px;border:1px solid transparent;border-radius:7px;padding:7px 10px;color:#39536b}
+.mgrTab:hover{border-color:#bbcfdc}
+.mgrTab[aria-pressed=true]{background:#dff4ee;color:#065c52;border-color:#b0d7d0}
+.mgrProof{gap:14px;justify-content:space-between;margin:8px 0}
+.mgrProof+.hash{font-size:11px;margin:8px 0 16px;overflow-wrap:anywhere}
+.mgrMatrix{border-radius:13px;padding:9px 20px 14px;background:white;border:1px solid var(--line);margin-top:15px}
+.mgrScroll{overflow:auto;max-height:340px}
+.mgrScroll table{width:100%;min-width:360px;border-collapse:separate;border-spacing:5px;table-layout:auto}
+.mgrScroll table tr th,.mgrScroll table tr td{padding:4px 7px;text-align:center;min-width:98px;border:0;font-size:13px}
+.mgrScroll table tr th{border-radius:7px;background:#edf3f6;color:#335169;white-space:nowrap}
+.mgrScroll table tr th:first-child{text-align:left;padding-left:12px;position:sticky;left:0;z-index:1}
+.mgrScroll table tr td{padding:0;color:#8195a4}
+.mgrCell{border:1px solid #b2dcd3;border-radius:6px;color:#006354;text-align:center;background:#e7f7f3;width:100%;padding:7px;font-size:12px}
+.mgrCell.inspect{background:#fff4e2;color:#865008;border-color:#f0d3a4}
+.mgrCell[aria-pressed=true],.mgrCell:hover{background:var(--deep);color:white;border-color:var(--deep)}
+.mgrMatrix .muted{font-size:12px}
+.mgrMatrix p{margin-top:8px}
+#mgrSource{max-width:255px;width:100%}
+#mgrFile{display:block;max-width:100%;margin:12px 0}
+[data-view=manager] td .badge{white-space:nowrap}
+[data-view=manager] td .stack{min-width:112px}
+@media(max-width:710px){
+ .mgrMatrix{padding:6px 10px 12px}
+ .mgrTabs{gap:3px}
+ .mgrTab{padding:6px 8px;font-size:12px}
+ .mgrProof{gap:8px}
+ #mgrSource{max-width:100%}
+}

@@ -692,6 +692,9 @@ def recover(root: Path, out: Path):
         if original.get("provider")=="meraki":
             from .meraki_capture import recover_controller
             return recover_controller(root,original,out)
+        if original.get("provider")=="sdwan_manager":
+            from .manager_capture import recover as recover_manager
+            return recover_manager(root,original,out)
         records = _reconstruct(root, original, False)
         devices = collection_scope.bind(original)
         if not any(records):
@@ -737,6 +740,9 @@ def verify(root: Path, *, expected=None, check_report=True):
         if plan.get("provider") == "meraki":
             from .meraki_capture import replay as replay_controller
             replay = replay_controller(root, plan, snapshot["finished"])
+        elif plan.get("provider")=="sdwan_manager":
+            from .manager_capture import replay as replay_manager
+            replay = replay_manager(root,plan,snapshot["finished"])
         else:
             records = _reconstruct(root, plan, True)
             events=None

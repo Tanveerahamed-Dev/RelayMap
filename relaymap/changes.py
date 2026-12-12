@@ -32,19 +32,23 @@ def _multiset(result, without):
 
 
 def _binding(device):
+    if device.get("transport")=="manager":
+        return ("manager",device.get("manager_origin"),device["name"],device["manager_identity"])
     if device.get("transport")=="meraki":
         return device["organizationId"],device["networkId"],device["name"]
     return device["host"], device["port"], device["platform"], device.get("transport", "ssh")
 
 
 def _index(snapshot):
+    if snapshot.get("provider")=="sdwan_manager":
+        return {("manager",d["name"]):d for d in snapshot["devices"]}
     return {(("meraki",*_binding(d)) if d.get("transport")=="meraki" else ("device",d["host"])): d
             for d in snapshot["devices"]}
 
 
 def _version_evidence(record):
     return [(r["dataset"], r["sha256"]) for r in record["results"]
-            if r["dataset"] in {"version", "inventory"} and r["status"] == "ok"]
+            if r["dataset"] in {"version", "inventory","devices"} and r["status"] == "ok"]
 
 
 def _summary(device):
@@ -68,6 +72,8 @@ def changes(before, after):
     inventory, comparisons = [], []
     retained=retained_names(after)
     limited=any(s.get("controller",{}).get("incomplete") for s in (before,after))
+    if any(s.get("manager",{}).get("incomplete") for s in (before,after)):
+        limited=True
     for address in sorted(old.keys() | new.keys()):
         first, second = old.get(address), new.get(address)
         if first is None or second is None:
@@ -117,6 +123,8 @@ def changes(before, after):
                 earlier, later = _multiset(left, ()), _multiset(right, ())
                 kind = "unchanged" if earlier == later else "rows_changed"
                 ignore = TIMERS.get(key)
+                if second.get("transport")=="manager":
+                    ignore={"lastupdated"}
                 if ignore and kind == "rows_changed":
                     stable_x, stable_y = _multiset(left, ignore), _multiset(right, ignore)
                     if stable_x == stable_y:

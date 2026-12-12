@@ -83,6 +83,11 @@ def _project(snapshot, checks):
         data["controller"] = snapshot["controller"]
         if "shared" in data["controller"]:
             data["network_tables"]=observations(snapshot)
+    if snapshot.get("provider")=="sdwan_manager":
+        from .manager_analysis import observations as manager_tables
+        data["provider"]="sdwan_manager"
+        data["manager"]={**snapshot["manager"],"selection":snapshot["scope"],
+                         "view":manager_tables(snapshot,compact=True)}
     if snapshot.get("continuation"):
         parent = snapshot["continuation"]
         data["continuation"] = {
@@ -96,7 +101,7 @@ def _project(snapshot, checks):
             result.update(_select(raw, "captured phase delivery elapsed_ms http_status processing"))
             if name_of(raw["dataset"]):
                 result["routing_scope"]=decision(original["platform"],raw["dataset"],original["results"])
-            if "controller" in data:
+            if "controller" in data or "manager" in data:
                 result.update(_select(raw, "operation request source_rows"))
             if raw.get("api"):
                 result["api"] = _select(raw["api"], "request_sha256 response_sha256")
@@ -216,7 +221,7 @@ def workspace(snapshot, baseline=None, *, checks=None):
     if any("collection_scope" in item for item in payload["runs"]):
         script += "\n" + _asset("collection-scope.js")
         style += "\n" + _asset("collection-scope.css")
-    if any("vedge" in item for item in payload["runs"]):
+    if any("vedge" in item or "manager" in item for item in payload["runs"]):
         # Keep VPN records visible without treating their addresses as owners
         # of a next hop in an unrelated IPv4 routing instance.
         for old,new in (
@@ -230,8 +235,16 @@ def workspace(snapshot, baseline=None, *, checks=None):
             if script.count(old)!=1:
                 raise RuntimeError("unexpected vEdge endpoint or routing binding")
             script=script.replace(old,new)
-        script+="\n"+_asset("vedge.js")
-        style+="\n"+_asset("vedge.css")
+        if any("vedge" in item for item in payload["runs"]):
+            script+="\n"+_asset("vedge.js")
+            style+="\n"+_asset("vedge.css")
+    if any("manager" in item for item in payload["runs"]):
+        script=script.replace("['Login address',device.host]",
+                              "[source.manager?'System IP':'Login address',device.host]")
+        script=script.replace("if (d.name!==name || !d.results.some","if (snapshot.manager || d.name!==name || !d.results.some")
+        script=script.replace("if (snapshot.controller || d.name!==name ||","if (snapshot.manager || snapshot.controller || d.name!==name ||")
+        script+="\n"+_asset("manager.js")
+        style+="\n"+_asset("manager.css")
     if packed_size:
         initializer = "const payload = JSON.parse($('snapshot').textContent);"
         if script.count(initializer) != 1:
