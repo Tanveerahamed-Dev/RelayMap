@@ -5,4 +5,5 @@ recursive-include windows *.py *.md *.spec
 recursive-include relaymap/ui *.css *.js *.html
 recursive-include examples/demo *.json *.md *.txt
 recursive-include examples/lab *.json *.md *.txt *.csv
+recursive-include examples/controller *.json *.md
 recursive-include third_party/ntc-templates LICENSE NOTICE

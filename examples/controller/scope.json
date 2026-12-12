@@ -1,0 +1,16 @@
+{
+  "organizationId": "DEMO-ORG",
+  "networkIds": [
+    "DEMO-NORTH",
+    "DEMO-SOUTH"
+  ],
+  "operations": [
+    "getOrganizationDevices",
+    "getOrganizationDevicesAvailabilities",
+    "getOrganizationDevicesUplinksAddressesByDevice",
+    "getNetworkSwitchStacks",
+    "getDeviceSwitchPorts",
+    "getDeviceSwitchPortsStatuses",
+    "getDeviceLldpCdp"
+  ]
+}

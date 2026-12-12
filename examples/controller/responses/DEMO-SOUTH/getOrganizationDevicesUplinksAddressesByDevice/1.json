@@ -1,0 +1,27 @@
+[
+  {
+    "network": {
+      "id": "DEMO-SOUTH"
+    },
+    "serial": "DEMO-CORE-0011",
+    "productType": "switch",
+    "uplinks": [
+      {
+        "interface": "wan1",
+        "addresses": [
+          {
+            "assignmentMode": "static",
+            "protocol": "ipv4",
+            "address": "192.0.2.10",
+            "public": {
+              "address": "203.0.113.9"
+            },
+            "vlan": {
+              "id": "10"
+            }
+          }
+        ]
+      }
+    ]
+  }
+]

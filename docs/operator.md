@@ -1,5 +1,7 @@
 # Start a collection
 
+For organization-level collection use the [Cisco Meraki Dashboard guide](meraki.md). The **Build scope** editor, offline **Meraki demo** and **Dashboard files** workflows run without network access. **Live Dashboard** uses a reviewed selection and a hidden bearer credential. The instructions below apply to direct device sessions.
+
 For an offline introduction, open **Change lab** in the desktop launcher. It runs the [six-device comparison](../examples/lab/README.md) from two sets of simulated responses. Use the snapshot picker to switch between Before and After. Check **Changes**, **Intent checks**, **Path lookup** and **Endpoint lookup**.
 
 ## Create an inventory
@@ -25,7 +27,7 @@ Only `name`, `host` and `platform` are mandatory. Separate dataset keys with a v
 3. Choose **Review plan**. Read the IPs, transports, conditional branches, session effects and exact operational commands. Enter a read-only username and password, then click **Connect and collect**. The same account applies to every device in this run.
 4. Inspect **Connections** first. Separate authentication and transport problems from rejected commands and unrecognized output. A coverage badge is scoped to requested tables. It cannot establish network health.
 
-Clicks on **Campus demo**, **Change lab**, **Response files**, **Cisco toolkit**, **Open snapshot** and **Compare snapshots** only use local data. The two import formats have different evidence requirements. See [plain file layout](collection.md) and [indexed archive requirements](toolkit.md).
+Clicks on **Campus demo**, **Change lab**, **Response files**, **Cisco toolkit**, **Open snapshot** and **Compare snapshots** only use local data. The two direct-device import formats have different evidence requirements. See [plain file layout](collection.md) and [indexed archive requirements](toolkit.md).
 
 ## Handle a stopped collection
 

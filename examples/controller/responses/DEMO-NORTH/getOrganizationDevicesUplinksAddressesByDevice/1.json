@@ -1,0 +1,77 @@
+[
+  {
+    "network": {
+      "id": "DEMO-NORTH"
+    },
+    "serial": "DEMO-CORE-0001",
+    "productType": "switch",
+    "uplinks": [
+      {
+        "interface": "wan1",
+        "addresses": [
+          {
+            "assignmentMode": "static",
+            "protocol": "ipv4",
+            "address": "192.0.2.10",
+            "public": {
+              "address": "203.0.113.9"
+            },
+            "vlan": {
+              "id": "10"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "network": {
+      "id": "DEMO-NORTH"
+    },
+    "serial": "DEMO-LEAF-0002",
+    "productType": "switch",
+    "uplinks": [
+      {
+        "interface": "wan1",
+        "addresses": [
+          {
+            "assignmentMode": "static",
+            "protocol": "ipv4",
+            "address": "192.0.2.11",
+            "public": {
+              "address": "203.0.113.9"
+            },
+            "vlan": {
+              "id": "10"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "network": {
+      "id": "DEMO-NORTH"
+    },
+    "serial": "DEMO-WIFI-0003",
+    "productType": "wireless",
+    "uplinks": [
+      {
+        "interface": "wan1",
+        "addresses": [
+          {
+            "assignmentMode": "static",
+            "protocol": "ipv4",
+            "address": "192.0.2.12",
+            "public": {
+              "address": "203.0.113.9"
+            },
+            "vlan": {
+              "id": "10"
+            }
+          }
+        ]
+      }
+    ]
+  }
+]

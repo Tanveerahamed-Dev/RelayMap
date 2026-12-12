@@ -10,6 +10,7 @@ import textfsm
 
 from .catalog import COMMANDS, template_files
 from .facts import inventory_facts, observed
+from .meraki_contract import DATASETS, FIELDS, PROFILE
 from .topology import circuits
 
 OPERATORS = {"equals", "not_equals", "contains", "one_of", "at_least", "at_most"}
@@ -17,6 +18,11 @@ OPERATORS = {"equals", "not_equals", "contains", "one_of", "at_least", "at_most"
 
 @lru_cache(maxsize=256)
 def columns(platform, dataset):
+    if platform == PROFILE:
+        op=next((key for key, value in DATASETS.items() if value==dataset),None)
+        if not op:
+            raise ValueError("unknown Dashboard dataset")
+        return tuple(FIELDS[op])
     if platform not in COMMANDS or dataset not in COMMANDS[platform]:
         raise ValueError("unknown profile or dataset")
     lib = files("ntc_templates") / "templates"
@@ -58,6 +64,8 @@ def validate_rules(document):
             if (not isinstance(value, list) or not 1 <= len(value) <= 100
                     or any(not isinstance(s, str) or not 1 <= len(s) <= 256 for s in value)):
                 raise ValueError("expected a nonempty list of allowed values")
+        elif type(value) is bool and r["test"] in {"equals","not_equals"}:
+            continue
         elif not isinstance(value, str) or not 1 <= len(value) <= 256:
             raise ValueError("expected nonempty text")
     return rules
@@ -68,6 +76,12 @@ def _match(value, test, expected):
         return None
     if test == "contains" and isinstance(value, (str, list)):
         return expected in value
+    if type(value) is bool or type(expected) is bool:
+        if type(value) is not bool or type(expected) is not bool:
+            return None
+        return value == expected if test=="equals" else value != expected
+    if type(value) is int and test in {"at_least", "at_most"}:
+        return value>=expected if test=="at_least" else value<=expected
     if not isinstance(value, str):
         return None
     if test == "equals":
@@ -169,7 +183,8 @@ def assurance(snapshot, facts=None):
                 reason = first["local_port_source"]
             issues.append({"check": "neighbor_review", "devices": [link["source"]],
                            "subject": first["neighbor"], "detail": reason,
-                           "evidence": [{"device": r["source"], "dataset": r["protocol"].lower(),
+                           "evidence": [{"device": r["source"],
+                                         "dataset": "neighbors" if "controller" in snapshot else r["protocol"].lower(),
                                          "row": r.get("row"), "sha256": r["sha256"]} for r in inputs]})
     return {"snapshot": snapshot["id"], "source": snapshot["source"], "dataset_coverage": dict(counts),
             "gaps": gaps, "review": issues,

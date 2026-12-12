@@ -53,6 +53,18 @@ def lab_assets():
         yield Path(tmp)
 
 
+@contextmanager
+def controller_assets():
+    source = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1])) / "examples" / "controller"
+    if source.is_dir():
+        yield source
+        return
+    with tempfile.TemporaryDirectory() as tmp:
+        copy_wheel_resources(Path(tmp), "relaymap_controller",
+                             r"(?:(?:scope|checks)\.json|responses/[\w-]+/(?:[\w-]+/)?get[A-Za-z]+/1\.json)")
+        yield Path(tmp)
+
+
 def _receipt(snapshot):
     return {"id": snapshot["id"], "source": snapshot["source"], "finished": snapshot["finished"],
             "sha256": digest(encode(snapshot))}

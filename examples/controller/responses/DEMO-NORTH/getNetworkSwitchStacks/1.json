@@ -1,0 +1,27 @@
+[
+  {
+    "id": "DEMO-STACK",
+    "name": "north-lab",
+    "serials": [
+      "DEMO-CORE-0001",
+      "DEMO-LEAF-0002"
+    ],
+    "members": [
+      {
+        "serial": "DEMO-CORE-0001",
+        "name": "campus-core",
+        "mac": "02:00:00:00:10:01",
+        "role": "active",
+        "model": "MS450-24"
+      },
+      {
+        "serial": "DEMO-LEAF-0002",
+        "name": "lab-switch",
+        "mac": "02:00:00:00:10:02",
+        "role": "member",
+        "model": "MS450-24"
+      }
+    ],
+    "isMonitorOnly": false
+  }
+]

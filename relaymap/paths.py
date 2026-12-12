@@ -37,6 +37,8 @@ def adjacency(snapshot, source, target, *, one_sided=False):
     result = {"snapshot": snapshot["id"], "source": source, "target": target,
               "include_one_sided": one_sided,
               "scope": "LLDP and CDP observations only. VLAN continuity, forwarding and delivery are unknown."}
+    if snapshot.get("provider")=="meraki":
+        result["scope"]="Historical controller observations. Current adjacency, forwarding and delivery are unknown."
     if target not in predecessors:
         return {**result, "status": "no_observed_chain", "devices": [], "hops": []}
     chain, hops = [target], []
@@ -50,6 +52,8 @@ def adjacency(snapshot, source, target, *, one_sided=False):
                      "observations": [snapshot["links"][n - 1] for n in link["observations"]]})
         chain.append(previous)
     status = "reciprocal_chain" if all(h["both_ends"] for h in hops) else "one_sided_chain"
+    if snapshot.get("provider")=="meraki":
+        status="historical_controller_chain"
     return {**result, "status": status, "devices": chain[::-1], "hops": hops[::-1]}
 
 

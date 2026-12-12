@@ -53,6 +53,14 @@ def job_status(root):
     """A progress file does not establish that a collector is still running."""
     root = local_folder(root)
     metadata = read_json(root / "plan.json", 8 << 20)
+    if metadata.get("provider") == "meraki":
+        if not (root/"snapshot.sha256").exists(follow_symlinks=False):
+            from .meraki_capture import interrupted_count
+            return {"state": "unsealed", "committed_requests": interrupted_count(root),
+                    "scope": "Unverified Dashboard receipt count. No network call made."}
+        snap = verify(root)
+        return {"state":"verified","id":snap["id"],"source":snap["source"],
+                "requests":len(snap["controller"]["requests"]),"incomplete":snap["controller"]["incomplete"]}
     devices = _validate_plan(metadata)
     plan_hash = digest(encode(metadata))
     sealed = (root / "snapshot.sha256").exists(follow_symlinks=False)
@@ -99,6 +107,8 @@ def inspect_result(root, name, key, *, offset=0, limit=100, raw_out=None):
         if result is None:
             raise ValueError("dataset was not requested on this device")
         if raw_out is not None:
+            if snap.get("provider") == "meraki":
+                raise ValueError("controller runs retain selected JSON under responses, not raw CLI bodies")
             if not result["sha256"]:
                 raise ValueError("no complete response body was stored")
             local_folder(raw_out.parent)

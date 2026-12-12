@@ -13,10 +13,20 @@ from pathlib import Path
 
 from .editor import edit_inventory, read_inventory
 from .engine import SSH, Files, Network, continuation, digest, recover, run, verify
-from .inventory import Device, read_file
+from .inventory import Device, read_file, read_json
+from .meraki_capture import check_live, collect, proposal
+from .meraki_contract import Scope, parse_scope
+from .meraki_editor import edit_scope
+from .meraki_input import Dashboard, Responses
 from .storage import local_folder
 from .transport import PINS_LIMIT
-from .workspace import build_lab, build_workspace, copy_wheel_resources, verify_lab
+from .workspace import (
+    build_lab,
+    build_workspace,
+    controller_assets,
+    copy_wheel_resources,
+    verify_lab,
+)
 
 try:
     import tkinter as tk
@@ -28,13 +38,18 @@ except ImportError:
 DEMO, RAW, TOOLKIT, LIVE = "Campus demo", "Response files", "Cisco toolkit", "Live collection"
 LAB, ANALYZE = "Change lab", "Compare snapshots"
 RECOVER = "Recover collection"
+MERAKI_DEMO, MERAKI_FILES, MERAKI_LIVE = "Meraki demo", "Dashboard files", "Live Dashboard"
+CONTROLLER_MODES = {MERAKI_DEMO, MERAKI_FILES, MERAKI_LIVE}
 MODES = {
     DEMO: ("Four simulated switches. One deliberately missing capture. No network access.", "Run demo"),
     LAB: ("Compare two six-device snapshots. Trace the routing change and inspect a missing LLDP capture.", "Run change lab"),
     LIVE: ("Review commands before connecting. SSH requires known hosts. HTTPS uses system trust unless you select a CA.", "Review plan"),
     RAW: ("Choose the parent of the device folders containing dataset text files.", "Import files"),
     TOOLKIT: ("Select the parent of the indexed Cisco device folders. Original hashes are required.", "Import archive"),
-    RECOVER: ("Recover durable command evidence from a stopped, unsealed run. No devices will be contacted.", "Recover offline"),
+    MERAKI_DEMO: ("Explore two simulated networks. Compare reported availability and port state with neighbor evidence.", "Run demo"),
+    MERAKI_FILES: ("Select a RelayMap scope and the folder containing per-network Dashboard response files.", "Import files"),
+    MERAKI_LIVE: ("Review organization, networks and read-only operations before entering an access token.", "Review scope"),
+    RECOVER: ("Recover command or Dashboard request evidence from an interrupted run. No network access.", "Recover offline"),
     ANALYZE: ("Open a verified snapshot with optional baseline and rule files. Original captures remain unchanged.", "Create report"),
 }
 BLUE, NAVY, MUTED, PALE = "#087869", "#103347", "#52647e", "#e5f5f1"
@@ -53,6 +68,28 @@ class Plan:
     resume: Path | None = None
     anchor: str | None = None
     retained: tuple[int, ...] = ()
+
+
+@dataclass(frozen=True)
+class ControllerPlan:
+    mode: str
+    scope: Scope
+    source: Path | None
+    output: Path
+
+
+def prepare_controller(mode, config, source, destination):
+    if mode not in CONTROLLER_MODES or not config:
+        raise ValueError
+    scope = parse_scope(read_json(Path(config)))
+    if mode == MERAKI_LIVE:
+        check_live(scope)
+        folder = None
+    elif source:
+        folder = local_folder(source, strict=True)
+    else:
+        raise ValueError
+    return ControllerPlan(mode, scope, folder, _output(destination))
 
 
 def _source_demo():
@@ -109,6 +146,20 @@ def prepare(mode, config, source, destination, ca_file=None, resume=None, *, dem
 
 
 def preview(plan):
+    if isinstance(plan, ControllerPlan):
+        review = proposal(plan.scope)
+        return "\n".join([
+            "Dashboard HTTPS   ·   " + review["hostname"] + "   ·   system certificate trust",
+            "Organization   " + plan.scope.organization,
+            "Networks   " + ", ".join(plan.scope.networks),
+            "OAuth read scopes   " + ", ".join(review["oauth_scopes"]),
+            f"Up to {review['max_devices']} devices and {review['max_requests']} requests.",
+            "No automatic redirect or retry. No connection to reported addresses.",
+            "", "Selected operations", *("   " + op for op in plan.scope.operations),
+            "", "Organization requests", *("GET " + path for path in review["organization_requests"]),
+            "", "Conditional GET paths for assigned devices or listed networks",
+            *review["conditional_requests"],
+        ])
     lines = []
     if plan.resume:
         lines.extend([f"Continuation from {plan.resume.name} • {len(plan.retained)} devices retained",
@@ -147,6 +198,36 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
     error = "Check the inventory, input files and local destination folder."
     temp = None
     try:
+        if existing is None and (isinstance(plan, ControllerPlan) or
+                                 plan is None and request[0] in CONTROLLER_MODES):
+            if stop.is_set():
+                raise InterruptedError
+            if plan is None:
+                error = "Check the Dashboard scope JSON, response folder and destination. Demo scope is offline only."
+                if request[0] == MERAKI_DEMO:
+                    with controller_assets() as assets:
+                        demo = prepare_controller(MERAKI_DEMO, assets / "scope.json", assets / "responses", request[3])
+                        events.put(("starting", demo.output))
+                        collect(demo.scope, Responses(demo.source), demo.output, stop=stop)
+                        existing = demo.output
+                else:
+                    plan = prepare_controller(*request)
+                    if plan.mode == MERAKI_LIVE:
+                        events.put(("review", plan))
+                        return
+            if plan is not None:
+                if plan.mode == MERAKI_LIVE:
+                    error = "Dashboard collection cancelled. Check the reviewed scope and read-only access token."
+                    if not credentials or len(credentials) != 1:
+                        raise ValueError
+                    source = Dashboard(credentials[0])
+                else:
+                    source = Responses(plan.source)
+                error = "Check free space, response files and permissions in the selected destination."
+                events.put(("starting", plan.output))
+                collect(plan.scope, source, plan.output, stop=stop,
+                        progress=lambda n, op: events.put(("dashboard_progress", (n, op))))
+                existing = plan.output
         if existing is None and plan is None and request[0] == RECOVER:
             if not request[1] or stop.is_set():
                 raise ValueError
@@ -229,6 +310,10 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
         snapshot = verify(folder)
         results = [r for d in snapshot["devices"] for r in d["results"]]
         parsed = sum(r["status"] == "ok" for r in results)
+        if "controller" in snapshot:
+            data = snapshot["controller"]
+            events.put(("dashboard_summary", (len(data["requests"]), len(data["issues"]),
+                                              data["halt"], data["incomplete"])))
         events.put(("verified", (folder, parsed, len(results))))
     except InterruptedError:
         events.put(("error", "Stopped. Open Recover collection to inspect saved work."))
@@ -240,9 +325,13 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
 
 
 def approve(root, plan):
+    controller = isinstance(plan, ControllerPlan)
+
     class Review(simpledialog.Dialog):
         def body(self, frame):
-            ttk.Label(frame, text=f"{len(plan.devices)} listed devices    ·    20 seconds per exchange",
+            heading = (f"{len(plan.scope.networks)} networks    ·    Cisco Meraki Dashboard" if controller else
+                       f"{len(plan.devices)} listed devices    ·    20 seconds per exchange")
+            ttk.Label(frame, text=heading,
                       font=("Segoe UI", 11, "bold")).grid(row=0, columnspan=2, sticky="w", pady=6)
             text = tk.Text(frame, width=78, height=15, font=("Consolas", 10), wrap="word", fg=NAVY)
             scroll = ttk.Scrollbar(frame, command=text.yview)
@@ -253,13 +342,14 @@ def approve(root, plan):
             text.configure(state="disabled")
             self.note = ttk.Label(frame, text="Use an authorized read-only account. Credentials last for this run only.")
             self.note.grid(row=2, columnspan=2, sticky="w", pady=10)
-            self.user = ttk.Entry(frame)
             self.secret = ttk.Entry(frame, show="*", exportselection=False)
-            for i, (label, field) in enumerate((("Username", self.user), ("Password", self.secret)), 3):
+            self.user = None if controller else ttk.Entry(frame)
+            fields = (("Bearer token", self.secret),) if controller else (("Username", self.user), ("Password", self.secret))
+            for i, (label, field) in enumerate(fields, 3):
                 ttk.Label(frame, text=label).grid(row=i, sticky="w")
                 field.grid(row=i, column=1, sticky="ew", pady=4)
             frame.columnconfigure(1, weight=1)
-            return self.user
+            return self.secret if controller else self.user
 
         def buttonbox(self):
             bar = ttk.Frame(self)
@@ -269,13 +359,14 @@ def approve(root, plan):
             self.bind("<Escape>", self.cancel)
 
         def validate(self):
-            if self.user.get().strip() and self.secret.get():
+            if (controller or self.user.get().strip()) and self.secret.get():
                 return True
-            self.note.configure(text="Enter both a username and a password to connect.", foreground="#a23d14")
+            text = "Enter the read-only access token." if controller else "Enter both a username and a password to connect."
+            self.note.configure(text=text, foreground="#a23d14")
             return False
 
         def apply(self):
-            self.result = (self.user.get().strip(), self.secret.get())
+            self.result = (self.secret.get(),) if controller else (self.user.get().strip(), self.secret.get())
             self.secret.delete(0, "end")
 
     dialog = Review(root, title="Review live collection")
@@ -300,12 +391,13 @@ class Desktop:
         tk.Label(rail, text="RelayMap", font=("Segoe UI", 20, "bold"), fg="white",
                  bg=NAVY, padx=9).pack(anchor="w", pady=(0, 6))
         self.tabs = {}
-        for label, actions in (("EXPLORE", (DEMO, LAB)), ("COLLECT", (LIVE, RAW, TOOLKIT)),
+        for label, actions in (("EXPLORE", (DEMO, LAB, MERAKI_DEMO)), ("DEVICES", (LIVE, RAW, TOOLKIT)),
+                               ("MERAKI", (MERAKI_LIVE, MERAKI_FILES)),
                                ("ANALYZE", (ANALYZE, RECOVER))):
             tk.Label(rail, text=label, bg=NAVY, fg="#aec7d1", padx=10,
-                     font=("Segoe UI", 8, "bold")).pack(anchor="w", pady=(14, 4))
+                     font=("Segoe UI", 8, "bold")).pack(anchor="w", pady=(9, 3))
             for name in actions:
-                button = tk.Button(rail, text=name, width=20, anchor="w", relief="flat", bd=0, padx=10, pady=8,
+                button = tk.Button(rail, text=name, width=20, anchor="w", relief="flat", bd=0, padx=10, pady=5,
                                    activebackground="#23605f", activeforeground="white",
                                    command=lambda m=name: self.select(m))
                 button.pack(fill="x", pady=1)
@@ -327,7 +419,8 @@ class Desktop:
         self.info = tk.Label(frame, bg="white", fg=MUTED, wraplength=524, justify="left")
         self.info.grid(row=2, columnspan=3, sticky="w", pady=(4, 18))
         self.values = {key: tk.StringVar(root) for key in ("inventory", RAW, TOOLKIT, LIVE, "ca", "out",
-                                                         "current", "before", "rules", "resume", "interrupted")}
+                                                         "current", "before", "rules", "resume", "interrupted",
+                                                         "scope", MERAKI_FILES)}
         self.values["out"].set(str(Path.home()))
         self.fields = []
         for i in range(5):
@@ -350,11 +443,12 @@ class Desktop:
 
     def select(self, mode):
         self.mode = mode
+        self.edit.configure(text="Build scope…" if mode in CONTROLLER_MODES else "Build inventory…")
         for key, button in self.tabs.items():
             button.configure(bg="#1f5b5b" if key == mode else NAVY, fg="white" if key == mode else "#d7e8ef")
         self.headline.configure(text=mode)
         self.info.configure(text=MODES[mode][0])
-        self.status.configure(text="Ready for review" if mode == LIVE else "Offline  ·  Ready")
+        self.status.configure(text="Ready for review" if mode in (LIVE, MERAKI_LIVE) else "Offline  ·  Ready")
         self.gauge.configure(value=0)
         self.action.configure(text=MODES[mode][1])
         entries = [("inventory", "Inventory JSON / CSV"), (mode, "SSH known hosts" if mode == LIVE else "Input folder"),
@@ -364,8 +458,11 @@ class Desktop:
                        ("rules", "Checks (optional)"), (None, ""), ("out", "Save under")]
         if mode == RECOVER:
             entries = [("interrupted", "Interrupted run"), (None, ""), (None, ""), (None, ""), ("out", "Save under")]
+        if mode in CONTROLLER_MODES:
+            entries = [("scope", "Dashboard scope JSON"), (MERAKI_FILES if mode == MERAKI_FILES else None, "Responses"),
+                       (None, ""), (None, ""), ("out", "Save under")]
         for (key, title), widgets in zip(entries, self.fields, strict=True):
-            if key is None or (mode in (DEMO, LAB) and key != "out") or (mode != LIVE and key == "ca"):
+            if key is None or (mode in (DEMO, LAB, MERAKI_DEMO) and key != "out") or (mode != LIVE and key == "ca"):
                 for widget in widgets:
                     widget.grid_remove()
                 continue
@@ -374,10 +471,18 @@ class Desktop:
             label, entry, button = widgets
             label.configure(text=title)
             entry.configure(textvariable=self.values[key],
-                            state="normal" if key in {"ca", "before", "rules", "resume"} else "readonly")
+                            state="normal" if key in {"ca", "before", "rules", "resume", "scope"} else "readonly")
             button.configure(command=lambda k=key: self.pick(k))
 
     def edit_devices(self):
+        if self.mode in CONTROLLER_MODES:
+            path = edit_scope(self.root, self.values["scope"].get())
+            if path:
+                self.values["scope"].set(str(path))
+                if self.mode == MERAKI_DEMO:
+                    self.select(MERAKI_FILES)
+                self.status.configure(text="Scope saved. No connections opened.")
+            return
         path = edit_inventory(self.root, self.values["inventory"].get())
         if path:
             self.values["inventory"].set(str(path))
@@ -386,7 +491,7 @@ class Desktop:
             self.status.configure(text="Inventory saved. No connections opened.")
 
     def pick(self, key):
-        if key in ("inventory", LIVE, "ca", "rules"):
+        if key in ("inventory", LIVE, "ca", "rules", "scope"):
             path = filedialog.askopenfilename(parent=self.root)
         else:
             path = filedialog.askdirectory(parent=self.root, mustexist=True)
@@ -401,13 +506,14 @@ class Desktop:
     def cancel(self):
         self.stop.set()
         self.action.configure(state="disabled")
-        self.status.configure(text="Stopping after current device work…")
+        self.status.configure(text="Stopping after the current operation…")
 
     def start(self, existing=None):
         if self.busy:
             self.cancel()
             return
         self.busy, self.stop, self.running_path = True, threading.Event(), None
+        self.controller_summary = None
         for widget in [self.open, self.edit, *self.tabs.values(), *(row[2] for row in self.fields)]:
             widget.configure(state="disabled")
         self.action.configure(text="Stop")
@@ -420,6 +526,8 @@ class Desktop:
             request = (ANALYZE, *(self.values[k].get() for k in ("current", "before", "out", "rules")))
         elif self.mode == RECOVER:
             request = (RECOVER, self.values["interrupted"].get(), "", self.values["out"].get())
+        elif self.mode in CONTROLLER_MODES:
+            request = (self.mode, self.values["scope"].get(), self.values[MERAKI_FILES].get(), self.values["out"].get())
         self.launch(request=request, existing=existing)
 
     def launch(self, **kwargs):
@@ -431,6 +539,13 @@ class Desktop:
             kind, data = self.events.get_nowait()
             if kind == "starting":
                 self.running_path = data
+                continue
+            if kind == "dashboard_progress":
+                if not self.stop.is_set():
+                    self.status.configure(text=f"{data[0]} requests processed\n{data[1]}")
+                continue
+            if kind == "dashboard_summary":
+                self.controller_summary = data
                 continue
             if kind == "progress":
                 if not self.stop.is_set():
@@ -449,7 +564,7 @@ class Desktop:
                 credentials = approve(self.root, data)
                 if not credentials:
                     return self.finish("Cancelled before connection.")
-                self.status.configure(text="Collecting the reviewed inventory…")
+                self.status.configure(text="Collecting the reviewed scope…")
                 return self.launch(plan=data, credentials=credentials)
             if kind == "verified":
                 folder, ok, total = data
@@ -462,6 +577,10 @@ class Desktop:
                     opened = False
                 gap = "1 gap" if total - ok == 1 else f"{total - ok} gaps"
                 summary = f"Evidence checked  ·  {ok}/{total} parsed  ·  {gap}"
+                if self.controller_summary:
+                    count, issues, halt, incomplete = self.controller_summary
+                    state = "Stopped" if halt else "Partial coverage" if incomplete else "Evidence checked"
+                    summary = f"{state}  ·  {count} requests  ·  {issues} review items  ·  {gap}"
                 return self.finish(summary + ("\n" if opened else "\nOpen report.html in ") + folder.name)
             if self.running_path:
                 self.values["interrupted"].set(str(self.running_path))

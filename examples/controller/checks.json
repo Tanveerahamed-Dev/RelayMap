@@ -1,0 +1,22 @@
+{
+  "checks": [
+    {
+      "name": "Reported online",
+      "platform": "meraki_dashboard",
+      "dataset": "availability",
+      "column": "status",
+      "test": "equals",
+      "expect": "online"
+    },
+    {
+      "name": "Core port 1 enabled",
+      "platform": "meraki_dashboard",
+      "dataset": "port_config",
+      "devices": ["DEMO-CORE-0001"],
+      "where": {"portId": "1"},
+      "column": "enabled",
+      "test": "equals",
+      "expect": true
+    }
+  ]
+}

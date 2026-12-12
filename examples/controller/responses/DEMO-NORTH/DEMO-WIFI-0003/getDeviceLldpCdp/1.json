@@ -1,0 +1,13 @@
+{
+  "sourceMac": "02:00:00:00:10:03",
+  "ports": {
+    "1": {
+      "cdp": {
+        "deviceId": "campus-core",
+        "portId": "22",
+        "sourcePort": "1",
+        "address": "192.0.2.10"
+      }
+    }
+  }
+}

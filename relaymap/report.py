@@ -42,6 +42,10 @@ def _project(snapshot, checks):
     data.update(_select(snapshot, "schema original_source recovered_from"))
     if snapshot.get("schema") == 3:
         data["discovery"] = snapshot.get("discovery", [])
+    if snapshot.get("provider") == "meraki":
+        data["provider"] = "meraki"
+        data["scope"] = snapshot["scope"]
+        data["controller"] = snapshot["controller"]
     if snapshot.get("continuation"):
         parent = snapshot["continuation"]
         data["continuation"] = {
@@ -49,8 +53,12 @@ def _project(snapshot, checks):
             "retained": [snapshot["devices"][int(i)]["name"] for i in sorted(parent["retained"], key=int)]}
     for original, device in zip(snapshot["devices"], data["devices"], strict=True):
         device.update(_select(original, "port depth started finished elapsed_ms declared_platform transport seed"))
+        if "controller" in data:
+            device.update(_select(original, "networkId organizationId"))
         for raw, result in zip(original["results"], device["results"], strict=True):
             result.update(_select(raw, "captured phase delivery elapsed_ms http_status"))
+            if "controller" in data:
+                result.update(_select(raw, "operation request source_rows"))
             if raw.get("api"):
                 result["api"] = _select(raw["api"], "request_sha256 response_sha256")
             if raw["rows"]:
@@ -64,6 +72,8 @@ def _project(snapshot, checks):
                 result["route_index"] = routes
     for raw, link in zip(snapshot["links"], data["links"], strict=True):
         link.update(_select(raw, "row local_port_source sha256"))
+        if "controller" in data:
+            link.update(_select(raw, "reported_source"))
         if raw.get("support"):
             link["support"] = _select(raw["support"], "dataset row sha256")
     facts = inventory_facts(snapshot)
@@ -96,7 +106,10 @@ def workspace(snapshot, baseline=None, *, checks=None):
     modules = ("base.js", "tables.js", "topology.js", "analysis.js", "workspace.js")
     script = "'use strict';\n" + _SEARCH + "\n".join(_asset(name) for name in modules)
     markup = _asset("workspace.html")
-    if any(record["schema"] >= 3 for record in snapshots):
+    if any(record.get("provider") == "meraki" for record in snapshots):
+        script += "\n" + _asset("controller.js")
+        style += "\n" + _asset("receipts.css")
+    elif any(record["schema"] >= 3 for record in snapshots):
         script += "\n" + _asset("receipts.js")
         style += "\n" + _asset("receipts.css")
     if packed_size:

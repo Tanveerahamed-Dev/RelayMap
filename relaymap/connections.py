@@ -8,6 +8,8 @@ def _outcome(device, session):
         return "legacy_unknown"
     if session["stage"] == "interrupted":
         return "interrupted"
+    if session["stage"] == "controller":
+        return "controller_observation"
     if device["depth"] is None:
         return session["error"]
     if session["mode"] in {"files", "toolkit"}:
@@ -60,5 +62,6 @@ def connections(snapshot):
     return {"snapshot": snapshot["id"], "source": snapshot["source"], "listed": len(rows),
             "attempted": None if legacy or uncertain else sum(bool(r["attempted"]) for r in current),
             "authenticated": None if legacy or uncertain else sum(bool(r["authenticated"]) for r in current),
-            "incomplete": legacy or snapshot["source"] == "recovery" or any(r["gaps"] for r in rows),
+            "incomplete": legacy or snapshot["source"] == "recovery" or
+                          snapshot.get("controller", {}).get("incomplete", False) or any(r["gaps"] for r in rows),
             "outcomes": dict(summary), "devices": rows}

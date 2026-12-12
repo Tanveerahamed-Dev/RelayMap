@@ -1,0 +1,50 @@
+[
+  {
+    "networkId": "DEMO-NORTH",
+    "serial": "DEMO-CORE-0001",
+    "name": "campus-core",
+    "lanIp": "192.0.2.10",
+    "mac": "02:00:00:00:10:01",
+    "productType": "switch",
+    "model": "MS450-24",
+    "firmware": "switch-15-5-2",
+    "tags": [
+      "simulation"
+    ],
+    "conversion": {
+      "status": null
+    }
+  },
+  {
+    "networkId": "DEMO-NORTH",
+    "serial": "DEMO-LEAF-0002",
+    "name": "lab-switch",
+    "lanIp": "192.0.2.11",
+    "mac": "02:00:00:00:10:02",
+    "productType": "switch",
+    "model": "MS450-24",
+    "firmware": "switch-15-5-2",
+    "tags": [
+      "simulation"
+    ],
+    "conversion": {
+      "status": null
+    }
+  },
+  {
+    "networkId": "DEMO-NORTH",
+    "serial": "DEMO-WIFI-0003",
+    "name": "studio-ap",
+    "lanIp": "192.0.2.12",
+    "mac": "02:00:00:00:10:03",
+    "productType": "wireless",
+    "model": "MR34",
+    "firmware": "wireless-25-14",
+    "tags": [
+      "simulation"
+    ],
+    "conversion": {
+      "status": null
+    }
+  }
+]

@@ -16,7 +16,11 @@ def check_desktop():
 
     from relaymap.catalog import all_templates
     from relaymap.engine import Files, run, verify
-    from relaymap.workspace import build_lab, verify_lab
+    from relaymap.inventory import read_json
+    from relaymap.meraki_capture import collect
+    from relaymap.meraki_contract import parse_scope
+    from relaymap.meraki_input import Responses
+    from relaymap.workspace import build_lab, controller_assets, verify_lab
 
     if not paramiko.Transport:
         raise RuntimeError("Missing SSH transport")
@@ -42,6 +46,14 @@ def check_desktop():
             if (verify_lab(folder) != info or info["changes"].get("rows_changed") != 6
                     or info["checks"] != {"pass": 3, "fail": 1, "unknown": 2}):
                 raise RuntimeError("Paired demo or intent checks differ from expected results")
+            dashboard = Path(destination) / "dashboard"
+            with controller_assets() as assets:
+                scope = parse_scope(read_json(assets / "scope.json"))
+                collect(scope, Responses(assets / "responses"), dashboard)
+            model = verify(dashboard)
+            evidence = model["controller"]
+            if (len(model["devices"]), len(evidence["requests"]), len(evidence["issues"])) != (4, 18, 3):
+                raise RuntimeError("Unexpected bundled controller results")
     finally:
         root.destroy()
 

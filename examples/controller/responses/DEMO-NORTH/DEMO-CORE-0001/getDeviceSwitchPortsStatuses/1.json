@@ -1,0 +1,22 @@
+[
+  {
+    "portId": "22",
+    "enabled": true,
+    "status": "Disconnected",
+    "isUplink": false,
+    "speed": "",
+    "duplex": "",
+    "errors": [],
+    "warnings": []
+  },
+  {
+    "portId": "1",
+    "enabled": true,
+    "status": "Connected",
+    "isUplink": false,
+    "speed": "10 Gbps",
+    "duplex": "full",
+    "errors": [],
+    "warnings": []
+  }
+]

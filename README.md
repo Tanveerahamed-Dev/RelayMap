@@ -1,10 +1,22 @@
 # RelayMap
 
-Collect a network snapshot from a defined inventory, inspect the evidence behind each table, and compare two runs offline. The collector supports 126 platform and dataset combinations across ten profiles. Choose SSH, or use [Nexus NX-API or Arista eAPI over HTTPS](docs/vendor-api.md).
+Collect a network snapshot from a defined inventory, inspect the evidence behind each table, and compare two runs offline. The collector supports 126 platform and dataset combinations across ten device profiles, plus seven [Meraki Dashboard GET operations](docs/meraki.md). Device sessions use SSH or [Nexus NX-API and Arista eAPI over HTTPS](docs/vendor-api.md).
 
 **Status** — Independent implementation. Tested with local SSH and TLS simulators and pinned public parser fixtures. Physical-device compatibility, production scale and full IP Fabric parity remain unverified. The offline demo needs no appliance, credentials or production data.
 
-**What is new in 0.3** — Follow the [discovery trail](docs/discovery.md) back to a source row. [Recover completed commands](docs/recovery.md) from an interrupted transaction. [Inspect large tables](docs/large-tables.md) and verify raw response bytes in your browser.
+**New in 0.4** — Review an explicit organization and network selection, collect Dashboard reports and check each retained response against its digest. Follow the [device discovery trail](docs/discovery.md), [recover completed commands](docs/recovery.md) and [inspect large tables](docs/large-tables.md).
+
+## Try the Dashboard collector
+
+Open **Meraki demo** in the Windows launcher, or run the same two-network simulation from this checkout. No controller credentials are used.
+
+```powershell
+uv run --locked relaymap meraki demo --out runs/dashboard
+uv run --locked relaymap meraki evidence runs/dashboard --table issues
+Invoke-Item -LiteralPath .\runs\dashboard\report.html
+```
+
+Both collector commands return **exit code 2**. The [simulated responses](examples/controller/README.md) include two missing device datasets and three review items. Use **API requests** to verify an individual response, **Switch ports** to compare configuration and reported state, and **Controller review** to see why some observations cannot be joined. The [Dashboard guide](docs/meraki.md) covers live scope selection, supported operations, file import, limits and offline recovery.
 
 ## Start with the change lab
 
@@ -96,6 +108,9 @@ The SSH session expects a stable ASCII prompt ending in `#` or `>`. Prompt detec
 | Task | CLI after `uv run --locked relaymap` |
 | --- | --- |
 | List supported platform and dataset names | `catalog` |
+| Preview scoped Dashboard GET operations | `meraki plan SCOPE_JSON` |
+| Import Dashboard pages | `meraki import SCOPE_JSON RESPONSES --out NEW` |
+| Inspect Dashboard receipt history | `meraki evidence RUN --table requests` |
 | Classify an offline version response | `identify FILE` |
 | Inspect recorded progress without connecting | `status RUN` |
 | Review [discovery evidence](docs/discovery.md) | `discovery RUN` |
@@ -127,7 +142,7 @@ Use a new output directory for each run. A plain import reads `FOLDER/<device na
 
 The raw response files, parsed values and generated HTML can contain sensitive network details. Restrict access to the output folder. RelayMap does not encrypt files at rest. The report embeds parsed data and hashes. Raw device text stays out of the HTML. Choose a matching local file to verify its SHA-256 before viewing a bounded preview.
 
-Each report is derived from a local plan, per-device journals, raw response bodies and SHA-256 digests. Replay checks engine and parser versions. Version 0.3 can also verify 0.1 and 0.2 materials when their interpretation still matches exactly. Retain the reported snapshot digest separately when custody matters. Adjacent checksums alone cannot establish authenticity. Recovered journals lack a verified original seal.
+Device reports use a local plan, per-device journals, raw response bodies and SHA-256 digests. Dashboard runs retain selected native fields, request records and separate input and projection hashes. Replay checks the applicable version and parsing contract. Version 0.4 can verify earlier device materials when their interpretation still matches exactly. Retain the reported snapshot digest separately when custody matters. Adjacent checksums alone cannot establish authenticity. Recovered journals lack a verified original seal.
 
 Comparison preserves duplicate rows and flags changed identity bindings and missing evidence separately. Volatile values such as ages and uptimes can appear as changes. A longest-prefix result describes captured routing information. It cannot prove packet delivery. A neighbor report describes one direction of observation.
 

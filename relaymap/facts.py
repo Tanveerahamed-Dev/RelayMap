@@ -3,6 +3,8 @@
 import ipaddress
 from collections import defaultdict
 
+from .meraki_contract import PROFILE
+
 # Each tuple lists the actual NTC columns for observed host name, software,
 # model and device serial, in that order. None means no binding was established.
 VERSION_FIELDS = {
@@ -90,8 +92,13 @@ def _serials(value):
 def identity(device):
     names, versions, models, serials, evidence = [], [], [], [], []
     profile = device["platform"]
-    for row, ref in observed(device, "version", "hostname", "inventory"):
-        if ref["dataset"] == "version" and profile in VERSION_FIELDS:
+    for row, ref in observed(device, "version", "hostname", "inventory", "assigned"):
+        if profile == PROFILE and ref["dataset"] == "assigned":
+            names.extend(_strings(row.get("name")))
+            versions.extend(_strings(row.get("firmware")))
+            models.extend(_strings(row.get("model")))
+            serials.extend(_serials(row["serial"]))
+        elif ref["dataset"] == "version" and profile in VERSION_FIELDS:
             name, version, model, serial = VERSION_FIELDS[profile]
             names.extend(_strings(row.get(name)))
             versions.extend(_strings(row.get(version)))
@@ -105,14 +112,17 @@ def identity(device):
         else:
             continue
         evidence.append(ref)
-    return {"device": device["name"], "login_ip": device["host"], "platform": profile,
+    return {"device": device["name"], "login_ip": None if profile==PROFILE else device["host"], "platform": profile,
             "reported_names": _distinct(names), "software": _distinct(versions),
             "models": _distinct(models), "serials": _distinct(serials), "evidence": evidence}
 
 
 def components(device):
     """Do not promote a module or transceiver serial to a unique chassis identifier."""
-    for row, ref in observed(device, "inventory", "modules", "stack"):
+    for row, ref in observed(device, "inventory", "modules", "stack", "assigned"):
+        if ref["dataset"] == "assigned" and device["platform"] == PROFILE:
+            yield {**ref,"label":row.get("name"),"part":row.get("model"),"serials":_serials(row["serial"])}
+            continue
         if ref["dataset"] == "inventory" and device["platform"] == "juniper_junos":
             # Do not zip sparse part and serial lists. Their alignment is unknown.
             for key, value in row.items():
@@ -232,7 +242,28 @@ def inventory_facts(snapshot):
     devices = snapshot["devices"]
     assets = [identity(d) for d in devices]
     ports = [row for d in devices for row in interfaces(d)]
+    for port in snapshot.get("controller",{}).get("ports",[]):
+        record = port["telemetry"] or port["config"]
+        if record:
+            enabled = port["configured_enabled"]
+            ports.append({**record,"name":port["portId"],"admin":None if enabled is None else
+                          ("enabled" if enabled else "disabled"), "link":port["status"], "protocol":None,
+                          "vrf":None, "mtu":None, "addresses":[]})
     ips = list(addresses(ports))
+    for d in devices:
+        if d["platform"] != PROFILE:
+            continue
+        for row, ref in observed(d, "assigned", "uplinks"):
+            if ref["dataset"]=="assigned" and d.get("host"):
+                ips.append({**ref, "interface":None, "vrf":None,"address":d["host"],"prefix_length":None,
+                            "family":ipaddress.ip_address(d["host"]).version,"field":"lanIp"})
+            for uplink in row.get("uplinks") or []:
+                for address in uplink.get("addresses") or []:
+                    for text in _strings(address.get("address")):
+                        value = _address(text, {})
+                        if value:
+                            ips.append({**ref, **value, "interface":uplink.get("interface"),
+                                        "vrf":None, "field":"uplinks.addresses.address"})
     return {
         "snapshot": snapshot["id"], "devices": assets,
         "components": [record for d in devices for record in components(d)],

@@ -26,12 +26,18 @@ def compare(before, after):
     old = {d["name"]: d for d in before["devices"]}
     new = {d["name"]: d for d in after["devices"]}
     changes, gaps, same = [], [], 0
+    limited = any(s.get("controller", {}).get("incomplete") for s in (before, after))
+    if limited:
+        gaps.append({"device": None, "reason": "incomplete_controller_scope"})
     for name in sorted(old.keys() | new.keys()):
         left, right = old.get(name), new.get(name)
         if not left or not right:
-            gaps.append({"device": name, "reason": "inventory_added" if right else "inventory_removed"})
+            gaps.append({"device": name, "reason": "scope_unverified" if limited else
+                         "inventory_added" if right else "inventory_removed"})
             continue
-        if any(left[k] != right[k] for k in ("host", "port", "platform")):
+        bindings = ("organizationId", "networkId", "platform") if left.get("transport") == "meraki" else (
+            "host", "port", "platform")
+        if any(left.get(k) != right.get(k) for k in bindings) or left.get("transport","ssh")!=right.get("transport","ssh"):
             gaps.append({"device": name, "reason": "binding_changed"})
             continue
         first, second = [{r["dataset"]: r for r in d["results"]} for d in (left, right)]
@@ -119,6 +125,8 @@ def find(snapshot, term, *, offset=0, limit=None):
         raise ValueError("use a nonnegative offset and 1 to 10000 rows")
     matches = _matches(term.strip())
     hits, gaps = [], []
+    if snapshot.get("controller", {}).get("incomplete"):
+        gaps.append({"device": None, "dataset": None, "reason": "incomplete_controller_scope"})
     total = 0
     for device in snapshot["devices"]:
         for result in device["results"]:

@@ -10,6 +10,7 @@ assets = [
     (str(base / "relaymap" / "ui"), "relaymap/ui"),
     (str(base / "examples" / "demo"), "examples/demo"),
     (str(base / "examples" / "lab"), "examples/lab"),
+    (str(base / "examples" / "controller"), "examples/controller"),
     (str(base / "third_party" / "ntc-templates"), "licenses/ntc-templates"),
 ]
 templates = ["templates/" + name for name in all_templates()]

@@ -1,0 +1,32 @@
+[
+  {
+    "network": {
+      "id": "DEMO-NORTH"
+    },
+    "serial": "DEMO-CORE-0001",
+    "name": "campus-core",
+    "mac": "02:00:00:00:10:01",
+    "productType": "switch",
+    "status": "online"
+  },
+  {
+    "network": {
+      "id": "DEMO-NORTH"
+    },
+    "serial": "DEMO-LEAF-0002",
+    "name": "lab-switch",
+    "mac": "02:00:00:00:10:02",
+    "productType": "switch",
+    "status": "alerting"
+  },
+  {
+    "network": {
+      "id": "DEMO-NORTH"
+    },
+    "serial": "DEMO-WIFI-0003",
+    "name": "studio-ap",
+    "mac": "02:00:00:00:10:03",
+    "productType": "wireless",
+    "status": "online"
+  }
+]

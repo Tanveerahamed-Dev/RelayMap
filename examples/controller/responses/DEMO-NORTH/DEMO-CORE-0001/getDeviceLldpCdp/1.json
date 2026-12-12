@@ -1,0 +1,23 @@
+{
+  "sourceMac": "02:00:00:00:10:01",
+  "ports": {
+    "1": {
+      "lldp": {
+        "systemName": "lab-switch",
+        "portId": "1",
+        "chassisId": "02:00:00:00:10:02",
+        "managementAddress": "192.0.2.11",
+        "sourcePort": "1"
+      }
+    },
+    "22": {
+      "lldp": {
+        "systemName": "studio-ap",
+        "portId": "1",
+        "chassisId": "02:00:00:00:10:03",
+        "managementAddress": "192.0.2.12",
+        "sourcePort": "12"
+      }
+    }
+  }
+}

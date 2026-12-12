@@ -1,5 +1,7 @@
 # Collection engine
 
+This page describes the direct-device pipeline. The [Dashboard adapter](meraki.md) has its own organization and network scope, GET scheduler and receipt format. Both pipelines support offline review, verification and recovery.
+
 RelayMap starts with a reviewed list of literal IP addresses. A seed can supply neighbor evidence that activates another listed device in a later round. Each listed address gets at most one session. No address range, external discovery service, shell fragment or credential is accepted in the inventory.
 
 The [IP Fabric discovery overview](https://docs.ipfabric.io/main/overview/How_Discovery_Works/CLI_discovery/) describes a broader scope, including discovery beyond a seed and per-device failures. The reference software separates scheduling, worker execution and platform-specific parsing. RelayMap implements those responsibilities independently using a bounded local thread pool, pinned SSH, a sourced command catalog and pinned public TextFSM templates. Its JSON fields, storage and CLI are local designs. There is no compatibility claim for an IP Fabric endpoint, database or payload.

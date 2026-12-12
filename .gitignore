@@ -23,6 +23,11 @@ inventory*.json
 **/snapshot.sha256
 **/report.html
 **/journal/
+**/requests/
+**/responses/
+!examples/**/responses/
+**/scope.json
+!examples/controller/scope.json
 **/tables/
 **/changes.json
 **/workspace.json

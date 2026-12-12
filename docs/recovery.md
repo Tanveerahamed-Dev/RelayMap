@@ -1,5 +1,7 @@
 # Inspect, recover and continue
 
+For Dashboard runs, use [request recovery](meraki.md#import-and-replay-offline). The same `status` and `recover` commands work for committed API responses. Recovered Dashboard evidence cannot resume a live token or continue a previous pagination chain.
+
 RelayMap 0.3 preserves completed device transactions and checkpoints a completed command prefix when another exchange is pending. An unsealed folder is never treated as a finished snapshot. The recovery operation is offline.
 
 ## Inspect durable progress

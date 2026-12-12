@@ -28,11 +28,14 @@ def _multiset(result, without):
 
 
 def _binding(device):
+    if device.get("transport")=="meraki":
+        return device["organizationId"],device["networkId"],device["name"]
     return device["host"], device["port"], device["platform"], device.get("transport", "ssh")
 
 
 def _index(snapshot):
-    return {d["host"]: d for d in snapshot["devices"]}
+    return {(("meraki",*_binding(d)) if d.get("transport")=="meraki" else ("device",d["host"])): d
+            for d in snapshot["devices"]}
 
 
 def _version_evidence(record):
@@ -41,7 +44,8 @@ def _version_evidence(record):
 
 
 def _summary(device):
-    return {"name": device["name"], "host": device["host"], "port": device["port"],
+    location = {key: device[key] for key in ("organizationId", "networkId") if key in device}
+    return {**location, "name": device["name"], "host": device["host"], "port": device["port"],
             "platform": device["platform"], "transport": device.get("transport", "ssh"),
             "status": device["status"]}
 
@@ -57,10 +61,12 @@ def changes(before, after):
     old, new = _index(before), _index(after)
     summary = Counter()
     inventory, comparisons = [], []
+    limited=any(s.get("controller",{}).get("incomplete") for s in (before,after))
     for address in sorted(old.keys() | new.keys()):
         first, second = old.get(address), new.get(address)
         if first is None or second is None:
-            inventory.append({"kind": "added_to_inventory" if second else "removed_from_inventory",
+            inventory.append({"kind": ("scope_unverified" if limited else
+                                       "added_to_inventory" if second else "removed_from_inventory"),
                               "before": _summary(first) if first else None,
                               "after": _summary(second) if second else None})
             continue
@@ -80,7 +86,7 @@ def changes(before, after):
         for key in sorted(tables_a.keys() | tables_b.keys()):
             left, right = tables_a.get(key), tables_b.get(key)
             prior, current = _state(left), _state(right)
-            result = {"device": second["name"], "previous_name": first["name"], "host": address,
+            result = {"device": second["name"], "previous_name": first["name"], "host": second["host"],
                       "dataset": key, "before": prior, "after": current,
                       "before_sha256": left["sha256"] if left else None,
                       "after_sha256": right["sha256"] if right else None}
@@ -107,6 +113,8 @@ def changes(before, after):
             comparisons.append(result)
             summary[result["kind"]] += 1
     caveats = []
+    if limited:
+        caveats.append("incomplete_controller_scope")
     if "recovery" in (before["source"], after["source"]):
         caveats.append("recovered_input")
     if inventory and any(i["kind"] != "inventory_label_changed" for i in inventory):

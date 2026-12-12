@@ -1,0 +1,14 @@
+{
+  "sourceMac": "02:00:00:00:10:02",
+  "ports": {
+    "1": {
+      "lldp": {
+        "systemName": "campus-core",
+        "portId": "1",
+        "chassisId": "02:00:00:00:10:01",
+        "managementAddress": "192.0.2.10",
+        "sourcePort": "1"
+      }
+    }
+  }
+}

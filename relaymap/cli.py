@@ -26,6 +26,20 @@ def _parser():
     parser = argparse.ArgumentParser(prog="relaymap", description="Collect and replay network snapshots")
     parser.add_argument("--version", action="version", version=__version__)
     sub = parser.add_subparsers(dest="action", required=True)
+    meraki = sub.add_parser("meraki", help="scoped Dashboard GETs, file import and request evidence")
+    choices = meraki.add_subparsers(dest="operation", required=True)
+    choices.add_parser("demo", help="run the included offline Dashboard simulation").add_argument(
+        "--out", type=Path, required=True)
+    for action in ("plan", "import", "collect"):
+        adapter = choices.add_parser(action)
+        adapter.add_argument("scope", type=Path)
+        if action == "import":
+            adapter.add_argument("folder", type=Path)
+        if action != "plan":
+            adapter.add_argument("--out", type=Path, required=True)
+    review = choices.add_parser("evidence")
+    review.add_argument("snapshot", type=Path)
+    review.add_argument("--table", choices=("requests","ports","issues","stacks"), default="requests")
     sub.add_parser("catalog", help="list supported platform and command pairs")
     state = sub.add_parser("status", help="read durable progress without contacting devices")
     state.add_argument("run", type=Path)
@@ -137,11 +151,52 @@ def _summary(path, snapshot):
     if "continuation" in snapshot:
         info["parent"] = snapshot["continuation"]["parent_id"]
         info["retained"] = len(snapshot["continuation"]["retained"])
+    controller = snapshot.get("controller", {})
+    if controller:
+        info.update(controller_requests=len(controller["requests"]), review_items=len(controller["issues"]),
+                    incomplete=controller["incomplete"], halt=controller["halt"])
     _print(info)
-    return 0 if ok == len(results) and snapshot["source"] != "recovery" else 2
+    return 0 if ok == len(results) and snapshot["source"] != "recovery" and not controller.get("incomplete") else 2
+
+
+def _meraki(args):
+    from .meraki_capture import check_live, collect, proposal
+    from .meraki_contract import parse_scope
+    from .meraki_input import Dashboard, Responses
+    if args.operation == "demo":
+        from .workspace import controller_assets
+        with controller_assets() as assets:
+            scope = parse_scope(read_json(assets / "scope.json"))
+            collect(scope, Responses(assets / "responses"), args.out)
+        return _summary(args.out, verify(args.out))
+    if args.operation == "evidence":
+        snap = verify(args.snapshot)
+        if "controller" not in snap:
+            raise ValueError("expected a Dashboard snapshot")
+        report = snap["controller"]
+        _print({"id":snap["id"],"scope":snap["scope"],"incomplete":report["incomplete"],
+                args.table:report[args.table]})
+        return 2 if report["incomplete"] else 0
+    scope = parse_scope(read_json(args.scope))
+    if args.operation == "plan":
+        _print(proposal(scope))
+        return 0
+    if args.out.exists():
+        raise FileExistsError
+    if args.operation == "collect":
+        check_live(scope)
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", getpass.GetPassWarning)
+            source = Dashboard(getpass.getpass("Meraki Dashboard read-only bearer token (hidden): "))
+    else:
+        source = Responses(args.folder)
+    collect(scope,source,args.out)
+    return _summary(args.out,verify(args.out))
 
 
 def _execute(args):
+    if args.action == "meraki":
+        return _meraki(args)
     if args.action == "discovery":
         snap = verify(args.snapshot)
         if "discovery" not in snap:
@@ -151,7 +206,7 @@ def _execute(args):
     if args.action == "status":
         result = job_status(args.run)
         _print(result)
-        return 0 if result["state"] == "verified" else 2
+        return 0 if result["state"] == "verified" and not result.get("incomplete") else 2
     if args.action in {"lab", "workspace"}:
         if args.action == "lab":
             info = build_lab(args.out)
@@ -169,15 +224,19 @@ def _execute(args):
         _print(result)
         return 2 if result["caveats"] else 0
     if args.action == "check":
-        result = evaluate(verify(args.snapshot), read_json(args.rules))
+        snap = verify(args.snapshot)
+        result = evaluate(snap, read_json(args.rules))
         _print(result)
         if result["summary"].get("fail"):
             return 3
-        return 2 if result["summary"].get("unknown") or result["source"] == "recovery" else 0
+        return 2 if (result["summary"].get("unknown") or result["source"] == "recovery"
+                     or snap.get("controller", {}).get("incomplete")) else 0
     if args.action == "assurance":
-        result = assurance(verify(args.snapshot))
+        snap = verify(args.snapshot)
+        result = assurance(snap)
         _print(result)
-        return 2 if result["gaps"] or result["review"] or result["source"] == "recovery" else 0
+        return 2 if (result["gaps"] or result["review"] or result["source"] == "recovery"
+                     or snap.get("controller", {}).get("incomplete")) else 0
     if args.action == "inventory":
         snap = verify(args.snapshot)
         facts = inventory_facts(snap)

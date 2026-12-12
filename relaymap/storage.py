@@ -29,7 +29,7 @@ def _check_dirs(folder):
         _require(_plain(info) and stat.S_ISDIR(info.st_mode), "unsafe_local_folder")
 
 
-def local_folder(folder, *, strict=False):
+def _folder_path(folder, *, strict=False):
     folder = Path(folder)
     _require(not folder.drive or (folder.is_absolute() and
                                  re.fullmatch(r"[A-Za-z]:", folder.drive)), "unsafe_local_folder")
@@ -46,8 +46,27 @@ def local_folder(folder, *, strict=False):
             continue
         _require(not re.search(r'[<>:"/\\|?*\x00-\x1f]|[. ]$', part)
                  and not _reserved(part), "unsafe_local_folder")
+    return folder
+
+
+def local_folder(folder, *, strict=False):
+    folder = _folder_path(folder, strict=strict)
     _check_dirs(folder)
     return folder
+
+
+def create_local_folder(folder):
+    """Create a new local output directory, checking ancestors before any write."""
+    path = _folder_path(folder)
+    for parent in reversed(path.parents):
+        try:
+            info = parent.lstat()
+        except FileNotFoundError:
+            parent.mkdir(mode=0o700)
+            info = parent.lstat()
+        _require(_plain(info) and stat.S_ISDIR(info.st_mode), "unsafe_local_folder")
+    path.mkdir(mode=0o700, exist_ok=False)
+    return local_folder(path)
 
 
 def local_read(path, limit, expected=None):

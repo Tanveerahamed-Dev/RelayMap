@@ -387,6 +387,8 @@ def _validate_plan(plan):
         _check_settings(plan)
         if schema == 2:
             versions["relaymap"] = "0.2.0"
+        elif plan["versions"].get("relaymap") == "0.3.0":
+            versions["relaymap"] = "0.3.0"
     elif schema == 1:
         versions["relaymap"] = "0.1.0"
     if (set(plan) != fields or plan["source"] not in {"recovery", "files", "toolkit", "ssh", "network"}
@@ -467,6 +469,9 @@ def recover(root: Path, out: Path):
         original = read_json(root / "plan.json", 8 << 20)
         if original["source"] == "recovery":
             raise ValueError("restart recovery from the original run")
+        if original.get("provider")=="meraki":
+            from .meraki_capture import recover_controller
+            return recover_controller(root,original,out)
         records = _reconstruct(root, original, False)
         devices = inventory({"devices": original["inventory"]})
         if not any(records):
@@ -509,8 +514,12 @@ def verify(root: Path, *, expected=None, check_report=True):
             raise ValueError("snapshot digest mismatch")
         snapshot = json.loads(data)
         plan = read_json(root / "plan.json", 8 << 20)
-        records = _reconstruct(root, plan, True)
-        replay = _build(plan, records, snapshot["finished"])
+        if plan.get("provider") == "meraki":
+            from .meraki_capture import replay as replay_controller
+            replay = replay_controller(root, plan, snapshot["finished"])
+        else:
+            records = _reconstruct(root, plan, True)
+            replay = _build(plan, records, snapshot["finished"])
         if encode(replay) != data:
             raise ValueError("replay differs from snapshot")
         if check_report and read_file(root / "report.html", MAX_MANIFEST * 3) != render(replay).encode():
