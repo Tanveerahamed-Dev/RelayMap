@@ -162,7 +162,7 @@ def reconstruct(raw, i, device, plan, record):
         if "ssh_read" in row:
             require(stream and how=="sent" and phase not in {"skipped","dependency","interrupted"})
         require(how in DELIVERY and phase in STAGES | {"parsed", "rejected", "parse", "file","dependency"})
-        reason=withheld(effective,key,record["results"][:pos])
+        reason=withheld(effective,key,record["results"][:pos],device.route_limits)
         if phase=="dependency":
             require(not gap and reason and row["error"]==reason and how=="not_sent"
                     and row["status"]=="skipped" and row["captured"] is None and row["elapsed_ms"] is None

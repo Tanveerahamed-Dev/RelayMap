@@ -167,6 +167,25 @@ def build_manager_demo(out, *, stop=None):
 
 
 @contextmanager
+def limit_assets():
+    source = Path(getattr(sys,"_MEIPASS",Path(__file__).resolve().parents[1]))/"examples"/"route-limits"
+    if source.is_dir():
+        yield source
+        return
+    with tempfile.TemporaryDirectory() as tmp:
+        copy_wheel_resources(Path(tmp),"relaymap_route_limits",
+                             r"inventory\.json|responses/[\w-]+/[a-z_0-9]+(?:\.[A-Z0-9_-]+)?\.txt")
+        yield Path(tmp)
+
+
+def build_limit_demo(out, *, stop=None, progress=None):
+    with limit_assets() as assets:
+        devices=inventory(read_json(assets/"inventory.json"))
+        run(devices,Files(assets/"responses"),out,stop=stop,progress=progress)
+    return verify(out)
+
+
+@contextmanager
 def xr_assets():
     source = Path(getattr(sys,"_MEIPASS",Path(__file__).resolve().parents[1])) / "examples" / "xr"
     if source.is_dir():

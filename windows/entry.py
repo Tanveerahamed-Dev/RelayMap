@@ -43,6 +43,7 @@ def check_desktop():
         build_catalyst_demo,
         build_identification_demo,
         build_lab,
+        build_limit_demo,
         build_manager_demo,
         build_routeros_demo,
         build_routing_demo,
@@ -142,6 +143,10 @@ def check_desktop():
             manager_result=manager_view(build_manager_demo(Path(destination)/"manager"))
             from relaymap.xr import observations as xr_observations
             xr_run = build_xr_demo(Path(destination)/"xr")
+            from relaymap.route_limit_view import evidence as route_limit_evidence
+            summary = route_limit_evidence(build_limit_demo(Path(destination)/"limits"))
+            if (summary["selected"],summary["accepted"],summary["withheld"]) != (6,2,4):
+                raise RuntimeError("Unexpected route-limit decisions")
             xr = xr_observations(xr_run)
             if (xr["outcomes"].get("backup")!=1 or xr["outcomes"].get("recorded_trigger")!=3
                     or xr["counts"]["neighbors"]!=8 or xr["gaps"]!=2):

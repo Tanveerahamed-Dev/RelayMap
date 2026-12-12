@@ -143,13 +143,30 @@ def match_vrf(platform, name, rows):
 class RouteGate:
     """Only admit selected routes after this session returns its own VRF list."""
 
-    def __init__(self, platform, keys):
-        from .catalog import COMMANDS
+    def __init__(self, platform, keys, limits=()):
+        from . import route_limits
+        from .catalog import COMMANDS, command_for
 
         self.platform = platform
         keys = tuple(keys)
         validate_scopes(("vrfs", *keys), platform)
         self.requests = {route_command(platform, key): name_of(key) for key in keys}
+        self.summaries = {}
+        self._dependent = set()
+        self._permitted = set()
+        self._asked = set()
+        self._received = set()
+        for rule in limits:
+            summary = route_limits.command(platform, rule.summary)
+            target = command_for(platform, rule.target)
+            if summary in self.summaries or target in self._dependent:
+                raise ValueError("duplicate route limits")
+            if name_of(rule.target):
+                if target not in self.requests:
+                    raise ValueError("unreviewed route selection")
+                self.requests[summary] = name_of(rule.target)
+            self.summaries[summary] = (target, rule)
+            self._dependent.add(target)
         self._probe = COMMANDS[platform]["vrfs"] if keys else None
         self._started = False
         self._observed = False
@@ -158,6 +175,29 @@ class RouteGate:
         self._closed = False
 
     def observe(self, literal, body):
+        if (
+            literal in self.summaries
+            and literal in self._asked
+            and literal not in self._received
+            and not self._closed
+        ):
+            from . import route_limits
+            from .catalog import parse
+
+            self._received.add(literal)
+            target, rule = self.summaries[literal]
+            try:
+                rows = parse(self.platform, rule.summary, body)
+                status = route_limits.assess(
+                    self.platform,
+                    rule,
+                    {"dataset": rule.summary, "rows": rows, "status": "ok"},
+                )
+            except (ValueError, TypeError, KeyError, AttributeError):
+                return
+            if not status["reason"]:
+                self._permitted.add(target)
+            return
         if (
             self._probe
             and literal == self._probe
@@ -176,8 +216,14 @@ class RouteGate:
                 return False
             self._started = True
             return True
+        if (
+            literal in self._asked
+            or literal in self._dependent
+            and literal not in self._permitted
+        ):
+            return False
         if literal not in self.requests:
-            return True
+            return self._consume(literal)
         if self._body is not None:
             from .catalog import parse
 
@@ -195,16 +241,34 @@ class RouteGate:
         if literal not in self._pending:
             return False
         self._pending.remove(literal)
+        return self._consume(literal)
+
+    def _consume(self, literal):
+        if literal in self.summaries:
+            self._asked.add(literal)
+        if literal in self._dependent:
+            self._permitted.remove(literal)
         return True
 
     def close(self):
         self._closed = True
         self._body = None
         self._pending.clear()
+        self._permitted.clear()
+        self._asked.clear()
+        self._received.clear()
 
 
-def withheld(platform, key, previous):
+def withheld(platform, key, previous, limits=()):
+    from . import route_limits
+
+    rule = route_limits.relevant(limits, key)
+    prerequisite = rule.target if rule else key
     reason = tree_scopes.decision(platform, key, previous) or decision(
-        platform, key, previous
+        platform, prerequisite, previous
     )
-    return reason["reason"] if reason else None
+    if reason and reason["reason"]:
+        return reason["reason"]
+    if rule and key == rule.target:
+        return route_limits.decision(platform, key, previous, limits)["reason"]
+    return None

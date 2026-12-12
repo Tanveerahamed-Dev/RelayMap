@@ -12,7 +12,7 @@ import time
 from contextlib import contextmanager, suppress
 from pathlib import Path
 
-from . import routeros_tables, ssh_response, tree_scopes
+from . import route_limits, routeros_tables, ssh_response, tree_scopes
 from .catalog import COMMANDS, PAGER
 from .inventory import (
     DETECTABLE,
@@ -250,12 +250,13 @@ class SSHSession:
                 fixed = fixed.union([PAGING[routing_profile]])
         try:
             self._trees = tree_scopes.QueryGate(routing_profile,vlan_keys)
-            self._routes = RouteGate(routing_profile,route_keys)
+            limits = route_limits.limits_for(reviewed) if reviewed is not None else ()
+            self._routes = RouteGate(routing_profile, route_keys, limits)
             if reviewed is not None:
                 validate_scopes(reviewed.datasets, routing_profile)
         except (KeyError, TypeError, ValueError):
             raise TransportError("invalid_settings") from None
-        self._approved = fixed.union(self._trees.requests).union(self._routes.requests)
+        self._approved = fixed.union(self._trees.requests, self._routes.requests, self._routes.summaries)
         if reviewed is not None:
             # A catalog entry can exist without being selected for this
             # transaction. Intersect with the frozen device plan before login.

@@ -1,0 +1,8 @@
+IP routing table name is BLUE (0x1)
+IP routing table maximum-paths is 32
+Route Source    Networks    Subnets     Replicates  Overhead    Memory (bytes)
+connected       0           0           0           0           0
+bgp 64512       1           1           0           192         624
+  External: 0 Internal: 2 Local: 0
+internal        0                                               0
+Total           1           1           0           192         624

@@ -1,0 +1,9 @@
+IP Route Table for VRF "BLUE"
+Total number of routes: 1
+Total number of paths:  1
+
+Best paths per protocol:      Backup paths per protocol:
+  direct         : 1            None
+
+Number of routes per mask-length:
+  /24: 1

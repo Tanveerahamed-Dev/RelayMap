@@ -92,7 +92,7 @@ All selectors within one rule must agree. A list matches any of its entries. A r
 ## What happens to dependencies
 
 - Omitting `version` excludes the entire row when automatic selection or explicit platform confirmation requires it. Removing every task also excludes the device. Removing follow-ups preserves the original candidate profiles and their order. A permitted version-only choice remains possible.
-- Omitting `vrfs` also removes named routing table requests. Omitting `routes` removes the base and named requests. Omitting just `routes.BLUE` leaves other routing scopes eligible.
+- Omitting `vrfs` also removes named routing table requests. Omitting `routes` removes the base and named requests. Omitting just `routes.BLUE` leaves other routing scopes eligible. For [limited tables](route-limits.md), omitting a summary or the corresponding full table removes the pair. Removing `route_summary` removes all limited route requests on that device.
 - Omitting `vlans` removes dependent per-VLAN spanning-tree requests. Omitting `stp` covers the whole table and the individual requested VLANs. A separate `stp_roots` table remains independent. An exact `stp.10` rule only affects that selection.
 - Removing neighbor or routing observations can leave non-seeds unobserved. No new seed or evidence type replaces a removed input. Excluded inventory names still count as conflicts when someone else claims their identity.
 - Account review and trust checks use only retained inventory entries. The scheduler accepts a complete set of site limits for the original or effective inventory. It validates all assignments before reducing them, drops sites left empty and preserves each remaining limit. Partial lists, duplicate memberships and unrecognized names are rejected.

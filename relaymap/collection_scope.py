@@ -173,6 +173,8 @@ def _filters(policy, devices):
 def _causes(key, blocked):
     if key in blocked:
         return "omitted", blocked[key]
+    if key.startswith("route_summary.") and "route_summary" in blocked:
+        return "omitted", blocked["route_summary"]
     if name_of(key):
         if "routes" in blocked:
             return "omitted", blocked["routes"]
@@ -224,6 +226,14 @@ def _apply(device, included, excluded, rules, counters):
         reasons.append("requires_identification")
 
     attempted = list(selections(device))
+    # The required summary and its table are one conditional selection.
+    # Dropping either cannot release an unguarded expensive request.
+    for constraint in device.route_limits:
+        trigger = _causes(constraint.target, blocked)
+        probe = _causes(constraint.summary, blocked)
+        if trigger or probe:
+            blocked.setdefault(constraint.summary, (trigger or probe)[1])
+            blocked.setdefault(constraint.target, (trigger or probe)[1])
     dropped = []
     kept = {}
     for profile, key in attempted:
@@ -249,6 +259,7 @@ def _apply(device, included, excluded, rules, counters):
         adjusted = replace(
             device,
             datasets=base,
+            route_limits=tuple(rule for rule in device.route_limits if rule.target in base),
             branches=tuple(
                 (profile, tuple(kept.get(profile, ())))
                 for profile, _ in device.branches

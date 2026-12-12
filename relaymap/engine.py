@@ -14,6 +14,7 @@ from . import (
     BRANCHED,
     FILTERED,
     HISTORY_SEEDS,
+    ROUTE_LIMITS,
     ROUTEROS,
     SITE_JOBS,
     SSH_READS,
@@ -395,6 +396,8 @@ def _run(devices,source,out,workers,limit,progress,stop,resume,expected,refresh,
         raise ValueError("HTTPS devices require the network source")
     if source.mode == "toolkit" and any(d.platform not in {"cisco_ios", "cisco_nxos"} for d in devices):
         raise ValueError("toolkit import requires Cisco profiles")
+    if source.mode == "toolkit" and any(d.route_limits for d in devices):
+        raise ValueError("route count limits require individual files or reviewed sessions")
     plan = {"schema": 3, "id": uuid.uuid4().hex, "started": timestamp(),
             "source": source.mode, "versions": _versions(), "max_bytes": limit,
             "inventory": [d.record() for d in devices]}
@@ -634,6 +637,12 @@ def _validate_plan(plan):
     devices = collection_scope.bind(plan)
     seed_history.validate(plan,devices)
     site_jobs.validate(plan,devices)
+    original_devices = plan.get("collection_scope", {}).get("source", plan["inventory"])
+    if any(d.get("route_limits") for d in original_devices) or any(d.route_limits for d in devices):
+        if schema != 3 or versions["relaymap"] not in ROUTE_LIMITS:
+            raise ValueError("route count limits require a compatible collector")
+        if plan.get("original_source",plan["source"]) == "toolkit":
+            raise ValueError("route count limits require individual files or reviewed sessions")
     if schema != 3 or versions["relaymap"] not in XR_TABLES:
         original = plan.get("collection_scope", {}).get("source", plan["inventory"])
         if any(xr_tables.requested(item) for item in original) or any(

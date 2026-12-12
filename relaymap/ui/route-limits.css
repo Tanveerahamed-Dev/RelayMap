@@ -1,0 +1,48 @@
+.capPane{min-width:0;margin:0 0 17px}
+.capPane[hidden]{display:none}
+.capBoard{background:white;border:1px solid var(--line);border-radius:13px;padding:19px 22px}
+.capFlex,.capTrail,.capActions{display:flex;align-items:center;flex-wrap:wrap;gap:8px 15px}
+.capFlex{justify-content:space-between}
+.capFlex h3{font-size:15px}
+.capFlex p,.capMeasurement small{font-size:12px;color:var(--dim)}
+.capBoard select{max-width:min(100%,370px);font-size:13px}
+.capFlow{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,.75fr);align-items:stretch;gap:16px;margin:15px 0}
+.capMeasures{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
+.capMeasurement,.capDecision{border:1px solid var(--line);border-radius:10px;padding:15px 16px;overflow-wrap:anywhere;min-width:0}
+.capMeasurement{display:flex;flex-direction:column;justify-content:center}
+.capMeasurement strong{font-size:13px}
+.capNumber{font-size:20px;letter-spacing:-.035em;font-weight:650}
+.capMeasurement progress{height:8px;width:100%;accent-color:var(--sea);margin:9px 0;border:0;border-radius:6px;appearance:none;background:#e5edf2}
+.capMeasurement progress::-webkit-progress-bar{background:#e5edf2;border-radius:6px}
+.capMeasurement progress::-webkit-progress-value{background:var(--bar,#087869);border-radius:6px}
+.capMeasurement progress::-moz-progress-bar{background:var(--bar,#087869);border-radius:6px}
+.capMeasurement[data-kind=disabled] progress{visibility:hidden}
+.capMeasurement[data-kind=disabled] .capFlex{border-bottom:1px dashed var(--line);margin-bottom:-1px}
+.capEntry{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.capEntry small{font-weight:600}
+.capCell{white-space:nowrap}
+.capCell>.mono{color:var(--ink)}
+.capMeasurement[data-kind=over],.capMeasurement[data-kind=unknown]{--bar:#b8761f}
+.capMeasurement[data-kind=over] small,.capCell span{color:var(--amber);font-weight:600}
+.capDecision{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;
+  gap:5px;background:#fff9ee;border-color:#edd8b1}
+.capDecision[data-kind=pass]{background:#eaf8f4;border-color:#b4ded4}
+.capDecision[data-kind=unknown]{background:#f3f7fb;border-color:#dfe9f1}
+.capDecision strong{font-size:15px}
+.capCommand{font:12px var(--mono);padding:5px 9px;background:var(--bg);border-radius:6px;color:#285984;overflow-wrap:anywhere;max-width:100%}
+.capCommand:hover{text-decoration:underline}
+.capTrail{gap:8px;color:var(--dim)}
+.capUnit{margin-right:auto;font-size:13px;color:var(--dim)}
+.capActions{margin:12px 0}
+@media(max-width:1050px){
+ .capFlow{grid-template-columns:1fr;gap:10px}.capDecision{flex-direction:row;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:10px}
+ .capDecision button{margin-left:auto}
+}
+@media(max-width:710px){
+ .capBoard{padding:13px}.capMeasurement,.capDecision{padding:10px 12px}
+ .capFlex select{width:100%}.capNumber{font-size:17px}.capMeasures{gap:8px}
+ .capMeasurement .capFlex{align-items:flex-start;flex-direction:column;gap:1px}
+ .capMeasurement small{font-size:11px}.capTrail{flex-direction:column;align-items:flex-start}
+ .capTrail svg{display:none}.capDecision strong{font-size:13px}.capDecision button{margin-left:0}
+ .capUnit{font-size:12px}
+}

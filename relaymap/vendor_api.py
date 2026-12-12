@@ -15,7 +15,7 @@ import uuid
 from contextlib import suppress
 from dataclasses import dataclass
 
-from . import scopes, tree_scopes
+from . import route_limits, scopes, tree_scopes
 from .catalog import command_for
 from .inventory import API_PROFILES, read_file, validate_host
 from .transport import TransportError
@@ -203,7 +203,8 @@ class APISession:
             tree_scopes.validate(device.datasets,device.platform)
             self._trees=tree_scopes.QueryGate(device.platform,tree_scopes.selections(device.datasets))
             scopes.validate_scopes(device.datasets,device.platform)
-            self._routes = scopes.RouteGate(device.platform, (k for k in device.datasets if scopes.name_of(k)))
+            self._routes = scopes.RouteGate(device.platform, (k for k in device.datasets if scopes.name_of(k)),
+                                             route_limits.limits_for(device))
         except (ValueError,TypeError,KeyError):
             raise TransportError("invalid_settings") from None
         self.device = device

@@ -1,0 +1,8 @@
+IP Route Table for VRF "default"
+Total number of routes: 8
+Total number of paths:  8
+
+Best paths per protocol:      Backup paths per protocol:
+  local          : 2            None
+  direct         : 2
+  static         : 4

@@ -6,10 +6,11 @@ import re
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from . import routeros_tables, tree_scopes, vedge_tables
+from . import route_limits, routeros_tables, tree_scopes, vedge_tables
 from .accounts import DEFAULT, PASSWORD, groups
 from .catalog import COMMANDS, DEFAULT_DATASETS, command_for
 from .identification import VERSION_PROFILES, boundaries
+from .route_limits import Limit
 from .scopes import PEER_PREFIXES, VIA_PREFIX, name_of, peer_scope, validate_scopes
 from .storage import local_folder, local_read
 
@@ -83,6 +84,7 @@ class Device:
     account: str = DEFAULT
     auth_method: str = PASSWORD
     branches: tuple[tuple[str,tuple[str,...]],...] = ()
+    route_limits: tuple[Limit, ...] = ()
 
     @property
     def candidates(self):
@@ -109,6 +111,10 @@ class Device:
 
     def record(self):
         record = {**asdict(self), "datasets": list(self.datasets)}
+        if self.route_limits:
+            record["route_limits"] = route_limits.record(self.route_limits)
+        else:
+            del record["route_limits"]
         if self.branches:
             record["branches"]={p:list(values) for p,values in self.branches}
         else:
@@ -123,7 +129,12 @@ class Device:
 
     def preview(self):
         result = {**self.record(), "commands": self.commands}
+        if self.route_limits:
+            result["requires_route_summary"] = {rule.target:rule.summary for rule in self.route_limits}
         named = {key: name_of(key) for key in self.datasets if name_of(key)}
+        for rule in self.route_limits:
+            if name_of(rule.target):
+                named[rule.summary] = name_of(rule.target)
         if named:
             result["requires_observed_vrf"] = named
         selected = {key: tree_scopes.tag(key) for key in tree_scopes.selections(self.datasets)}
@@ -224,7 +235,7 @@ def _rows(data) -> list[Device]:
         if (not isinstance(row, dict) or not required <= row.keys()
                 or row.keys() - required - {"port", "datasets", "seed", "transport",
                                              "disable_paging", "confirm_platform", "via", "account", "auth_method",
-                                             "branches"}):
+                                             "branches", "route_limits"}):
             raise ValueError("invalid device fields")
         name, platform = row["name"], row["platform"]
         if (not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,95}", name)
@@ -255,9 +266,13 @@ def _rows(data) -> list[Device]:
         options = SHARED if platform == "auto" else COMMANDS[platform]
         defaults=("version",) if branches else SHARED if platform=="auto" else DEFAULT_DATASETS[platform]
         datasets = row.get("datasets", list(defaults))
+        if not isinstance(datasets, list) or ("route_limits" in row and not row["route_limits"]):
+            raise ValueError("invalid dataset selection or empty route limit policy")
+        prepared, bounds = route_limits.prepare(platform, datasets, row.get("route_limits",{}))
+        datasets = list(prepared)
         if (not isinstance(datasets, list) or not datasets
                 or any(not isinstance(k, str) or k not in options and not name_of(k)
-                       and not tree_scopes.tag(k) for k in datasets)
+                       and not tree_scopes.tag(k) and not route_limits.special(platform,k) for k in datasets)
                 or len(set(datasets)) != len(datasets)):
             raise ValueError("invalid dataset selection")
         validate_scopes(datasets,platform)
@@ -279,7 +294,7 @@ def _rows(data) -> list[Device]:
         if sum(vedge_tables.via(k) is not None for k in via)>32:
             raise ValueError("choose at most 32 vEdge VPN selectors")
         devices.append(Device(name,host,platform,tuple(datasets),port,seed,transport,paging,confirm,tuple(via),
-                              row.get("account",DEFAULT),row.get("auth_method",PASSWORD),branches))
+                              row.get("account",DEFAULT),row.get("auth_method",PASSWORD),branches,bounds))
     groups(devices)
     return devices
 

@@ -27,6 +27,7 @@ inventory*.json
 !examples/vedge/inventory.json
 !examples/routeros/inventory.json
 !examples/xr/inventory.json
+!examples/route-limits/inventory.json
 *.ppk
 *.p12
 *.pfx

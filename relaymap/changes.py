@@ -3,7 +3,7 @@
 import json
 from collections import Counter
 
-from . import collection_scope, xr_tables
+from . import collection_scope, route_limit_view, xr_tables
 from .accounts import assignment
 from .analysis import _state, comparison_boundary
 from .facts import identity
@@ -171,6 +171,8 @@ def changes(before, after):
         comparisons.append(item)
         summary[item["kind"]]+=1
     caveats = []
+    if route_limit_view.changed(before,after):
+        caveats.append("route_limits_changed")
     if before.get("collection_scope") != after.get("collection_scope"):
         caveats.append("collection_filters_changed")
     if summary["stack_membership_changed"]:

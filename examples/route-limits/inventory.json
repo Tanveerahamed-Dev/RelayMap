@@ -1,0 +1,60 @@
+{
+  "devices": [
+    {
+      "name": "edge-01",
+      "host": "192.0.2.1",
+      "platform": "cisco_ios",
+      "datasets": [
+        "vrfs",
+        "routes.BLUE",
+        "routes.RED",
+        "routes.AMBER"
+      ],
+      "route_limits": {
+        "routes.BLUE": {
+          "total": 2,
+          "bgp": 2
+        },
+        "routes.RED": {
+          "bgp": 40000
+        },
+        "routes.AMBER": {
+          "total": 2000
+        }
+      }
+    },
+    {
+      "name": "spine-01",
+      "host": "192.0.2.2",
+      "platform": "cisco_nxos",
+      "datasets": [
+        "vrfs",
+        "routes",
+        "routes.BLUE",
+        "ip_interfaces"
+      ],
+      "route_limits": {
+        "routes": {
+          "bgp": 2
+        },
+        "routes.BLUE": {
+          "total": 1
+        }
+      }
+    },
+    {
+      "name": "transit-01",
+      "host": "192.0.2.30",
+      "platform": "cisco_xr",
+      "datasets": [
+        "routes",
+        "ip_interfaces"
+      ],
+      "route_limits": {
+        "routes": {
+          "total": 12
+        }
+      }
+    }
+  ]
+}

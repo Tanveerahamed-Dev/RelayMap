@@ -54,6 +54,7 @@ from .wireless import wireless_facts
 from .workspace import (
     build_identification_demo,
     build_lab,
+    build_limit_demo,
     build_manager_demo,
     build_routeros_demo,
     build_routing_demo,
@@ -120,6 +121,12 @@ def _parser():
         cmd.add_argument("--plan-sha256",help="trusted manifest digest")
         cmd.add_argument("--run",action="append",nargs=2,default=[],metavar=("LABEL","SNAPSHOT"))
         cmd.add_argument("--pin",action="append",nargs=2,default=[],metavar=("LABEL","SHA256"))
+    threshold = sub.add_parser("route-limits", help="review routing table ceilings and summary decisions")
+    limit_ops=threshold.add_subparsers(dest="operation",required=True)
+    limit_ops.add_parser("demo").add_argument("--out",type=Path,required=True)
+    decisions=limit_ops.add_parser("evidence")
+    decisions.add_argument("run",type=Path)
+    decisions.add_argument("--expected",help="separately retained snapshot SHA-256")
     from .xr import TABLES as XR_TABLES
     ios_xr = sub.add_parser("xr", help="review IOS XR routing, backup paths and scoped discovery")
     tasks = ios_xr.add_subparsers(dest="operation",required=True)
@@ -402,6 +409,9 @@ def _summary(path, snapshot):
         info.update(collection_scope.summary(collection_scope.bind(snapshot)))
     if "site_job" in snapshot:
         info["site_job"]=snapshot["site_job"]
+    from . import route_limit_view
+    if route_limit_view.available(snapshot):
+        info["route_limits"]=route_limit_view.evidence(snapshot,include_rows=False)
     if "ssh_response" in snapshot.get("settings",{}):
         info["ssh_reads"]=ssh_response.report(snapshot,include_rows=False)
     if "seed_history" in snapshot:
@@ -595,6 +605,13 @@ def _execute(args):
             result=sites.build(args.out,args.plan,args.returns,**params)
         _print(result)
         return 2 if result["summary"]["review"] else 0
+    if args.action=="route-limits":
+        from .route_limit_view import evidence
+        if args.operation=="demo":
+            return _summary(args.out,build_limit_demo(args.out))
+        details=evidence(verify(args.run,expected=args.expected))
+        _print(details)
+        return 2 if details["incomplete"] else 0
     if args.action == "xr":
         from . import xr
         if args.operation=="demo":

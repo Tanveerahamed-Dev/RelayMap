@@ -13,6 +13,7 @@ from . import (
     collection_scope,
     decisions,
     legacy_report,
+    route_limit_view,
     scheduling,
     seed_history,
     ssh_response,
@@ -68,6 +69,8 @@ def _project(snapshot, checks):
         data["collection_scope"]=collection_scope.decisions(snapshot)
     if xr.available(snapshot):
         data["xr"] = xr.observations(snapshot, compact=True)
+    if route_limit_view.available(snapshot):
+        data["route_limits"]=route_limit_view.evidence(snapshot)
     if any(d["platform"]=="mikrotik_routeros" for d in snapshot["devices"]):
         from .routeros import observations as routeros_observations
         data["routeros"]=routeros_observations(snapshot,compact=True)
@@ -375,6 +378,9 @@ def workspace(snapshot, baseline=None, *, checks=None, reference=None):
             script=script.replace(old,new)
         script+="\n"+_asset("xr.js")
         style+="\n"+_asset("xr.css")
+    if any("route_limits" in item for item in payload["runs"]):
+        script+="\n"+_asset("route-limits.js")
+        style+="\n"+_asset("route-limits.css")
     if packed_size:
         initializer = "const payload = JSON.parse($('snapshot').textContent);"
         if script.count(initializer) != 1:

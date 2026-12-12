@@ -6,7 +6,9 @@ Collect read-only network evidence from a reviewed inventory. Open an offline re
 
 **Status** — Independent implementation. Tested with local SSH and TLS simulators and pinned public parser fixtures. Physical-device compatibility, production scale and full IP Fabric parity remain unverified. The offline demo needs no appliance, credentials or production data.
 
-**New in 0.24** — [Inspect IOS XR routing and scoped discovery](docs/ios-xr.md). The XR profile has 15 new optional requests. Compare the same prefix in separate VRFs and see why a marked backup cannot activate a conditional device. Existing default selections stay the same.
+**New in 0.25** — [Check route counts before reading a routing table](docs/route-limits.md). Set a per-table total or BGP limit on IOS, NX-OS or IOS XR. Inspect the count source and any withheld request. The inventory editor also keeps the VRF inputs clear of the Add device button.
+
+[Inspect IOS XR routing and scoped discovery](docs/ios-xr.md). The XR profile has 15 new optional requests. Compare the same prefix in separate VRFs and see why a marked backup cannot activate a conditional device. Existing default selections stay the same.
 
 **Using Python sessions directly** — Upgrade for transport-level enforcement of [VRF inventory prerequisites](docs/routing-scopes.md#what-happens-on-the-wire). The application already reviewed prerequisites before issuing requests. Earlier direct session callers could send a preselected route request before reading the VRF list.
 
@@ -115,6 +117,7 @@ Review the [base command references](docs/catalog.md), [extended commands and de
 | --- | --- |
 | List supported platform and dataset names | `catalog` |
 | Check XR routing and discovery evidence | `xr evidence RUN [--table encounters] [--expected DIGEST]` |
+| Inspect route counts and withheld reads | `route-limits evidence RUN [--expected DIGEST]` |
 | Inspect recorded SSH response timing | `ssh-reads RUN [--device NAME] [--expected SHA256]` |
 | Check an issued site plan | `sites review PLAN_FOLDER [--expected SHA256]` |
 | Match returned site folders | `sites build --plan PLAN_FOLDER --returns RETURNS --out NEW` |
@@ -186,6 +189,7 @@ The examples below run locally. Each link opens a worked sequence and its expect
 
 | Goal | Walkthroughs |
 | --- | --- |
+| Limit route downloads | [Check routing table limits](#check-routing-table-limits) · [Review summary evidence](docs/route-limits.md) |
 | Prepare a collection | [Review collection scope](#review-collection-scope) · [Inspect automatic profile decisions](#inspect-automatic-profile-decisions) · [Control collection load](#control-collection-load) |
 | Verify a source | [Inspect a Catalyst Center link](#inspect-a-catalyst-center-link) · [Review a Manager export](#review-a-manager-export) · [Try the Dashboard collector](#try-the-dashboard-collector) |
 | Understand a device session | [Check a slow SSH response](#check-a-slow-ssh-response) · [Check discovery decisions](#check-discovery-decisions) · [Review separate sites](#review-separate-sites) |
@@ -194,6 +198,17 @@ The examples below run locally. Each link opens a worked sequence and its expect
 | Compare wireless and WAN records | [Explore a Dashboard network](#explore-a-dashboard-network) · [Explore wireless and wired evidence](#explore-wireless-and-wired-evidence) · [Explore SD-WAN evidence](#explore-sd-wan-evidence) |
 | Review previous runs | [Start with the change lab](#start-with-the-change-lab) · [Explore five collection runs](#explore-five-collection-runs) · [Try a selective refresh](#try-a-selective-refresh) |
 | Examine other inputs | [Explore RouterOS](#explore-routeros) · [Compare with IP Fabric](#compare-with-ip-fabric) |
+
+### Check routing table limits
+
+In the launcher choose **Route limits demo**. Open **Route limits** in the report. Two tables meet their limits. Four requests are withheld. Inspect the summary for RED and compare the BGP count with the configured ceiling.
+
+```powershell
+$limits = uv run --locked relaymap route-limits demo --out runs/limits | ConvertFrom-Json
+uv run --locked relaymap route-limits evidence runs/limits --expected $limits.sha256
+```
+
+These local examples return 2 because of deliberate coverage gaps. Use **Build inventory → Route limits** for your own selections. Read the [unit and scope restrictions](docs/route-limits.md) before live use.
 
 ### Compare XR routing instances
 

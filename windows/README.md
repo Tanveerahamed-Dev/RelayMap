@@ -1,5 +1,7 @@
 # Run RelayMap on Windows
 
+Choose **Route limits demo** to review a [three-router simulation](../examples/route-limits/README.md) without network access. For real inventories choose **Build inventory → Route limits**. Only eligible tables receive full requests. The [guide](../docs/route-limits.md) lists supported profiles and units. In 0.25 the inventory editor also separates the Route VRFs field and the Add device button.
+
 In **Live collection**, select **SSH timing** for the response deadline, optional silence limit and prompt wait. Choose **SSH responses** in a new SSH snapshot to inspect stalls and additional data after a possible prompt. See the [timing guide](../docs/ssh-responses.md).
 
 Choose **Compare snapshots → Site collection example** to inspect coverage and a reused management IP. **Prepare site jobs** creates independent collection files. **Review site returns** checks them against the manifest. **Combine named snapshots** groups prior reports without creating an assignment. See the [sites guide](../docs/sites.md).
@@ -54,6 +56,6 @@ uv pip install --python $python pyinstaller==6.22.3
 .\dist\RelayMap\RelayMap-CLI.exe --check-desktop
 ```
 
-The spec takes public examples from `examples/demo`, `examples/lab`, `examples/controller`, `examples/dashboard`, `examples/routing`, `examples/accounts`, `examples/wireless`, `examples/identification`, `examples/switching`, `examples/vedge`, `examples/manager`, `examples/routeros`, `examples/catalyst` and `examples/xr`. Keep these folders free of private files. The unsigned executables share a runtime and 239 selected template resources. This build does not imply code signing, hardware qualification or validation on another Windows host.
+The spec takes public examples from `examples/demo`, `examples/lab`, `examples/controller`, `examples/dashboard`, `examples/routing`, `examples/accounts`, `examples/wireless`, `examples/identification`, `examples/switching`, `examples/vedge`, `examples/manager`, `examples/routeros`, `examples/catalyst`, `examples/xr` and `examples/route-limits`. Keep these folders free of private files. The unsigned executables share a runtime and 239 selected template resources. This build does not imply code signing, hardware qualification or validation on another Windows host.
 
 The source launcher can also run with `uv run --locked python -m relaymap.desktop` if the selected interpreter has Tk. The CLI works without Tk.

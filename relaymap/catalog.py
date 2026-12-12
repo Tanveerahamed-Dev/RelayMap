@@ -9,7 +9,7 @@ from importlib.resources import files
 
 import textfsm
 
-from . import tree_scopes
+from . import route_limits, tree_scopes
 from .profiles import DEFAULTS, EXTENDED, parse_table, resources
 from .scopes import name_of, route_command, validate_table
 
@@ -59,7 +59,9 @@ DEFAULT_DATASETS = {**{name: tuple(commands) for name, commands in CATALOG.items
 
 
 def command_for(platform, key):
-    """Fixed catalog or an explicitly reviewed routing or spanning-tree selection."""
+    """Fixed catalog or a reviewed routing, count or spanning-tree selection."""
+    if route_limits.special(platform,key):
+        return route_limits.command(platform,key)
     if tree_scopes.tag(key):
         return tree_scopes.command(platform,key)
     if name_of(key):
@@ -76,6 +78,9 @@ _TEMPLATE = {
 
 
 def template_files(platform, dataset):
+    if route_limits.special(platform,dataset):
+        route_limits.command(platform,dataset)
+        return template_files(platform,route_limits.SUMMARY) if platform==route_limits.IOS else ()
     if tree_scopes.tag(dataset):
         tree_scopes.command(platform,dataset)
         return template_files("cisco_ios", "stp")
@@ -313,13 +318,18 @@ def parse(platform: str, dataset: str, body: bytes) -> list[dict[str, object]]:
         # A deliberately narrow common column layout. It must also pass
         # the platform-specific protocol and independent section checks.
         return tree_scopes.validate_response(platform, dataset, body, parse("cisco_ios", "stp", body))
+    guarded = route_limits.special(platform,dataset)
+    if guarded:
+        route_limits.command(platform,dataset)
+        if platform == route_limits.IOS:
+            return parse(platform, route_limits.SUMMARY, body)
     xr_named = None
     if name_of(dataset):
         route_command(platform, dataset)
         if platform != "cisco_xr":
             return validate_table(platform, dataset, body, parse(platform, "routes", body))
         xr_named, dataset = dataset, "routes"
-    if not isinstance(dataset, str) or dataset not in COMMANDS[platform]:
+    if not isinstance(dataset, str) or not guarded and dataset not in COMMANDS[platform]:
         raise ValueError("unsupported_dataset")
     if not isinstance(body, bytes) or not body.strip():
         raise ValueError("empty_output")
@@ -349,6 +359,8 @@ def parse(platform: str, dataset: str, body: bytes) -> list[dict[str, object]]:
         raise ValueError("unsupported_control")
     if any(len(line) > 4096 for line in text.splitlines()):
         raise ValueError("line_too_long")
+    if guarded:
+        return route_limits.native(platform,dataset,text)
     if dataset in EXTENDED[platform]:
         rows = parse_table(platform, dataset, text)
         if xr_named:

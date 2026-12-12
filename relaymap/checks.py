@@ -8,7 +8,7 @@ from importlib.resources import files
 
 import textfsm
 
-from . import tree_scopes, vedge_tables
+from . import route_limits, tree_scopes, vedge_tables
 from .catalog import COMMANDS, template_files
 from .catalyst_contract import FIELDS as CATALYST_FIELDS
 from .facts import inventory_facts, observed
@@ -24,6 +24,8 @@ OPERATORS = {"equals", "not_equals", "contains", "one_of", "at_least", "at_most"
 
 @lru_cache(maxsize=256)
 def columns(platform, dataset):
+    if route_limits.special(platform,dataset):
+        return route_limits.columns(platform,dataset)
     if platform == "cisco_catalyst_center":
         if dataset not in ("devices", "interfaces", "catalyst_links"):
             raise ValueError("unknown Catalyst Center dataset")

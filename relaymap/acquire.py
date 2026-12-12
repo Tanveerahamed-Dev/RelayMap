@@ -6,7 +6,7 @@ import time
 from dataclasses import replace
 from datetime import UTC, datetime
 
-from . import seed_history, tree_scopes, xr_tables
+from . import route_limits, seed_history, tree_scopes, xr_tables
 from .catalog import command_for, parse
 from .inventory import PAGING, classify, version_command
 from .scopes import name_of, withheld
@@ -59,6 +59,8 @@ def interpret(device, platform, key, body, decision=None, guard=None):
             elif detected != device.platform:
                 return platform, [], "platform_mismatch"
         rows = parse(platform, key, body)
+        if device.route_limits:
+            route_limits.after_read(platform,key,rows,device.route_limits)
         if key=="version" and guard is not None:
             reason=seed_history.version_error(platform,body,rows,guard)
             if reason:
@@ -115,13 +117,13 @@ def _commands(device, source, session, limit, stop, audit, save, progress, resul
     """Return timed responses from exactly one session or explicit file source."""
     if session is None:
         audit["stage"] = "offline"
-        if guard is not None or device.branches or tree_scopes.selections(device.datasets) or any(name_of(k) for k in device.datasets):
+        if guard is not None or device.branches or device.route_limits or tree_scopes.selections(device.datasets) or any(name_of(k) for k in device.datasets):
             if source.mode!="files":
                 raise ValueError("conditional commands require individual response files")
             for key in _steps(device,session,audit,results):
                 if stop.is_set():
                     raise InterruptedError
-                reason=withheld(device.platform,key,results)
+                reason=withheld(device.platform,key,results,device.route_limits)
                 if reason:
                     yield key,reason,"not_sent","dependency",None,None
                     continue
@@ -171,7 +173,7 @@ def _commands(device, source, session, limit, stop, audit, save, progress, resul
                 if stop.is_set():
                     progress("stopped")
                     raise InterruptedError
-                reason=withheld(device.platform,key,results)
+                reason=withheld(device.platform,key,results,device.route_limits)
                 if reason:
                     yield key,reason,"not_sent","dependency",None,None
                     continue

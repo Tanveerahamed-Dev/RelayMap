@@ -56,6 +56,10 @@ From 0.24 onward the [SSH and device HTTPS sessions](../tests/test_named_dispatc
 
 XR accepts only a single matching table. The [XR integrity checks](../tests/test_xr_integrity.py) cover backup markers, multi-section replies, named heading conflicts and continuation rows. These constraints do not establish forwarding reachability.
 
+### Optional route count check
+
+An [optional per-table limit](route-limits.md) adds a summary before a full table. Named summaries are available for IOS and NX-OS. The VRF prerequisite applies to both the count and the full read. XR count limits cover the unqualified table only. Unqualified summary data cannot authorize a named read. A withheld table supplies no next-hop evidence.
+
 ## Optional next-hop discovery
 
 A non-seed can opt in to a specific named table using `route_next_hop.BLUE` in its **own** `via` list. The **VRF triggers** field adds these choices in the editor. Review the other enabled evidence sources as well. Multiple sources are alternatives. Deselect the default LLDP and CDP choices if the named table should be the only trigger.

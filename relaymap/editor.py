@@ -5,7 +5,7 @@ import io
 import json
 from pathlib import Path
 
-from . import collection_scope, vedge_tables
+from . import collection_scope, route_limit_dialog, route_limits, vedge_tables
 from .accounts import DEFAULT, METHODS, PASSWORD
 from .catalog import COMMANDS, DEFAULT_DATASETS
 from .identification import VERSION_PROFILES
@@ -29,7 +29,7 @@ from .tree_scopes import selections, tag
 
 REQUIRED = {"name", "host", "platform"}
 OPTIONAL = {"transport", "port", "seed", "disable_paging", "confirm_platform", "datasets", "via",
-            "account","auth_method","branches"}
+            "account","auth_method","branches","route_limits"}
 
 
 def read_inventory(path, *, scope_sha256=None):
@@ -70,6 +70,11 @@ def read_inventory(path, *, scope_sha256=None):
                     record["branches"]=json.loads(record["branches"],object_pairs_hook=_unique)
                 except (ValueError,RecursionError):
                     raise ValueError(f"invalid profile branches in CSV row {index}") from None
+            if "route_limits" in record:
+                try:
+                    record["route_limits"] = json.loads(record["route_limits"],object_pairs_hook=_unique)
+                except (ValueError, RecursionError):
+                    raise ValueError(f"invalid route limits in CSV row {index}") from None
             output.append(record)
     except (UnicodeError, csv.Error):
         raise ValueError("invalid UTF-8 inventory CSV") from None
@@ -125,7 +130,8 @@ def edit_inventory(parent, current=None):
     win.transient(parent)
     win.grab_set()
     win.configure(bg="white")
-    wrapper = tk.Frame(win, bg="white", padx=20, pady=16)
+    compact = win.winfo_screenheight() <= 768
+    wrapper = tk.Frame(win, bg="white", padx=20, pady=9 if compact else 16)
     wrapper.pack(fill="both", expand=True)
     wrapper.columnconfigure(0, weight=1)
     wrapper.rowconfigure(1, weight=1)
@@ -201,7 +207,7 @@ def edit_inventory(parent, current=None):
     box.columnconfigure(0, weight=1)
     form.rowconfigure(9, weight=1)
     box.rowconfigure(0, weight=1)
-    choices = tk.Listbox(box, height=6, selectmode="multiple", exportselection=False, activestyle="none",
+    choices = tk.Listbox(box, height=5 if compact else 6, selectmode="multiple", exportselection=False, activestyle="none",
                          borderwidth=1, relief="solid", bg="white", fg=navy, selectbackground="#b8e5da",
                          selectforeground=navy, font=("Consolas", 10))
     choice_scroll = ttk.Scrollbar(box, command=choices.yview)
@@ -242,11 +248,12 @@ def edit_inventory(parent, current=None):
              bg="white",fg=muted,font=("Segoe UI",9)).grid(row=2,columnspan=2,sticky="w")
     names = []
     branches = {}
+    budgets = {}
     status = tk.Label(wrapper, fg=muted, bg="white", justify="left", wraplength=630,
                       text="Select a row to edit it. Save creates a new JSON file with no credentials.")
-    status.grid(row=3, columnspan=2, sticky="w", pady=(14, 0))
+    status.grid(row=3, columnspan=2, sticky="w", pady=(7 if compact else 14, 0))
     bottom = tk.Frame(wrapper, bg="white")
-    bottom.grid(row=4, columnspan=2, sticky="ew", pady=(10, 0))
+    bottom.grid(row=4, columnspan=2, sticky="ew", pady=(6 if compact else 10, 0))
 
     def notify(message, failed=False):
         status.configure(text=message, fg="#9f3139" if failed else muted)
@@ -305,6 +312,35 @@ def edit_inventory(parent, current=None):
             branch_state(selection)
             notify("Review all branches before connecting." if selection else "Original four-profile plan selected.")
 
+    def refresh_limits():
+        label = f"Route limits ({len(budgets)})…" if budgets else "Route limits…"
+        limit_button.configure(text=label)
+        if values["platform"].get() in route_limits.SUPPORTED or budgets:
+            if not limit_button.winfo_manager():
+                limit_button.pack(side="right",padx=5)
+        else:
+            limit_button.pack_forget()
+
+    def set_limits():
+        keys = [names[i] for i in choices.curselection()]
+        if route_scopes.get().strip():
+            if "vrfs" not in keys:
+                keys.append("vrfs")
+            keys.extend(ROUTE_PREFIX+v.strip() for v in route_scopes.get().split(","))
+        try:
+            choice = route_limit_dialog.choose(win,values["platform"].get(),keys,budgets)
+        except ValueError as exc:
+            notify(str(exc), True)
+            return
+        finally:
+            if win.winfo_exists():
+                win.grab_set()
+        if choice is not None:
+            budgets.clear()
+            budgets.update(choice)
+            refresh_limits()
+            notify("Route limits applied to the draft. Review the summary and table commands before collection.")
+
     def profile(*_):
         p = values["platform"].get()
         route_scope_input.configure(state="normal" if p in PROFILES else "disabled")
@@ -318,11 +354,13 @@ def edit_inventory(parent, current=None):
         toggles["disable_paging"][0].set(False)
         toggles["confirm_platform"][1].configure(state="normal" if p in VERSION_PROFILES else "disabled")
         branch_state({})
+        refresh_limits()
 
     def new():
         nonlocal selected
         selected = None
         table.selection_remove(*table.selection())
+        budgets.clear()
         values["name"].set("")
         values["host"].set("")
         values["platform"].set("cisco_ios")
@@ -343,6 +381,8 @@ def edit_inventory(parent, current=None):
             return
         selected = int(table.selection()[0])
         entry = book.rows[selected]
+        budgets.clear()
+        budgets.update(entry.get("route_limits",{}))
         account.set(entry.get("account",DEFAULT))
         method.set(entry.get("auth_method",PASSWORD))
         values["platform"].set(entry["platform"])
@@ -396,6 +436,12 @@ def edit_inventory(parent, current=None):
             if "vlans" not in row["datasets"]:
                 row["datasets"].append("vlans")
             row["datasets"].extend(TREE_PREFIX+v.strip() for v in selected_trees.get().split(","))
+        if budgets:
+            row["route_limits"] = dict(budgets)
+            # IOS has an independently selectable summary. The list box uses
+            # catalog order, so place the protected summary before its table.
+            if "routes" in budgets and route_limits.SUMMARY in row["datasets"]:
+                row["datasets"].remove(route_limits.SUMMARY)
         row.update({k: v[0].get() for k, v in toggles.items()})
         if not row["seed"]:
             choices_via = [key for key, flag in evidence.items() if flag.get()]
@@ -481,11 +527,12 @@ def edit_inventory(parent, current=None):
     all_button=ttk.Button(top,text="All",width=5,command=lambda:select_tables(names))
     all_button.pack(side="right",padx=5)
     branch_button=ttk.Button(top,text="Profiles…",command=choose_profiles)
+    limit_button=ttk.Button(top,text="Route limits…",command=set_limits)
     ttk.Button(buttons, text="New device", command=new).pack(side="left")
     ttk.Button(buttons, text="Remove from draft", command=remove).pack(side="left", padx=6)
     ttk.Button(title, text="Load JSON or CSV…", command=import_records).pack(side="right")
     apply_button = ttk.Button(form, text="Add device", command=apply_form)
-    apply_button.grid(row=10, columnspan=2, sticky="ew", pady=(9, 0))
+    apply_button.grid(row=15, column=0, columnspan=2, sticky="ew", pady=(9, 0))
     tk.Button(bottom, text="Save new inventory", bg=sea, fg="white", padx=12, pady=7,
               relief="flat", command=save).pack(side="right")
     ttk.Button(bottom, text="Cancel", command=cancel).pack(side="right", padx=8)

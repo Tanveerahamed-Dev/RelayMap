@@ -183,7 +183,10 @@ def inspect_result(root, name, key, *, offset=0, limit=100, raw_out=None):
         end = min(offset+limit, total)
         routing_scope = decision(device["platform"],key,device["results"])
         tree_scope = tree_scopes.decision(device["platform"],key,device["results"])
+        from .route_limit_view import for_result
+        routing_limit = for_result(snap, device, key)
         return {"snapshot": snap["id"], "device": name,
+                **({"route_limit":routing_limit} if routing_limit else {}),
                 **({"source_rows": result["source_rows"][offset:end]} if "catalyst" in snap else {}),
                 **({"vlan_selection":tree_scope} if tree_scope else {}),
                 **({"prior_origin":prior_origin(snap,index)} if "refresh" in snap else {}),

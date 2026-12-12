@@ -85,6 +85,7 @@ def source_for(method, devices):
         raise ValueError("choose files, toolkit or live for each site")
     if method == "toolkit" and any(
         d.platform not in {"cisco_ios", "cisco_nxos"}
+        or d.route_limits
         or any("." in key for key in d.datasets)
         for d in devices
     ):
