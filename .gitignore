@@ -42,6 +42,8 @@ inventory*.json
 **/history.sha256
 **/history.pending
 **/report.html
+**/relaymap-activity.html
+*.activity.html
 **/journal/
 **/requests/
 **/responses/

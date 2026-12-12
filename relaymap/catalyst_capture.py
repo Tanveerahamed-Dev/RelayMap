@@ -7,7 +7,7 @@ import time
 import uuid
 from datetime import datetime
 
-from . import CATALYST, __version__
+from . import CATALYST, __version__, activity
 from . import catalyst_contract as api
 from .acquire import digest, timestamp
 from .catalyst_input import (
@@ -216,6 +216,9 @@ class Ledger:
         self.pages = {"devices": [], "interfaces": []}
         self.topology = None
         self.live = _original(plan)["source"] == LIVE
+        self.board=activity.current() if source is not None else None
+        if self.board is not None:
+            self.board.controller(api.PROVIDER,plan["source"])
         self.plan_hash = digest(encode(_original(plan)))
         self.tail = self.plan_hash
         self.total = 0
@@ -300,6 +303,8 @@ class Ledger:
             )
             action = self.cursor.pending
             wanted = {**action.record(), "ordinal": ordinal}
+            if self.board is not None:
+                self.board.request(ordinal,action.key)
             linked, value = (
                 self._source(wanted, action)
                 if self.source is not None
@@ -318,6 +323,8 @@ class Ledger:
                     )
                 elif action.key == "topology" and self.cursor.topology_seen:
                     self.topology = value, ordinal
+            if self.board is not None:
+                self.board.receipt(ordinal,event["error"] or self.cursor.halt,event["response_sha256"] is not None)
             if self.progress:
                 self.progress(ordinal, action.key, event["error"] or self.cursor.halt)
         if self.stop.is_set():
@@ -332,6 +339,7 @@ class Ledger:
         return assemble(self)
 
 
+@activity.monitored
 def collect(scope, source, out, *, stop=None, progress=None, expected=None):
     if type(source) not in (Responses, Center):
         raise TypeError("unknown Catalyst Center source")

@@ -9,6 +9,7 @@ from pathlib import Path
 
 from . import (
     __version__,
+    activity,
     collection_scope,
     decisions,
     scheduling,
@@ -93,6 +94,8 @@ def _parents(parser):
 def _parser():
     parser = argparse.ArgumentParser(prog="relaymap", description="Collect and replay network snapshots")
     parser.add_argument("--version", action="version", version=__version__)
+    parser.add_argument("--activity",action="store_true",help="stream redacted collection stages to stderr, before a collection subcommand")
+    parser.add_argument("--activity-report",type=Path,metavar="FILE.html",help="save a separate offline stage log for this collection")
     sub = parser.add_subparsers(dest="action", required=True)
     sources=sub.add_parser("sources",help="trace reviewed CLI and controller bindings offline")
     tasks=sources.add_subparsers(dest="operation",required=True)
@@ -1034,6 +1037,8 @@ def _execute(args):
             retained=tuple(i for i,d in enumerate(devices) if d.name not in args.select)
 
     def progress(i, record):
+        if args.activity:
+            return
         count = sum(r["status"] == "ok" for r in record["results"])
         state="retained" if i in retained else record["status"]
         print(f"Device {i + 1}  {state}  {count}/{len(record['results'])}", file=sys.stderr)
@@ -1047,6 +1052,12 @@ def _execute(args):
 def main(argv=None):
     args = _parser().parse_args(argv)
     try:
+        if args.activity_report is not None:
+            from . import activity_report
+            return activity_report.execute(args,_execute)
+        if args.activity:
+            with activity.stream(sys.stderr):
+                return _execute(args)
         return _execute(args)
     except FileExistsError:
         message = "output already exists, choose a new destination"

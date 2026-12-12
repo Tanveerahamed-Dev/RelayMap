@@ -10,6 +10,8 @@ The [IP Fabric discovery overview](https://docs.ipfabric.io/main/overview/How_Di
 
 ## Inside a run
 
+The optional [activity view](activity.md) shows the active position and latest stages. It uses a separate in-memory log. Device journals, controller receipts, the snapshot seal and verification are independent of that display.
+
 For [separate site jobs](sites.md), the collector binds the issued inventory, source method and session limits to the current plan. Continuations and refreshes require that assignment again. Independent returns may contain overlapping addresses. A site review never activates another run.
 
 For a [limited route selection](route-limits.md), the engine inserts the reviewed summary command, validates scope and checks the counts before reading the full table. The transport independently checks the same response. A withheld route does not stop unrelated requests.

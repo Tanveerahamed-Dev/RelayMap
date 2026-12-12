@@ -24,6 +24,7 @@ from . import (
     VEDGE,
     XR_TABLES,
     __version__,
+    activity,
     collection_scope,
     routeros_tables,
     scheduling,
@@ -203,7 +204,7 @@ class BoundNetwork(Network):
         self.bindings.close()
 
 
-def _acquire(out, index, device, source, limit, depth, stop, plan_hash, guard=None):
+def _acquire(out, index, device, source, limit, depth, stop, plan_hash, guard=None, *, board=None):
     def save(key, body, extension):
         write(out / "raw" / f"{index}-{key}.{extension}", body)
 
@@ -216,8 +217,13 @@ def _acquire(out, index, device, source, limit, depth, stop, plan_hash, guard=No
     def store_rows(platform, result):
         compact(out / "tables", index, {"platform": platform, "results": [result]}, create=True)
 
-    record = acquire(device, source, depth, limit, stop, save, checkpoint, store_rows,guard=guard)
+    if board is not None and depth is not None:
+        board.phase_at(index,"starting")
+    record = acquire(device, source, depth, limit, stop, save, checkpoint, store_rows,guard=guard,
+                     board=board,index=index)
     _journal(out, index, record)
+    if board is not None:
+        board.device_done(index,record)
     # Only this task writes these names under a freshly created run directory.
     (out / "journal" / f"{index}.progress").unlink(missing_ok=True)
     return record
@@ -368,6 +374,7 @@ def _bounded_batch(pool, indices, workers, submit, stop):
             yield active.pop(future), future.result()
 
 
+@activity.monitored
 def run(devices: list[Device], source, out: Path, *, workers=None, limit=4 << 20, progress=None, stop=None,
         resume=None, expected=None, refresh=None, selected=(), allow_retained=False, limits=None, seed_choice=None,
         site_job=None):
@@ -476,6 +483,9 @@ def _run(devices,source,out,workers,limit,progress,stop,resume,expected,refresh,
         stop = threading.Event()
     depth = 0
     earlier=set()
+    board=activity.current()
+    if board is not None:
+        board.devices(devices,source.mode,initial,kept)
     for i, prior in kept.items():
         if stop.is_set():
             raise InterruptedError
@@ -484,6 +494,8 @@ def _run(devices,source,out,workers,limit,progress,stop,resume,expected,refresh,
             if digest(encode(prior))!=previous(plan)[str(i)]:
                 raise ValueError("copied evidence differs from refresh parent")
             records[i]=prior
+            if board is not None:
+                board.device_done(i,prior,previous="retained")
             estimated+=len(encode(prior))
             if plan["refresh"]["allow_retained_discovery"]:
                 earlier.update(policy.accepted(prior))
@@ -501,8 +513,8 @@ def _run(devices,source,out,workers,limit,progress,stop,resume,expected,refresh,
     def submit(executor, index):
         args=(out,index,devices[index],source,limit,depth,stop,plan_hash)
         if devices[index].name in initial:
-            return executor.submit(_acquire,*args,initial[devices[index].name])
-        return executor.submit(_acquire,*args)
+            return executor.submit(_acquire,*args,initial[devices[index].name],board=board)
+        return executor.submit(_acquire,*args,board=board)
 
     dispatcher=scheduling.Dispatcher(devices,limits,workers) if limits is not None else None
     with ThreadPoolExecutor(max_workers=workers) as pool:
@@ -518,10 +530,14 @@ def _run(devices,source,out,workers,limit,progress,stop,resume,expected,refresh,
                 for index in batch:
                     if index in kept:
                         record = records[index] = kept[index]
+                        if board is not None:
+                            board.device_done(index,record,previous="continued")
                         estimated += len(encode(record))
                         if progress:
                             progress(index, record)
                         allowed.update(policy.accepted(record))
+                    elif board is not None:
+                        board.ready(index,depth)
                 remaining = (i for i in batch if i not in kept)
                 # Skipped devices write a journal only. They use no device slot.
                 completed=(dispatcher.batch(pool,remaining,submit,stop)

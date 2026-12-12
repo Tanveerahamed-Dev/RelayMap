@@ -12,6 +12,8 @@ from importlib.metadata import files
 from pathlib import Path
 
 from . import (
+    activity,
+    activity_window,
     catalyst_desktop,
     collection_scope,
     history,
@@ -1037,6 +1039,13 @@ class Desktop:
         self.tip = tk.Label(frame, text="Each run creates a new folder. Keep network evidence in a private location.",
                             wraplength=510, justify="left", bg="white", fg=MUTED)
         self.tip.grid(row=8, columnspan=3, sticky="sw", pady=(18, 12))
+        self.activity_board=None
+        self.last_board=None
+        self.activity_popup=None
+        self.activity_key=None
+        self.activity_button=ttk.Button(frame,text="Activity…",command=self.show_activity)
+        self.activity_button.grid(row=8,column=2,sticky="se",pady=(12,12))
+        self.activity_button.grid_remove()
         self.gauge = ttk.Progressbar(frame)
         self.gauge.grid(row=9, columnspan=3, sticky="ew")
         self.status = tk.Label(frame, fg=NAVY, bg="white", justify="left", wraplength=350, anchor="w")
@@ -1044,6 +1053,26 @@ class Desktop:
         self.action = tk.Button(frame, bg=BLUE, fg="white", activebackground=NAVY,
                                 activeforeground="white", relief="flat", padx=14, pady=9, command=self.start)
         self.action.grid(row=10, column=2, sticky="e", pady=(14, 0))
+        # Row 8 takes the spare height. At a small window size the five live
+        # input rows used to consume all of it and hide the activity control.
+        self.compact=None
+        def resize_collection(event):
+            small=event.height<585
+            if small==self.compact:return
+            self.compact=small
+            frame.configure(pady=9 if small else 23)
+            header.grid_configure(pady=(0,5 if small else 14))
+            self.info.grid_configure(pady=(2,6) if small else (4,18))
+            for widgets in self.fields:
+                for widget in widgets:
+                    # Preserve fields removed by the selected mode.
+                    shown=bool(widget.grid_info())
+                    widget.grid_configure(pady=2 if small else 6)
+                    if not shown:widget.grid_remove()
+            self.tip.grid_configure(pady=(4,5) if small else (18,12))
+            for widget in (self.action,self.status):
+                widget.grid_configure(pady=(6 if small else 14,0))
+        frame.bind("<Configure>",resize_collection)
         self.select(DEMO)
 
     def select_demo(self, selected):
@@ -1523,6 +1552,8 @@ class Desktop:
                 options={"plan_root":self.values["site_plan"].get(),"returns":self.values["site_returns"].get()}
             site_request=(method,self.values["out"].get(),options)
         self.busy, self.stop, self.running_path = True, threading.Event(), None
+        self.activity_board=activity.Board()
+        self.activity_key=None
         self.use_selected.configure(state="disabled")
         self.controller_summary = None
         self.manager_summary=None
@@ -1612,10 +1643,40 @@ class Desktop:
         self.launch(request=request, existing=existing)
 
     def launch(self, **kwargs):
-        threading.Thread(target=worker, args=(self.events, self.stop), kwargs=kwargs).start()
+        threading.Thread(target=activity.run_with, args=(self.activity_board,worker,self.events,self.stop),kwargs=kwargs).start()
         self.root.after(80, self.poll)
 
+    def show_activity(self):
+        if self.last_board is None:return
+        popup=self.activity_popup
+        if popup is None or not popup.window.winfo_exists():
+            self.activity_popup=activity_window.Window(self.root,self.last_board)
+        else:
+            popup.use(self.last_board)
+            popup.window.deiconify()
+            popup.window.lift()
+
+    def activity_tick(self):
+        if self.activity_board is None:return
+        view=self.activity_board.frame()
+        if not view.run and not view.degraded:return
+        if self.last_board is not self.activity_board:
+            self.last_board=self.activity_board
+            self.tip.grid_configure(columnspan=2)
+            self.tip.configure(wraplength=420)
+            self.activity_button.master.rowconfigure(8,minsize=self.activity_button.winfo_reqheight()+8)
+            self.activity_button.grid(pady=4)
+            if self.activity_popup is not None and self.activity_popup.window.winfo_exists():
+                self.activity_popup.use(self.last_board)
+        self.activity_button.configure(text="Activity…" if view.phase=="collecting" else "Last activity…")
+        key=(view.sequence,view.elapsed_ms//500,view.degraded)
+        if self.stop.is_set() or key==self.activity_key:return
+        self.activity_key=key
+        text=activity_window.status(view)
+        if text:self.status.configure(text=text)
+
     def poll(self):
+        self.activity_tick()
         while not self.events.empty():
             kind, data = self.events.get_nowait()
             if kind == "starting":
@@ -1771,6 +1832,8 @@ class Desktop:
 
     def finish(self, message):
         self.busy = False
+        self.activity_tick()
+        self.activity_board=None
         self.use_selected.configure(state="normal")
         for widget in [self.open,self.edit,self.refresh_button,self.partial_toggle,self.account_toggle,self.vedge_toggle,self.wireless_toggle,self.query_toggle,
                        self.history_button,self.history_toggle,self.limits_button,self.limit_toggle,self.network_toggle,self.profile_toggle,self.switching_toggle,self.scope_toggle,

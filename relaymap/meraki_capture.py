@@ -7,7 +7,7 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from . import DASHBOARD_NETWORK, TIMED, __version__
+from . import DASHBOARD_NETWORK, TIMED, __version__, activity
 from . import meraki_network as extra
 from .acquire import digest, elapsed, timestamp
 from .engine import _seal, encode, write
@@ -222,6 +222,9 @@ class Journal:
         self.total = 0
         self.index = checked_subdir(root, "requests")
         self.bodies = checked_subdir(root, "responses")
+        self.board=activity.current() if source is not None else None
+        if self.board is not None:
+            self.board.controller("meraki",self.mode)
 
     @property
     def replay(self):
@@ -378,12 +381,16 @@ class Journal:
                 data = self._load(req, item, stored)
                 item = stored
             else:
+                if self.board is not None:
+                    self.board.request(ordinal,operation)
                 data, cursor = self._capture(req, cursor, item)
                 pending = path.with_suffix(".pending")
                 write(pending, encode(item))
                 pending.rename(path)
             self.events.append(item)
             group.events.append(item)
+            if self.board is not None:
+                self.board.receipt(ordinal,item["error"],item["response_sha256"] is not None)
             if self.progress:
                 self.progress(ordinal, operation)
             if item["error"]:
@@ -482,6 +489,7 @@ def _start_output(out):
     (out / "requests").mkdir()
 
 
+@activity.monitored
 def collect(scope, source, out, *, stop=None, progress=None):
     """Capture only a reviewed locally defined scope. Neither files nor replay require credentials."""
     if not isinstance(source, (Dashboard, Responses)):

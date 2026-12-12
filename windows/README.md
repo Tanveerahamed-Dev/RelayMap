@@ -1,5 +1,7 @@
 # Run RelayMap on Windows
 
+After a local example, select **Last activity**. Choose **Review events** to find withheld steps. **Save HTML** exports the displayed state separately. The [activity guide](../docs/activity.md) also covers CLI progress and limits.
+
 Choose **Command sources** to review CLI references and controller operations offline. Load an optional plan and inspect the **My plan** tab or leave the file blank to browse every supported choice. See [the source guide](../docs/command-sources.md).
 
 Choose **Route limits demo** to review a [three-router simulation](../examples/route-limits/README.md) without network access. For real inventories choose **Build inventory → Route limits**. Only eligible tables receive full requests. The [guide](../docs/route-limits.md) lists supported profiles and units. In 0.25 the inventory editor also separates the Route VRFs field and the Add device button.

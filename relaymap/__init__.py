@@ -1,10 +1,11 @@
 """RelayMap network snapshot collector."""
 
-__version__ = "0.26.0"
+__version__ = "0.27.0"
 
 # Explicit tested recording generations. Never accept unknown versions based
 # only on a numeric comparison.
-OPERATION_SOURCES = (__version__,)
+ACTIVITY = (__version__,)
+OPERATION_SOURCES = ("0.26.0", *ACTIVITY)
 ROUTE_LIMITS = ("0.25.0", *OPERATION_SOURCES)
 XR_TABLES = ("0.24.0", *ROUTE_LIMITS)
 CATALYST = ("0.23.0", *XR_TABLES)

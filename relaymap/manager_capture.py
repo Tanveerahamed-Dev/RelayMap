@@ -6,7 +6,7 @@ import time
 import uuid
 from datetime import datetime
 
-from . import MANAGER, __version__
+from . import MANAGER, __version__, activity
 from . import manager_contract as api
 from .acquire import digest, timestamp
 from .engine import _seal, encode, write
@@ -261,6 +261,9 @@ class Journal:
         self.halt = None
         self.bytes = 0
         self.rows = 0
+        self.board=activity.current() if source is not None else None
+        if self.board is not None:
+            self.board.controller(PROVIDER,self.mode)
 
     def _envelope(self, event):
         link = {
@@ -361,6 +364,8 @@ class Journal:
                 )
                 rows = self._project(raw, table, owner)
         else:
+            if self.board is not None:
+                self.board.request(ordinal,table)
             event, raw, rows = self._acquire(wanted, owner)
             _verify_receipt(event, wanted, self.mode, limit)
             envelope = self._envelope(event)
@@ -372,11 +377,14 @@ class Journal:
         code = event["error"]
         if code and (table in (api.DEVICES, "export") or code in _FATAL):
             self.halt = code
+        if self.board is not None:
+            self.board.receipt(ordinal,code,event["response_sha256"] is not None)
         if self.progress:
             self.progress(ordinal, event["table"], code)
         return event, rows
 
 
+@activity.monitored
 def collect(scope, source, out, *, stop=None, progress=None):
     from .manager_model import execute
 

@@ -1,5 +1,7 @@
 # Start a collection
 
+Open **Activity** during collection or **Last activity** afterward. Review pending commands and saved controller receipts before investigating individual gaps. See [activity and offline export](activity.md).
+
 To inspect the planned commands and field sources offline, open **Command sources** and choose a plan. You can reuse a file selected in the previous collection pane. See the [source browser guide](command-sources.md).
 
 For direct SSH, use **SSH timing** in **Live collection**. Review the total response limit, optional maximum silence and wait after a possible prompt. [Response timing](ssh-responses.md) explains the 500 ms default and the available exchange evidence.

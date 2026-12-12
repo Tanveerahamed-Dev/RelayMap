@@ -113,7 +113,7 @@ def _steps(device,session,audit,results):
     yield from device.active_datasets(chosen)[1:]
 
 
-def _commands(device, source, session, limit, stop, audit, save, progress, results, guard):
+def _commands(device, source, session, limit, stop, audit, save, progress, results, guard, observe):
     """Return timed responses from exactly one session or explicit file source."""
     if session is None:
         audit["stage"] = "offline"
@@ -130,6 +130,7 @@ def _commands(device, source, session, limit, stop, audit, save, progress, resul
                 start=time.perf_counter_ns()
                 # Do not read a file that was excluded by an earlier dependency.
                 one=replace(device,datasets=(key,),platform=audit.get("effective",device.platform),branches=())
+                observe("reading",key)
                 ((returned,value),)=source.collect(one,limit,stop)
                 if returned!=key:
                     raise ValueError("source departed from plan")
@@ -137,16 +138,20 @@ def _commands(device, source, session, limit, stop, audit, save, progress, resul
                     raise InterruptedError
                 yield key,value,"offline","file",elapsed(start),None
             return
+        observe("reading",device.datasets[0])
         start = time.perf_counter_ns()
         for key, value in source.collect(device, limit, stop):
             if stop.is_set():
                 raise InterruptedError
             yield key, value, "offline", "file", elapsed(start), None
+            if len(results)<len(device.datasets):
+                observe("reading",device.datasets[len(results)])
             start = time.perf_counter_ns()
         return
 
     if device.transport == "ssh":
         progress("opening")
+        observe("opening")
     start = time.perf_counter_ns()
     current = None
     try:
@@ -157,6 +162,7 @@ def _commands(device, source, session, limit, stop, audit, save, progress, resul
                 if stop.is_set():
                     raise InterruptedError
                 progress("setup_pending")
+                observe("setup_pending","disable_paging")
                 start = time.perf_counter_ns()
                 command = PAGING[device.platform]
                 setup = audit["setup"] = {"command": command, "sha256": None}
@@ -169,6 +175,7 @@ def _commands(device, source, session, limit, stop, audit, save, progress, resul
                 problem = setup_error(device.platform, output)
                 if problem:
                     raise TransportError(problem)
+                observe("setup_complete","disable_paging",session.sent)
             for key in _steps(device,session,audit,results):
                 if stop.is_set():
                     progress("stopped")
@@ -178,6 +185,7 @@ def _commands(device, source, session, limit, stop, audit, save, progress, resul
                     yield key,reason,"not_sent","dependency",None,None
                     continue
                 progress("command_pending")
+                observe("command_pending",key)
                 current, start = key, time.perf_counter_ns()
                 command = selected(audit.get("effective", device.platform), key)
                 if command is None:
@@ -199,7 +207,8 @@ def _commands(device, source, session, limit, stop, audit, save, progress, resul
         audit.update(attempted=session.attempted, authenticated=session.authenticated)
 
 
-def acquire(device, source, depth, limit, stop, save, checkpoint=None, store_rows=None, *, guard=None):
+def acquire(device, source, depth, limit, stop, save, checkpoint=None, store_rows=None, *, guard=None,
+            board=None,index=None):
     """A setup failure never becomes evidence that a dataset command was sent."""
     if stop.is_set():
         raise InterruptedError
@@ -215,6 +224,11 @@ def acquire(device, source, depth, limit, stop, save, checkpoint=None, store_row
     results = []
     skip = None
     session = None
+
+    def observe(stage,key=None,delivery=None):
+        if board is not None:
+            slot=len(results)+1 if key and not stage.startswith("setup_") else None
+            board.phase_at(index,stage,slot,key,delivery)
 
     def progress(phase):
         """A checkpoint proves a completed prefix, never receipt of the next command."""
@@ -247,13 +261,15 @@ def acquire(device, source, depth, limit, stop, save, checkpoint=None, store_row
         audit.update(error=exc.code, stage="initialize")
         skip = exc.code
     if not skip:
-        stream = _commands(device, source, session, limit, stop, audit, save, progress, results, guard)
+        stream = _commands(device, source, session, limit, stop, audit, save, progress, results, guard,observe)
         try:
             for key, response, delivery, phase, ms, http_status in stream:
                 active=device.active_datasets(platform)
                 if len(results) >= len(active) or key != active[len(results)]:
                     raise ValueError("source departed from plan")
                 command = selected(platform, key)
+                if isinstance(response,(Reply,bytes)):
+                    observe("processing",key,delivery)
                 captured = None if phase=="dependency" else timestamp()
                 meta = sha = None
                 rows = []
@@ -310,6 +326,8 @@ def acquire(device, source, depth, limit, stop, save, checkpoint=None, store_row
                         "parse_us":(parser_end-parser_start)//1000,
                         "table_us":(time.perf_counter_ns()-paging_start)//1000 if store_rows is not None else None,
                     }
+                if board is not None:
+                    board.step(index,platform,len(record["datasets"]),results[-1])
                 if key == "version" and (guard is not None or device.platform == "auto" or device.confirm_platform) and error:
                     skip = "identification_failed"
                     if audit["error"] is None:
@@ -325,7 +343,13 @@ def acquire(device, source, depth, limit, stop, save, checkpoint=None, store_row
         skip = skip or ("session_aborted" if results else audit["error"])
         if not skip:
             raise ValueError("source did not account for entire plan")
+        if not results and audit["error"]:
+            if audit["setup"]:
+                observe("setup_failed","disable_paging",audit["setup"].get("delivery"))
+            else:
+                observe("session_issue")
         results.extend(_gap(platform, key, skip) for key in active[len(results):])
     record.update(platform=platform, finished=timestamp(), elapsed_ms=elapsed(start),
                   status=status(results), results=results)
+    observe("closing")
     return record

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="{{CSP}}">
+<meta name="referrer" content="no-referrer">
+<title>Collection activity · RelayMap</title>
+<style>{{CSS}}</style>
+</head>
+<body>
+<header><div class="bar"><div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>RelayMap</div>
+<span class="sep">Collection</span><span class="offline">Offline report</span><button id="aboutButton" aria-haspopup="dialog">Reading the log</button></div></header>
+<main>
+<div class="heading"><div><h1>Collection activity</h1><p id="summary"></p></div><div class="end"><b id="phase"></b><span id="runClock"></span></div></div>
+<div id="warning" hidden role="status"></div>
+<section class="metrics" id="totals" aria-label="Latest run totals"></section>
+<section class="timeline">
+<div class="title"><h2>Recorded stages</h2><span id="eventCount"></span><div class="legend"><span class="ok">Processed</span><span class="wait">Pending</span><span class="issue">Review</span></div></div>
+<canvas id="plot" aria-hidden="true"></canvas>
+<div id="transport">
+  <button id="prevEvent" aria-label="Earlier event">‹</button>
+  <input id="cursor" type="range" aria-label="Recorded event position" min="0" value="0" step="1">
+  <button id="nextEvent" aria-label="Later event">›</button>
+  <button id="issue">Next issue</button>
+</div>
+</section>
+<div class="workspace">
+<section class="list" aria-label="Collection records">
+<div id="tools">
+<div id="tabs"><button id="history" aria-pressed="true">Event history</button><button id="positions" aria-pressed="false">Latest positions</button></div>
+<div class="filters">
+<input type="search" id="query" aria-label="Filter positions and operations" placeholder="Device number or operation" autocomplete="off">
+<select id="run" aria-label="Collection run"></select>
+<select id="category" aria-label="Stage type">
+  <option value="">All stages</option><option value="review">Review</option><option value="pending">Pending</option><option value="processed">Processed</option>
+</select>
+<button id="reset">Reset</button>
+</div>
+</div>
+<div class="head grid"><span>Run · at</span><span>Position</span><span>Operation</span><span>Stage</span></div>
+<div id="rows" aria-label="Matching activity"></div>
+<div class="foot"><span id="found" role="status"></span><button id="prevPage">Previous</button><button id="nextPage">Next</button></div>
+</section>
+<article id="detail" tabindex="-1" aria-label="Selected record"></article>
+</div>
+<footer><span id="version"></span><span>Diagnostic view only. Use the original snapshot and a trusted digest to verify evidence.</span></footer>
+</main>
+<dialog id="about" aria-labelledby="guide">
+<button id="close" aria-label="Close" autofocus>×</button>
+<h2 id="guide">Reading the activity report</h2>
+<p>The chart follows recorded order. Each mark represents one or more updates. Horizontal distance does not measure duration. Green indicates a completed step or receipt, blue a pending request, and amber a review item. Other transitions appear in gray. Use the slider to inspect individual records.</p>
+<h3>Time and positions</h3>
+<p>Time starts when each collector begins recording activity and resets for a new run. A device number is the one-based effective inventory position. Controller requests use a single position and sequential receipt numbers. The status and totals above refer to the latest run at export. The inspector follows your selection.</p>
+<h3>Which steps count</h3>
+<p>Direct-device totals include skipped selections. Final device records exclude interrupted or unstarted positions. Previous devices copied by a refresh or continuation are counted separately from current steps. A newly identified profile may change its planned step count.</p>
+<p>Controllers count requests with committed receipts, including failed attempts. A receipt can exist without a stored reply. Clean receipts can still have inconsistent topology or ownership data. Check the verified snapshot for these findings.</p>
+<h3>Reading delivery</h3>
+<p>A pending entry establishes intent only. A sent entry records a local send. An uncertain entry leaves delivery unresolved. A saved response can still fail to parse. A sealed snapshot needs separate replay and can contain incomplete results.</p>
+<p>This report holds up to 2,048 recent events and the latest run’s positions. It omits account and device names, addresses, raw responses and scoped command arguments. Operational patterns can still be sensitive. Store it privately.</p>
+</dialog>
+<noscript>Open this local report with JavaScript enabled.</noscript>
+<script type="application/json" id="data">{{DATA}}</script>
+<script>{{JS}}</script>
+</body>
+</html>
