@@ -4,7 +4,7 @@ import json
 from functools import lru_cache
 from importlib.resources import files
 
-from . import TIMED, legacy_report, scheduling, timings
+from . import BRANCHED, TIMED, decisions, legacy_report, scheduling, timings
 from .changes import changes
 from .checks import assurance, columns, evaluate, validate_rules
 from .connections import connections
@@ -52,6 +52,10 @@ def _project(snapshot, checks):
         data["schedule"]=scheduling.summary(snapshot)
     if not snapshot.get("provider") and snapshot.get("versions",{}).get("relaymap") in TIMED:
         data["timings"]=timings.summarize(snapshot,include_rows=False)
+    if snapshot.get("versions",{}).get("relaymap") in BRANCHED:
+        choices=decisions.decisions(snapshot)
+        if choices:
+            data["identification"]=choices
     if "refresh" in snapshot:
         data["refresh"]=_select(snapshot["refresh"],"parent_id parent_sha256 parent_finished selected allow_retained_discovery")
         data["freshness"]=freshness(snapshot)
@@ -183,6 +187,9 @@ def workspace(snapshot, baseline=None, *, checks=None):
     if any("timings" in item for item in payload["runs"]):
         script += "\n" + _asset("timings.js")
         style += "\n" + _asset("timings.css")
+    if any("identification" in item for item in payload["runs"]):
+        script += "\n" + _asset("identification.js")
+        style += "\n" + _asset("identification.css")
     if packed_size:
         initializer = "const payload = JSON.parse($('snapshot').textContent);"
         if script.count(initializer) != 1:

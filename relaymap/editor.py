@@ -7,13 +7,14 @@ from pathlib import Path
 
 from .accounts import DEFAULT, METHODS, PASSWORD
 from .catalog import COMMANDS, DEFAULT_DATASETS
+from .identification import VERSION_PROFILES
 from .inventory import (
     API_PROFILES,
     DEFAULT_VIA,
-    DETECTABLE,
     PAGING,
     SHARED,
     VIA,
+    _unique,
     draft_device,
     inventory,
     read_file,
@@ -24,7 +25,7 @@ from .storage import local_folder
 
 REQUIRED = {"name", "host", "platform"}
 OPTIONAL = {"transport", "port", "seed", "disable_paging", "confirm_platform", "datasets", "via",
-            "account","auth_method"}
+            "account","auth_method","branches"}
 
 
 def read_inventory(path):
@@ -53,6 +54,11 @@ def read_inventory(path):
             for key in ("datasets", "via"):
                 if key in record:
                     record[key] = [part.strip() for part in record[key].split("|")]
+            if "branches" in record:
+                try:
+                    record["branches"]=json.loads(record["branches"],object_pairs_hook=_unique)
+                except (ValueError,RecursionError):
+                    raise ValueError(f"invalid profile branches in CSV row {index}") from None
             output.append(record)
     except (UnicodeError, csv.Error):
         raise ValueError("invalid UTF-8 inventory CSV") from None
@@ -215,6 +221,7 @@ def edit_inventory(parent, current=None):
     tk.Label(login,text="Labels are saved. Enter credentials only during live review.",
              bg="white",fg=muted,font=("Segoe UI",9)).grid(row=2,columnspan=2,sticky="w")
     names = []
+    branches = {}
     status = tk.Label(wrapper, fg=muted, bg="white", justify="left", wraplength=630,
                       text="Select a row to edit it. Save creates a new JSON file with no credentials.")
     status.grid(row=3, columnspan=2, sticky="w", pady=(14, 0))
@@ -245,6 +252,38 @@ def edit_inventory(parent, current=None):
         route_scopes.set("")
         select_tables(SHARED if p == "auto" else DEFAULT_DATASETS[p])
 
+    def branch_state(selection):
+        branches.clear()
+        branches.update(selection)
+        choices.configure(state="normal")
+        choices.delete(0,"end")
+        p=values["platform"].get()
+        if p=="auto":
+            branch_button.configure(text=f"Profiles ({len(branches)})…" if branches else "Profiles…")
+            branch_button.pack(side="right",padx=4)
+        else:
+            branch_button.pack_forget()
+        state="disabled" if branches else "normal"
+        all_button.configure(state=state)
+        defaults_button.configure(state=state)
+        if branches:
+            names[:]=["version"]
+            choices.insert("end","Version first · one approved branch")
+            for name,keys in branches.items():
+                choices.insert("end",f"{name}  ·  {len(keys)} follow-ups")
+            choices.configure(state="disabled")
+        else:
+            names[:]=list(SHARED if p=="auto" else COMMANDS[p])
+            for name in names:choices.insert("end",name)
+            defaults()
+
+    def choose_profiles():
+        from .branch_dialog import choose
+        selection=choose(win,branches)
+        if selection is not None:
+            branch_state(selection)
+            notify("Review all branches before connecting." if selection else "Original four-profile plan selected.")
+
     def profile(*_):
         p = values["platform"].get()
         route_scope_input.configure(state="normal" if p in PROFILES else "disabled")
@@ -254,12 +293,8 @@ def edit_inventory(parent, current=None):
         transport()
         toggles["confirm_platform"][0].set(False)
         toggles["disable_paging"][0].set(False)
-        toggles["confirm_platform"][1].configure(state="normal" if p in DETECTABLE else "disabled")
-        choices.delete(0, "end")
-        names[:] = list(SHARED if p == "auto" else COMMANDS[p])
-        for name in names:
-            choices.insert("end", name)
-        defaults()
+        toggles["confirm_platform"][1].configure(state="normal" if p in VERSION_PROFILES else "disabled")
+        branch_state({})
 
     def new():
         nonlocal selected
@@ -296,7 +331,10 @@ def edit_inventory(parent, current=None):
             flag.set(entry[key])
         for key, flag in evidence.items():
             flag.set(key in entry.get("via", DEFAULT_VIA))
-        select_tables(entry["datasets"])
+        if entry.get("branches"):
+            branch_state(entry["branches"])
+        else:
+            select_tables(entry["datasets"])
         route_scopes.set(", ".join(name_of(k) for k in entry["datasets"] if name_of(k)))
         next_scopes.set(", ".join(name_of(k,VIA_PREFIX) for k in entry.get("via",[]) if name_of(k,VIA_PREFIX)))
         apply_button.configure(text="Apply changes")
@@ -318,7 +356,11 @@ def edit_inventory(parent, current=None):
         row["port"] = int(row["port"])
         row["account"]=account.get().strip()
         row["auth_method"]=method.get()
-        row["datasets"] = [names[i] for i in choices.curselection()]
+        if branches:
+            row["datasets"]=["version"]
+            row["branches"]=dict(branches)
+        else:
+            row["datasets"] = [names[i] for i in choices.curselection()]
         if route_scopes.get().strip():
             if "vrfs" not in row["datasets"]:
                 row["datasets"].append("vrfs")
@@ -396,8 +438,11 @@ def edit_inventory(parent, current=None):
     inputs["platform"].bind("<<ComboboxSelected>>", profile)
     inputs["transport"].bind("<<ComboboxSelected>>", transport)
     table.bind("<<TreeviewSelect>>", load)
-    ttk.Button(top, text="Defaults", command=defaults).pack(side="right")
-    ttk.Button(top, text="All", width=5, command=lambda: select_tables(names)).pack(side="right", padx=5)
+    defaults_button=ttk.Button(top,text="Defaults",command=defaults)
+    defaults_button.pack(side="right")
+    all_button=ttk.Button(top,text="All",width=5,command=lambda:select_tables(names))
+    all_button.pack(side="right",padx=5)
+    branch_button=ttk.Button(top,text="Profiles…",command=choose_profiles)
     ttk.Button(buttons, text="New device", command=new).pack(side="left")
     ttk.Button(buttons, text="Remove from draft", command=remove).pack(side="left", padx=6)
     ttk.Button(title, text="Load JSON or CSV…", command=import_records).pack(side="right")

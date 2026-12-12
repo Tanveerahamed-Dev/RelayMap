@@ -14,7 +14,7 @@ uv run --locked relaymap wireless runs/wireless --table access_points
 uv run --locked relaymap wireless runs/wireless --table wired
 ```
 
-In a real plan, select the exact platform and only the required datasets. The new profiles add no automatic identification branches or paging setup commands. See [session evidence](sessions.md) for access and trust requirements. The [simulated campus](../examples/wireless/README.md) uses documentation addresses and fictional device identifiers.
+In a real plan, select the exact platform and only the required datasets. The ten profiles do not expand the default automatic selection or paging setup commands. Starting in 0.12, S300 and FastIron are among the [eight optional candidates](profile-branches.md). See [session evidence](sessions.md) for access and trust requirements. The [simulated campus](../examples/wireless/README.md) uses documentation addresses and fictional device identifiers.
 
 | Platform | Observations and limits |
 | --- | --- |

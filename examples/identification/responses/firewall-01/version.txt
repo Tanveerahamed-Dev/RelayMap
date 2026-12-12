@@ -1,0 +1,3 @@
+Cisco Adaptive Security Appliance Software Version 9.5(2)204
+firewall-01 up 41 days 19 hours
+Hardware:   ASAv, 2048 MB RAM, CPU Pentium II 1800 MHz,

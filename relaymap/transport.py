@@ -13,7 +13,15 @@ from contextlib import contextmanager, suppress
 from pathlib import Path
 
 from .catalog import COMMANDS, PAGER
-from .inventory import DETECTABLE, PAGING, SHARED, read_file
+from .inventory import (
+    DETECTABLE,
+    PAGING,
+    SHARED,
+    identify,
+    read_file,
+    version_branches,
+    version_command,
+)
 from .scopes import route_command
 
 
@@ -160,7 +168,7 @@ class SSHSession:
     """Single-use, single-threaded. Timeout and wire byte limit apply per exchange."""
 
     def __init__(self, host, port, username, password, known_hosts, timeout, max_bytes,
-                 *, login_timeout=None, routing_profile=None, route_keys=(), identity=None):
+                 *, login_timeout=None, routing_profile=None, route_keys=(), identity=None, branches=()):
         try:
             addr = ipaddress.ip_address(host)
         except ValueError:
@@ -185,8 +193,23 @@ class SSHSession:
         self._marker=password.encode("utf-8") if password else None
         self._timeout, self._limit = timeout, max_bytes
         self._profile = routing_profile
+        self._sequence = None
+        self._probe = None
+        self._branches = None
         fixed = _APPROVED
-        if routing_profile == "auto":
+        if branches:
+            if routing_profile!="auto" or route_keys:
+                raise TransportError("invalid_settings")
+            try:
+                approved=version_branches({p:list(keys) for p,keys in branches})
+                if approved!=branches:
+                    raise ValueError
+            except (KeyError,TypeError,ValueError):
+                raise TransportError("invalid_settings") from None
+            self._branches=dict(approved)
+            self._sequence=(version_command(tuple(self._branches)),)
+            fixed=frozenset(self._sequence)
+        elif routing_profile == "auto":
             fixed = frozenset(COMMANDS[p][key] for p in DETECTABLE for key in SHARED)
         elif routing_profile is not None:
             if routing_profile not in COMMANDS:
@@ -302,6 +325,22 @@ class SSHSession:
         self.stage = "ready"
         return self
 
+    def bind_profile(self, profile):
+        """Recheck the returned bytes before unlocking one ordered follow-up list."""
+        if not self._branches or self._probe is None or profile not in self._branches:
+            raise TransportError("invalid_command")
+        body,self._probe=self._probe,None
+        try:
+            detected=identify(body,tuple(self._branches))
+        except ValueError:
+            raise TransportError("invalid_command") from None
+        if detected!=profile:
+            raise TransportError("invalid_command")
+        self._sequence=tuple(COMMANDS[profile][key] for key in self._branches[profile])
+        self._approved=frozenset(self._sequence)
+        self._branches=None
+        self._profile=profile
+
     def run(self, command: str) -> bytes:
         """Send one caller-approved line. The collection plan owns authorization."""
         self.sent = "not_sent"
@@ -310,8 +349,11 @@ class SSHSession:
         self.stage = "dispatch"
         with self._bounded() as deadline:
             if (not isinstance(command, str) or command not in self._approved
+                    or self._sequence is not None and (not self._sequence or command!=self._sequence[0])
                     or not re.fullmatch(r"[!-~][ -~]{0,249}", command)):
                 raise TransportError("invalid_command")
+            if self._sequence is not None:
+                self._sequence=self._sequence[1:]
             wire = command.encode("ascii")
             if self._channel.recv_ready():
                 raise TransportError("unexpected_output")
@@ -328,9 +370,12 @@ class SSHSession:
                 body = body[len(wire) + echo.end():]
             if self._marker and self._marker in body:
                 raise TransportError("credential_reflected")
+            if self._branches is not None:
+                self._probe=body
             return body
 
     def close(self):
+        self._probe = self._branches = self._sequence = None
         self._password = self._identity = self._marker = self._channel = None
         if self._transport is not None:
             with suppress(Exception):

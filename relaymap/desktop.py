@@ -37,6 +37,7 @@ from .refresh_dialog import Choice, choose_devices, review
 from .storage import local_folder
 from .transport import PINS_LIMIT
 from .workspace import (
+    build_identification_demo,
     build_lab,
     build_routing_demo,
     build_wireless_demo,
@@ -58,6 +59,7 @@ DEMO, RAW, TOOLKIT, LIVE = "Campus demo", "Response files", "Cisco toolkit", "Li
 LAB, ANALYZE = "Change lab", "Compare snapshots"
 ROUTING_DEMO = "Routing demo"
 WIRELESS_DEMO = "Wireless campus"
+IDENTIFICATION_DEMO = "Profile selection"
 RECOVER = "Recover collection"
 MERAKI_DEMO, MERAKI_FILES, MERAKI_LIVE = "Meraki demo", "Dashboard files", "Live Dashboard"
 CONTROLLER_MODES = {MERAKI_DEMO, MERAKI_FILES, MERAKI_LIVE}
@@ -282,6 +284,8 @@ def preview(plan):
             if branch:
                 lines.append("    Only for " + profile)
                 lines.extend("        " + command for command in branch.values())
+            elif device.branches:
+                lines.append("    Only for " + profile+" · Version only")
         lines.append("")
     return "\n".join(lines)
 
@@ -355,13 +359,15 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
                 raise InterruptedError
             events.put(("refresh_review",baseline))
             return
-        if existing is None and plan is None and request[0] in (ROUTING_DEMO, WIRELESS_DEMO):
+        if existing is None and plan is None and request[0] in (ROUTING_DEMO, WIRELESS_DEMO, IDENTIFICATION_DEMO):
             if stop.is_set():
                 raise InterruptedError
             error = "Check the installed demonstration and local destination."
             folder = _output(request[3])
             events.put(("starting",folder))
-            if request[0] == WIRELESS_DEMO:
+            if request[0] == IDENTIFICATION_DEMO:
+                data=build_identification_demo(folder,stop=stop)
+            elif request[0] == WIRELESS_DEMO:
                 data = build_wireless_demo(folder, stop=stop)
             else:
                 data = build_routing_demo(folder,stop=stop,accounts=request[1] is True)
@@ -631,9 +637,15 @@ class Desktop:
                                            variable=self.account_example,anchor="w",bg="white",fg=NAVY)
         self.account_toggle.grid(row=4,columnspan=3,sticky="w")
         self.wireless_example = tk.BooleanVar(root,False)
+        self.profile_example=tk.BooleanVar(root,False)
         self.wireless_toggle = tk.Checkbutton(frame,text="Explore wireless controllers and access points",
-                          variable=self.wireless_example,anchor="w",bg="white",fg=NAVY,command=lambda:self.select(DEMO))
+                          variable=self.wireless_example,anchor="w",bg="white",fg=NAVY,
+                          command=lambda:self.select_demo(self.profile_example))
         self.wireless_toggle.grid(row=4,columnspan=3,sticky="w")
+        self.profile_toggle=tk.Checkbutton(frame,text="Review automatic profile selection",
+                         variable=self.profile_example,anchor="w",bg="white",fg=NAVY,
+                         command=lambda:self.select_demo(self.wireless_example))
+        self.profile_toggle.grid(row=5,columnspan=3,sticky="w")
         self.network_example=tk.BooleanVar(root,False)
         self.network_toggle=tk.Checkbutton(frame,text="Explore routing, wireless and stack evidence",
                            variable=self.network_example,anchor="w",bg="white",fg=NAVY,
@@ -668,6 +680,10 @@ class Desktop:
         self.action = tk.Button(frame, bg=BLUE, fg="white", activebackground=NAVY,
                                 activeforeground="white", relief="flat", padx=14, pady=9, command=self.start)
         self.action.grid(row=10, column=2, sticky="e", pady=(14, 0))
+        self.select(DEMO)
+
+    def select_demo(self,other):
+        other.set(False)
         self.select(DEMO)
 
     def select(self, mode):
@@ -723,12 +739,18 @@ class Desktop:
             self.network_toggle.grid_remove()
         if mode == DEMO:
             self.wireless_toggle.grid()
+            self.profile_toggle.grid()
+            if self.profile_example.get():
+                self.headline.configure(text=IDENTIFICATION_DEMO)
+                self.info.configure(text="Eight device profiles and one mixed response. Open Identification to review each decision. No network access.")
+                self.action.configure(text="Run profile demo")
             if self.wireless_example.get():
                 self.headline.configure(text=WIRELESS_DEMO)
                 self.info.configure(text="Simulated AireOS controller and two switches. Choose Explore wireless in the report to inspect four APs. No network access.")
                 self.action.configure(text="Run wireless demo")
         else:
             self.wireless_toggle.grid_remove()
+            self.profile_toggle.grid_remove()
         entries = [("inventory", "Inventory JSON / CSV"), (mode, "SSH known hosts" if mode == LIVE else "Input folder"),
                    ("ca", "HTTPS CA (optional)"), ("resume", "Recovery (optional)"), ("out", "Save under")]
         if mode == ANALYZE:
@@ -860,7 +882,7 @@ class Desktop:
         self.controller_summary = None
         self.refresh_summary=None
         for widget in [self.open,self.edit,self.refresh_button,self.partial_toggle,self.account_toggle,self.wireless_toggle,
-                       self.history_button,self.history_toggle,self.limits_button,self.limit_toggle,self.network_toggle,
+                       self.history_button,self.history_toggle,self.limits_button,self.limit_toggle,self.network_toggle,self.profile_toggle,
                        *self.tabs.values(), *(row[2] for row in self.fields)]:
             widget.configure(state="disabled")
         self.action.configure(text="Stop")
@@ -873,6 +895,8 @@ class Desktop:
             request=(*request,self.limits[self.mode])
         if history_request:
             request=history_request
+        elif self.mode == DEMO and self.profile_example.get():
+            request=(IDENTIFICATION_DEMO,True,"",self.values["out"].get())
         elif self.mode == DEMO and self.wireless_example.get():
             request=(WIRELESS_DEMO,True,"",self.values["out"].get())
         elif self.mode==HISTORY:
@@ -986,12 +1010,14 @@ class Desktop:
     def finish(self, message):
         self.busy = False
         for widget in [self.open,self.edit,self.refresh_button,self.partial_toggle,self.account_toggle,self.wireless_toggle,
-                       self.history_button,self.history_toggle,self.limits_button,self.limit_toggle,self.network_toggle,
+                       self.history_button,self.history_toggle,self.limits_button,self.limit_toggle,self.network_toggle,self.profile_toggle,
                        *self.tabs.values(), *(row[2] for row in self.fields)]:
             widget.configure(state="normal")
         self.action.configure(text=MODES[self.mode][1], state="normal")
         if self.mode==DEMO and self.wireless_example.get():
             self.action.configure(text="Run wireless demo")
+        if self.mode==DEMO and self.profile_example.get():
+            self.action.configure(text="Run profile demo")
         if self.mode==HISTORY and self.history_example.get():
             self.action.configure(text="Run example")
         self.status.configure(text=message)

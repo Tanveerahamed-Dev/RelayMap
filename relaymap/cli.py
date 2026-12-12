@@ -7,7 +7,7 @@ import sys
 import warnings
 from pathlib import Path
 
-from . import __version__, scheduling, timings
+from . import __version__, decisions, scheduling, timings
 from .accounts import KEY, Login, close_logins, groups, uses_accounts
 from .analysis import compare, find, lookup
 from .catalog import COMMANDS
@@ -29,7 +29,8 @@ from .engine import (
     verify,
 )
 from .facts import inventory_facts
-from .inventory import identify, read_file, read_json
+from .identification import VERSION_PROFILES
+from .inventory import DETECTABLE, classify, identify, read_file, read_json
 from .jobs import inspect_result, job_status, preview
 from .meraki_observations import TABLES as DASHBOARD_TABLES
 from .meraki_observations import observations
@@ -40,6 +41,7 @@ from .refresh import prepare as refresh_selection
 from .wireless import TABLES as WIRELESS_TABLES
 from .wireless import wireless_facts
 from .workspace import (
+    build_identification_demo,
     build_lab,
     build_routing_demo,
     build_wireless_demo,
@@ -135,6 +137,15 @@ def _parser():
     report.add_argument("--out", type=Path, required=True)
     identify_file = sub.add_parser("identify", help="classify an offline version response")
     identify_file.add_argument("file", type=Path)
+    identify_file.add_argument("--candidate",action="append",choices=VERSION_PROFILES,
+                               help="limit offline matching to these reviewed profiles, repeat for each")
+    identify_file.add_argument("--explain",action="store_true",help="show each parser decision")
+    selection=sub.add_parser("identification",help="replay version decisions and the chosen follow-ups")
+    selection.add_argument("run",type=Path)
+    selection.add_argument("--device",help="exact inventory name")
+    selection.add_argument("--expected",help="separately retained snapshot digest")
+    sub.add_parser("identification-demo",help="compare eight approved command branches on simulated inputs").add_argument(
+        "--out",type=Path,required=True)
     connectivity = sub.add_parser("connections", help="show per-device sessions and skipped work")
     connectivity.add_argument("snapshot", type=Path)
     p = sub.add_parser("fields", help="list exact columns from the installed templates")
@@ -453,8 +464,20 @@ def _execute(args):
         uncertain = any(b["stop"] not in {"connected_route", "local_route"} for b in result["branches"])
         return 2 if result["truncated"] or uncertain or not result["branches"] or previous(snap) else 0
     if args.action == "identify":
-        _print({"matched_profile": identify(read_file(args.file, MAX_BODY))})
+        body=read_file(args.file,MAX_BODY)
+        candidates=tuple(args.candidate or DETECTABLE)
+        if args.explain:
+            item=classify(body,candidates)
+            _print({"sha256":digest(body),**item})
+            return 2 if item["error"] else 0
+        _print({"matched_profile": identify(body,candidates)})
         return 0
+    if args.action=="identification-demo":
+        return _summary(args.out,build_identification_demo(args.out))
+    if args.action=="identification":
+        result=decisions.summary(verify(args.run,expected=args.expected),args.device)
+        _print(result)
+        return 2 if result["uncertain"] else 0
     if args.action == "connections":
         result = connections(verify(args.snapshot))
         _print(result)

@@ -1,0 +1,12 @@
+Cisco Nexus Operating System (NX-OS) Software
+  NXOS: version 6.1(2)I3(1)
+  cisco Nexus9000 C9396PX Chassis
+  Processor Board ID SIMCORE0001
+  Device name: core-01
+Kernel uptime is 123 day(s), 5 hour(s), 15 minute(s), 19 second(s)
+Arista CCS-720XP-24ZY4-F
+Hardware version: 11.00
+Serial number: SIMEDGE0021
+System MAC address: 0200.0000.0021
+Software image version: 4.27.6M
+Uptime: 134 weeks, 5 days, 23 hours and 44 minutes

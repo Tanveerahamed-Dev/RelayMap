@@ -1,0 +1,6 @@
+Arista CCS-720XP-24ZY4-F
+Hardware version: 11.00
+Serial number: SIMEDGE0021
+System MAC address: 0200.0000.0021
+Software image version: 4.27.6M
+Uptime: 134 weeks, 5 days, 23 hours and 44 minutes

@@ -4,11 +4,25 @@ Collect a network snapshot from a defined inventory, inspect the evidence behind
 
 **Status** — Independent implementation. Tested with local SSH and TLS simulators and pinned public parser fixtures. Physical-device compatibility, production scale and full IP Fabric parity remain unverified. The offline demo needs no appliance, credentials or production data.
 
-**New in 0.11** — Inspect [Meraki routing, wireless and switching evidence](docs/dashboard-network.md). Nine additional GETs are opt-in. Switch, stack and network records keep separate identities in the collector, change report and search.
+**New in 0.12** — [Review separate follow-ups for eight device profiles](docs/profile-branches.md). Identify a platform once and inspect the parser evidence, version headings and exact requests that followed. Existing automatic inventories keep the original four-profile selection.
 
-**Automatic identification** now rejects reviewed mixed or duplicated version sections before follow-up commands. Use the [identification guide](docs/sessions.md#optional-platform-identification) to review the four-profile scope and limitations. Older builds can accept some joined version responses.
+**Automatic identification** rejects known mixed or duplicated version sections before follow-up commands. Use the [identification guide](docs/sessions.md#optional-platform-identification) to review the default scope and limitations. Builds before 0.11 can accept some joined version responses.
 
 [Review history](docs/history.md) · [Refresh selected devices](docs/refresh.md) · [Assign account groups](docs/accounts.md) · [Follow discovery](docs/discovery.md) · [Recover interrupted work](docs/recovery.md) · [Inspect large tables](docs/large-tables.md)
+
+## Inspect automatic profile decisions
+
+In **Campus demo**, enable **Review automatic profile selection**. Run the example and open **Identification**. Compare `core-01` with `mixed-01`. One follows the reviewed NX-OS plan and the other receives no follow-up.
+
+```powershell
+uv run --locked relaymap identification-demo --out runs/profiles
+uv run --locked relaymap identification runs/profiles --device mixed-01
+Invoke-Item -LiteralPath .\runs\profiles\report.html
+```
+
+Both commands return 2 for the deliberate conflict. The [simulation](examples/identification/README.md) uses eight permitted branches and nine inventory entries. To review the exact commands without collecting, run `uv run --locked relaymap plan examples/identification/inventory.json`.
+
+![Eight selected profiles and one deliberately withheld decision](docs/identification.png)
 
 ## Explore a Dashboard network
 
@@ -146,7 +160,7 @@ A deliberate failed rule makes this lab return **exit code 3**. The [expected re
 | Alcatel AOS | `alcatel_aos` | 8 |
 | Brocade FastIron | `brocade_fastiron` | 5 |
 
-Review the [base command references](docs/catalog.md), [extended commands and defaults](docs/profiles.md) and [session controls](docs/sessions.md). Defaults are intentionally smaller than the full set. For supported version transcripts the `auto` profile selects among the first four families. Review the [Nexus 9000 release caveat](docs/sessions.md#optional-platform-identification) before selecting a version command.
+Review the [base command references](docs/catalog.md), [extended commands and defaults](docs/profiles.md) and [session controls](docs/sessions.md). For supported version transcripts the `auto` profile selects among the first four families by default. [Explicit branches](docs/profile-branches.md) can include four more. Review the [Nexus 9000 release caveat](docs/sessions.md#optional-platform-identification) before selecting a version command.
 
 ## Try the offline campus
 
@@ -214,7 +228,8 @@ The SSH session expects a stable ASCII prompt or a [supported profile-specific p
 | Preview scoped Dashboard GET operations | `meraki plan SCOPE_JSON` |
 | Import Dashboard pages | `meraki import SCOPE_JSON RESPONSES --out NEW` |
 | Inspect Dashboard receipt history | `meraki evidence RUN --table requests` |
-| Classify an offline version response | `identify FILE` |
+| Classify a saved version response offline | `identify FILE [--candidate PROFILE] [--explain]` |
+| Inspect version decisions and follow-ups | `identification RUN [--device NAME] [--expected DIGEST]` |
 | Inspect recorded progress without connecting | `status RUN` |
 | Review [discovery evidence](docs/discovery.md) | `discovery RUN` |
 | Retrieve a range of verified rows | `inspect RUN DEVICE DATASET --offset 0 --limit 100` |
@@ -247,7 +262,7 @@ Use a new output directory for each run. A plain import reads `FOLDER/<device na
 
 The raw response files, parsed values and generated HTML can contain sensitive network details. Restrict access to the output folder. RelayMap does not encrypt files at rest. The report embeds parsed data and hashes. Raw device text stays out of the HTML. Choose a matching local file to verify its SHA-256 before viewing a bounded preview.
 
-Device reports use a local plan, per-device journals, raw response bodies and SHA-256 digests. Dashboard runs retain selected native fields, request records and separate input and projection hashes. Replay checks the applicable version and parsing contract. Version 0.11 can verify earlier materials when their interpretation still matches exactly. Retain the reported snapshot digest separately when custody matters. Adjacent checksums alone cannot establish authenticity. Recovered journals lack a verified original seal.
+Device reports use a local plan, per-device journals, raw response bodies and SHA-256 digests. Dashboard runs retain selected native fields, request records and separate input and projection hashes. Replay checks the applicable version and parsing contract. Version 0.12 can verify earlier materials when their interpretation still matches exactly. Retain the reported snapshot digest separately when custody matters. Adjacent checksums alone cannot establish authenticity. Recovered journals lack a verified original seal.
 
 Comparison preserves duplicate rows and flags changed identity bindings and missing evidence separately. Volatile values such as ages and uptimes can appear as changes. A longest-prefix result describes captured routing information. It cannot prove packet delivery. A neighbor report describes one direction of observation.
 

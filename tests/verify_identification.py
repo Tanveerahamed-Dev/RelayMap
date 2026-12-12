@@ -47,9 +47,9 @@ def examples(repo):
         yield name, data
 
 
-def classify(value):
+def classify(value, candidates=DETECTABLE):
     try:
-        return identify(value)
+        return identify(value, candidates)
     except ValueError:
         return None
 
@@ -77,6 +77,7 @@ def verify(repo):
             assert supports_version(expected, body), name
             counts[expected] += 1
         decision = classify(body)
+        assert classify(body, candidates) == (expected if matches else None), name
         assert decision == (expected if matches and expected in DETECTABLE else None), (
             name
         )
@@ -100,8 +101,11 @@ def verify(repo):
     for (first, a), (second, b) in product(corpus, repeat=2):
         mixed = a.strip(b"\r\n") + b"\n" + b.strip(b"\r\n")
         assert classify(mixed) is None, (first, second)
+        assert classify(mixed, candidates) is None, (first, second)
         attempts += 1
-    print(f"All {attempts:,} ordered pairs rejected, including repeated inputs.")
+    print(
+        f"All {attempts:,} ordered pairs rejected in both plans, including repeated inputs."
+    )
 
 
 if __name__ == "__main__":

@@ -5,6 +5,7 @@ only a reason to withhold a decision. It can never select a device profile.
 """
 
 import re
+from itertools import islice
 
 # A single primary version marker is expected per supported input. In IOS XE
 # the XE heading and the main IOS Software line belong to the same response.
@@ -19,6 +20,7 @@ _PRIMARY = {
     "cisco_s300": r"(?:SW version[ \t]+[0-9]|Active-image:[ \t]+flash:)",
     "brocade_fastiron": r"Copyright \(c\).*Brocade Communications Systems",
 }
+VERSION_PROFILES = tuple(_PRIMARY)
 _PRIMARY_LINES = re.compile(
     r"^[ \t]*(?:"
     + "|".join(f"(?P<{name}>{marker})" for name, marker in _PRIMARY.items())
@@ -37,18 +39,42 @@ _OTHER = re.compile(
     r"pve-manager/|Copyright \(c\) Ruckus Networks|Build ID:|ZTE ZXCTN Software\b)",
     re.IGNORECASE | re.MULTILINE,
 )
-_JUNIPER = re.compile(r"^[ \t]*(?:JUNOS OS Kernel\b|Hostname:[ \t]+\S)", re.IGNORECASE | re.MULTILINE)
+_JUNIPER = re.compile(
+    r"^[ \t]*(?:JUNOS OS Kernel\b|Hostname:[ \t]+\S)", re.IGNORECASE | re.MULTILINE
+)
+
+
+def boundaries(platform, body):
+    # Called only after the parser has accepted the original bytes.
+    text = body.decode("utf-8").replace("\r\r\n", "\n").replace("\r\n", "\n")
+    markers = list(islice(_PRIMARY_LINES.finditer(text), 9))
+    foreign = _OTHER.search(text)
+    if platform != "juniper_junos":
+        other = _JUNIPER.search(text)
+        if other and (not foreign or other.start() < foreign.start()):
+            foreign = other
+    if not markers:
+        state = "missing_version_heading"
+    elif len(markers) > 1:
+        state = "multiple_version_headings"
+    elif markers[0].lastgroup != platform:
+        state = "different_profile_heading"
+    elif foreign:
+        state = "other_format_observed"
+    else:
+        state = "consistent"
+    return {
+        "state": state,
+        "headings": [
+            {"profile": m.lastgroup, "line": text.count("\n", 0, m.start()) + 1}
+            for m in markers[:8]
+        ],
+        "more_headings": len(markers) > 8,
+        "other_format_line": text.count("\n", 0, foreign.start()) + 1
+        if foreign
+        else None,
+    }
 
 
 def supports_version(platform, body):
-    # Called only after the parser has accepted the original bytes.
-    text = body.decode("utf-8").replace("\r\r\n", "\n").replace("\r\n", "\n")
-    found = _PRIMARY_LINES.finditer(text)
-    first = next(found, None)
-    return bool(
-        first
-        and first.lastgroup == platform
-        and next(found, None) is None
-        and not _OTHER.search(text)
-        and (platform == "juniper_junos" or not _JUNIPER.search(text))
-    )
+    return boundaries(platform, body)["state"] == "consistent"

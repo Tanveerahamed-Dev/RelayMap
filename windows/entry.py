@@ -16,6 +16,7 @@ def check_desktop():
 
     from relaymap.catalog import all_templates
     from relaymap.connections import connections
+    from relaymap.decisions import decisions
     from relaymap.engine import Files, run, verify
     from relaymap.history import build as build_history
     from relaymap.history import verify_history
@@ -29,6 +30,7 @@ def check_desktop():
     from relaymap.timings import summarize
     from relaymap.wireless import wireless_facts
     from relaymap.workspace import (
+        build_identification_demo,
         build_lab,
         build_routing_demo,
         build_wireless_demo,
@@ -97,6 +99,11 @@ def check_desktop():
                     or sum(r["relation"]=="subnet_candidate" for r in tables["static_routes"])!=3):
                 raise RuntimeError("Unexpected network and stack observations")
             scoped=build_routing_demo(Path(destination)/"routing")
+            identities=decisions(build_identification_demo(Path(destination)/"identification"))
+            if (len(identities)!=9 or len({d["selected"] for d in identities if d["selected"]})!=8
+                    or sum(len(d["followups"]) for d in identities)!=14
+                    or identities[-1]["state"]!="withheld" or identities[-1]["followups"]):
+                raise RuntimeError("Unexpected conditional profile outcome")
             campus=build_wireless_demo(Path(destination)/"wireless")
             wifi=wireless_facts(campus)
             captures=[r for d in campus["devices"] for r in d["results"]]

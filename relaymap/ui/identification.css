@@ -1,0 +1,20 @@
+.matchInfo,.matchProof,.branchList summary,.branchList li{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.matchInfo{margin:0 0 18px}
+.matchInfo strong{font-size:18px}
+.sectionProof{display:flex;gap:12px;flex-wrap:wrap;background:#eff6fa;color:#254960;
+  padding:10px 12px;margin:8px 0 15px;border-radius:8px;font-size:13px}
+.matchInfo .muted{margin-left:auto}
+.matchProof{background:#f1f6f8;padding:12px 15px;border-radius:8px;justify-content:space-between}
+#detail:has(.matchInfo) .hash{margin:10px 0 15px}
+#detail:has(.matchInfo) .localTable{margin:12px 0;padding:15px}
+.branchList details{border-top:1px solid var(--line)}
+.branchList summary{padding:10px 6px;cursor:pointer}
+.branchList summary b{width:154px;color:#146f65}
+.branchList summary:before{content:'+';width:12px;font-weight:bold;color:#216159}
+.branchList [open] summary:before{content:'−'}
+.branchList summary .badge{margin-left:auto}
+.branchList summary:hover{background:#f4faf9}
+.branchList ol,.branchList p{margin:4px 0 15px;padding-left:30px}
+.branchList li{margin-bottom:6px}
+.branchList li code{min-width:260px}
+@media(max-width:600px){.matchInfo .muted{margin-left:0}.branchList summary{gap:6px}.branchList summary b{width:auto}.branchList li code{min-width:0}}

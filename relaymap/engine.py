@@ -10,13 +10,20 @@ from dataclasses import dataclass
 from importlib.metadata import version
 from pathlib import Path
 
-from . import TIMED, __version__, scheduling
+from . import BRANCHED, TIMED, __version__, scheduling
 from .accounts import Bindings, close_logins, uses_accounts
 from .acquire import acquire, digest, status, timestamp, uncollected
 from .catalog import parse
 from .discovery import Eligibility, trail
 from .expanded import COMMANDS as ADDITIONAL
-from .inventory import Device, checked_subdir, inventory, read_file, read_json
+from .inventory import (
+    DETECTABLE,
+    Device,
+    checked_subdir,
+    inventory,
+    read_file,
+    read_json,
+)
 from .journal import OFFLINE, reconstruct
 from .pages import compact, manifest_value
 from .refresh import carried, previous
@@ -119,6 +126,7 @@ class SSH:
                           self._trusted, self.timeout, limit, login_timeout=self.login_timeout,
                           identity=identity,
                           routing_profile=device.platform,
+                          branches=device.branches,
                           route_keys=tuple(k for k in device.datasets if name_of(k)))
 
 
@@ -520,6 +528,11 @@ def _validate_plan(plan):
             or not re.fullmatch("[0-9a-f]{32}", plan["id"])):
         raise ValueError("invalid snapshot plan")
     devices = inventory({"devices": plan["inventory"]})
+    adaptive=any(d.branches or (d.confirm_platform and d.platform not in DETECTABLE) for d in devices)
+    if adaptive and (schema!=3 or versions["relaymap"] not in BRANCHED):
+        raise ValueError("profile branches require a compatible collector")
+    if adaptive and plan.get("original_source",plan["source"])=="toolkit":
+        raise ValueError("profile branches require plain responses or reviewed SSH")
     if any(d.platform in ADDITIONAL for d in devices) and (schema!=3 or versions["relaymap"] not in ("0.9.0",*TIMED)):
         raise ValueError("additional device profile requires the current collector")
     if "refresh" in plan:

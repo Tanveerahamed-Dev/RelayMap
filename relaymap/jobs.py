@@ -108,8 +108,10 @@ def job_status(root):
         if record is not None:
             try:
                 results = record["results"]
-                if record["name"] != device.name or [r["dataset"] for r in results] != list(device.datasets):
+                active=list(device.active_datasets(record["platform"]))
+                if record["name"] != device.name or [r["dataset"] for r in results] != active:
                     raise ValueError
+                row["requested"]=len(active)
                 row.update(captured=sum(r["sha256"] is not None for r in results),
                            parsed=sum(r["status"] == "ok" for r in results),
                            uncertain=sum(r.get("delivery") == "uncertain" for r in results))

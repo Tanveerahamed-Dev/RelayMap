@@ -8,6 +8,8 @@ For an offline introduction, open **Change lab** in the desktop launcher. It run
 
 ## Create an inventory
 
+For a target with several approved possibilities, choose `auto` and open **Profiles**. Select the permitted families and follow-up datasets. The [conditional plan guide](profile-branches.md) explains the required version evidence and the difference between permitted and actual work. Leave the four-profile selection unchanged for existing shared plans.
+
 Choose a non-secret **Account label** and a **Login method** for each device. The optional local JSON and CSV fields are `account` and `auth_method`. Keep the defaults for one shared password prompt. [Account selection and local trust checks](accounts.md) explain separate groups, SSH keys, retained transactions and hidden prompts.
 
 For [named IPv4 routing tables](routing-scopes.md), select Cisco IOS, NX-OS or Arista EOS and enter exact, comma-separated VRF names in **Route VRFs**. For a non-seed, **Next-hop VRFs** adds discovery sources to the selected evidence rules. Read the conditional requests in the preview.

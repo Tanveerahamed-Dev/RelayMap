@@ -1,0 +1,3 @@
+Cisco IOS XR Software, Version 6.1.4
+cisco NCS-5500 () processor
+System uptime is 4 weeks, 6 days, 1 hour, 42 minutes

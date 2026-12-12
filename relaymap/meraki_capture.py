@@ -7,7 +7,7 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from . import TIMED, __version__
+from . import DASHBOARD_NETWORK, TIMED, __version__
 from . import meraki_network as extra
 from .acquire import digest, elapsed, timestamp
 from .engine import _seal, encode, write
@@ -162,7 +162,7 @@ def _validate_plan(plan):
     )
     _require(parse_scope(plan["scope"]).record() == plan["scope"])
     if set(plan["scope"]["operations"]).intersection(extra.PATHS):
-        _require(plan["collector"]==__version__)
+        _require(plan["collector"] in DASHBOARD_NETWORK)
 
 
 def proposal(scope):

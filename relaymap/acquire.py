@@ -7,7 +7,7 @@ from dataclasses import replace
 from datetime import UTC, datetime
 
 from .catalog import command_for, parse
-from .inventory import PAGING, identify, version_command
+from .inventory import PAGING, classify, version_command
 from .scopes import name_of, withheld
 from .transport import TransportError
 from .vendor_api import Reply, receipt
@@ -41,11 +41,16 @@ def setup_error(platform, body):
     return "unconfirmed_paging_setup"
 
 
-def interpret(device, platform, key, body):
+def interpret(device, platform, key, body, decision=None):
     """Return the effective platform and native NTC rows or an explicit gap."""
     try:
         if key == "version" and (device.platform == "auto" or device.confirm_platform):
-            detected = identify(body)
+            choice = classify(body,device.candidates)
+            if decision is not None:
+                decision.update(choice)
+            if choice["error"]:
+                raise ValueError(choice["error"])
+            detected = choice["matched_profile"]
             if device.platform == "auto":
                 platform = detected
             elif detected != device.platform:
@@ -81,14 +86,28 @@ def uncollected(device, mode, reason):
             "results": [_gap(device.platform, key, reason) for key in device.datasets]}
 
 
+def _steps(device,session,audit,results):
+    if not device.branches:
+        yield from device.datasets
+        return
+    yield "version"
+    # The caller has now stored and interpreted exactly one response.
+    if len(results)!=1 or results[0]["status"]!="ok" or audit.get("effective") not in device.candidates:
+        return
+    chosen=audit["effective"]
+    if session is not None:
+        session.bind_profile(chosen)
+    yield from device.active_datasets(chosen)[1:]
+
+
 def _commands(device, source, session, limit, stop, audit, save, progress, results):
     """Return timed responses from exactly one session or explicit file source."""
     if session is None:
         audit["stage"] = "offline"
-        if any(name_of(k) for k in device.datasets):
+        if device.branches or any(name_of(k) for k in device.datasets):
             if source.mode!="files":
                 raise ValueError("named routing tables require individual response files")
-            for key in device.datasets:
+            for key in _steps(device,session,audit,results):
                 if stop.is_set():
                     raise InterruptedError
                 reason=withheld(device.platform,key,results)
@@ -97,7 +116,7 @@ def _commands(device, source, session, limit, stop, audit, save, progress, resul
                     continue
                 start=time.monotonic_ns()
                 # Do not read a file that was excluded by an earlier dependency.
-                one=replace(device,datasets=(key,))
+                one=replace(device,datasets=(key,),platform=audit.get("effective",device.platform),branches=())
                 ((returned,value),)=source.collect(one,limit,stop)
                 if returned!=key:
                     raise ValueError("source departed from plan")
@@ -137,7 +156,7 @@ def _commands(device, source, session, limit, stop, audit, save, progress, resul
                 problem = setup_error(device.platform, output)
                 if problem:
                     raise TransportError(problem)
-            for key in device.datasets:
+            for key in _steps(device,session,audit,results):
                 if stop.is_set():
                     progress("stopped")
                     raise InterruptedError
@@ -188,7 +207,7 @@ def acquire(device, source, depth, limit, stop, save, checkpoint=None, store_row
         """A checkpoint proves a completed prefix, never receipt of the next command."""
         if checkpoint is None:
             return
-        pending = device.datasets[len(results):]
+        pending = device.active_datasets(platform)[len(results):]
         if not pending:
             return
         observed = {k: v for k, v in audit.items() if k != "effective"}
@@ -218,12 +237,14 @@ def acquire(device, source, depth, limit, stop, save, checkpoint=None, store_row
         stream = _commands(device, source, session, limit, stop, audit, save, progress, results)
         try:
             for key, response, delivery, phase, ms, http_status in stream:
-                if len(results) >= len(device.datasets) or key != device.datasets[len(results)]:
+                active=device.active_datasets(platform)
+                if len(results) >= len(active) or key != active[len(results)]:
                     raise ValueError("source departed from plan")
                 command = selected(platform, key)
                 captured = None if phase=="dependency" else timestamp()
                 meta = sha = None
                 rows = []
+                decision = {}
                 # These measurements belong to RelayMap. The existing exchange
                 # duration ends when a response or offline read is available.
                 processing_start=time.monotonic_ns()
@@ -239,9 +260,11 @@ def acquire(device, source, depth, limit, stop, save, checkpoint=None, store_row
                     save(key, response, "bin")
                     sha = digest(response)
                     parser_start=time.monotonic_ns()
-                    platform, rows, error = interpret(device, platform, key, response)
+                    platform, rows, error = interpret(device, platform, key, response,decision)
                     parser_end=time.monotonic_ns()
                     audit["effective"] = platform
+                    if device.branches:
+                        record["datasets"]=list(device.active_datasets(platform))
                     if error == "command_rejected":
                         phase = "rejected"
                     elif error:
@@ -256,6 +279,8 @@ def acquire(device, source, depth, limit, stop, save, checkpoint=None, store_row
                 results.append({"dataset": key, "command": command, "status": state, "error": error,
                                 "sha256": sha, "captured": captured, "elapsed_ms": ms, "delivery": delivery,
                                 "phase": phase, "api": meta, "http_status": http_status, "rows": rows})
+                if decision:
+                    results[-1]["identification"]=decision
                 paging_start=time.monotonic_ns()
                 if store_rows is not None:
                     store_rows(platform, results[-1])
@@ -277,11 +302,12 @@ def acquire(device, source, depth, limit, stop, save, checkpoint=None, store_row
         finally:
             stream.close()
     audit.pop("effective", None)
-    if len(results) < len(device.datasets):
+    active=device.active_datasets(platform)
+    if len(results) < len(active):
         skip = skip or ("session_aborted" if results else audit["error"])
         if not skip:
             raise ValueError("source did not account for entire plan")
-        results.extend(_gap(platform, key, skip) for key in device.datasets[len(results):])
+        results.extend(_gap(platform, key, skip) for key in active[len(results):])
     record.update(platform=platform, finished=timestamp(), elapsed_ms=elapsed(start),
                   status=status(results), results=results)
     return record

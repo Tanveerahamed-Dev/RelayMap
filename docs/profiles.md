@@ -23,7 +23,7 @@ Use `relaymap catalog` for the whole command set and `relaymap plan INVENTORY` f
 | `alcatel_aos` | system, inventory, port_states, lldp, vlans, mac |
 | `brocade_fastiron` | version, interfaces, lldp, arp |
 
-Additional families require an explicit platform. The first four retain their documented `auto` scope. No inferred vendor fallback, configuration dump or privileged mode is used.
+Additional families require an explicit platform or inclusion in a [supported conditional plan](profile-branches.md). The original four retain their documented default `auto` scope. No inferred vendor fallback, configuration dump or privileged mode is used.
 
 ## `cisco_ios`
 

@@ -1,9 +1,10 @@
 """Verify device journals against inventory, wire captures and parser output."""
 
+import json
 import re
 from datetime import datetime
 
-from . import TIMED
+from . import BRANCHED, TIMED
 from .acquire import digest, interpret, selected, setup_error, status
 from .inventory import API_PROFILES, PAGING, read_file
 from .refresh import carried
@@ -104,11 +105,13 @@ def reconstruct(raw, i, device, plan, record):
     limit = plan["max_bytes"]
     _session(audit, device, offline, original, raw, i, limit)
     spec = device.record()
+    if device.branches:
+        spec["datasets"]=list(device.active_datasets(record["platform"]))
     require(set(record) == set(spec) | {"declared_platform", "started", "finished", "depth",
                                         "session", "elapsed_ms", "status", "results"}
             and record["declared_platform"] == spec["platform"]
             and all(record[k] == v for k, v in spec.items() if k != "platform")
-            and [r["dataset"] for r in record["results"]] == list(device.datasets),
+            and [r["dataset"] for r in record["results"]] == spec["datasets"],
             "journal does not match plan")
     if record["depth"] is None:
         require(audit["stage"] == "skipped" and audit["error"] in {"interrupted", "not_observed"})
@@ -134,6 +137,9 @@ def reconstruct(raw, i, device, plan, record):
                 "delivery", "phase", "api", "http_status", "elapsed_ms"}
         if measured and row["sha256"] is not None and (not inherited or "processing" in row):
             fields.add("processing")
+        if (key=="version" and row["sha256"] is not None and (device.platform=="auto" or device.confirm_platform)
+                and plan["versions"]["relaymap"] in BRANCHED and (not inherited or "identification" in row)):
+            fields.add("identification")
         require(set(row)==fields)
         require(row["command"] == selected(effective, key), "command does not match catalog")
         how, phase = row["delivery"], row["phase"]
@@ -190,7 +196,12 @@ def reconstruct(raw, i, device, plan, record):
                     and detail["body_bytes"]==len(body) and detail["envelope_bytes"]==envelope_size,
                     "invalid processing evidence")
                 processing_us+=sum(detail[name] for name in ("capture_us","parse_us","table_us"))
-            effective, rows, error = interpret(device, effective, key, body)
+            decision={}
+            effective, rows, error = interpret(device, effective, key, body,decision)
+            if "identification" in row:
+                require(json.dumps(decision,sort_keys=True)==json.dumps(row["identification"],sort_keys=True)
+                        and effective==record["platform"],
+                        "branch decision does not match version evidence")
             expected_phase = "rejected" if error == "command_rejected" else "parse" if error else "parsed"
             require(row["error"] == error and row["status"] == ("failed" if error else "ok")
                     and phase == expected_phase, "parse status changed")

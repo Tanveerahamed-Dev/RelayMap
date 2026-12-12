@@ -1,0 +1,337 @@
+{
+  "devices": [
+    {
+      "name": "core-01",
+      "host": "192.0.2.1",
+      "platform": "auto",
+      "branches": {
+        "cisco_ios": [
+          "interfaces",
+          "arp"
+        ],
+        "cisco_nxos": [
+          "interfaces",
+          "ports",
+          "lldp"
+        ],
+        "arista_eos": [
+          "hostname",
+          "arp"
+        ],
+        "juniper_junos": [
+          "interfaces",
+          "inventory"
+        ],
+        "cisco_xr": [
+          "interfaces"
+        ],
+        "cisco_asa": [
+          "arp"
+        ],
+        "cisco_s300": [
+          "system",
+          "lldp"
+        ],
+        "brocade_fastiron": [
+          "arp"
+        ]
+      }
+    },
+    {
+      "name": "border-01",
+      "host": "192.0.2.21",
+      "platform": "auto",
+      "branches": {
+        "cisco_ios": [
+          "interfaces",
+          "arp"
+        ],
+        "cisco_nxos": [
+          "interfaces",
+          "ports",
+          "lldp"
+        ],
+        "arista_eos": [
+          "hostname",
+          "arp"
+        ],
+        "juniper_junos": [
+          "interfaces",
+          "inventory"
+        ],
+        "cisco_xr": [
+          "interfaces"
+        ],
+        "cisco_asa": [
+          "arp"
+        ],
+        "cisco_s300": [
+          "system",
+          "lldp"
+        ],
+        "brocade_fastiron": [
+          "arp"
+        ]
+      }
+    },
+    {
+      "name": "lab-01",
+      "host": "192.0.2.31",
+      "platform": "auto",
+      "branches": {
+        "cisco_ios": [
+          "interfaces",
+          "arp"
+        ],
+        "cisco_nxos": [
+          "interfaces",
+          "ports",
+          "lldp"
+        ],
+        "arista_eos": [
+          "hostname",
+          "arp"
+        ],
+        "juniper_junos": [
+          "interfaces",
+          "inventory"
+        ],
+        "cisco_xr": [
+          "interfaces"
+        ],
+        "cisco_asa": [
+          "arp"
+        ],
+        "cisco_s300": [
+          "system",
+          "lldp"
+        ],
+        "brocade_fastiron": [
+          "arp"
+        ]
+      }
+    },
+    {
+      "name": "floor-01",
+      "host": "192.0.2.11",
+      "platform": "auto",
+      "branches": {
+        "cisco_ios": [
+          "interfaces",
+          "arp"
+        ],
+        "cisco_nxos": [
+          "interfaces",
+          "ports",
+          "lldp"
+        ],
+        "arista_eos": [
+          "hostname",
+          "arp"
+        ],
+        "juniper_junos": [
+          "interfaces",
+          "inventory"
+        ],
+        "cisco_xr": [
+          "interfaces"
+        ],
+        "cisco_asa": [
+          "arp"
+        ],
+        "cisco_s300": [
+          "system",
+          "lldp"
+        ],
+        "brocade_fastiron": [
+          "arp"
+        ]
+      }
+    },
+    {
+      "name": "edge-west",
+      "host": "192.0.2.22",
+      "platform": "auto",
+      "branches": {
+        "cisco_ios": [
+          "interfaces",
+          "arp"
+        ],
+        "cisco_nxos": [
+          "interfaces",
+          "ports",
+          "lldp"
+        ],
+        "arista_eos": [
+          "hostname",
+          "arp"
+        ],
+        "juniper_junos": [
+          "interfaces",
+          "inventory"
+        ],
+        "cisco_xr": [
+          "interfaces"
+        ],
+        "cisco_asa": [
+          "arp"
+        ],
+        "cisco_s300": [
+          "system",
+          "lldp"
+        ],
+        "brocade_fastiron": [
+          "arp"
+        ]
+      }
+    },
+    {
+      "name": "metro-01",
+      "host": "192.0.2.40",
+      "platform": "auto",
+      "branches": {
+        "cisco_ios": [
+          "interfaces",
+          "arp"
+        ],
+        "cisco_nxos": [
+          "interfaces",
+          "ports",
+          "lldp"
+        ],
+        "arista_eos": [
+          "hostname",
+          "arp"
+        ],
+        "juniper_junos": [
+          "interfaces",
+          "inventory"
+        ],
+        "cisco_xr": [
+          "interfaces"
+        ],
+        "cisco_asa": [
+          "arp"
+        ],
+        "cisco_s300": [
+          "system",
+          "lldp"
+        ],
+        "brocade_fastiron": [
+          "arp"
+        ]
+      }
+    },
+    {
+      "name": "firewall-01",
+      "host": "192.0.2.41",
+      "platform": "auto",
+      "branches": {
+        "cisco_ios": [
+          "interfaces",
+          "arp"
+        ],
+        "cisco_nxos": [
+          "interfaces",
+          "ports",
+          "lldp"
+        ],
+        "arista_eos": [
+          "hostname",
+          "arp"
+        ],
+        "juniper_junos": [
+          "interfaces",
+          "inventory"
+        ],
+        "cisco_xr": [
+          "interfaces"
+        ],
+        "cisco_asa": [
+          "arp"
+        ],
+        "cisco_s300": [
+          "system",
+          "lldp"
+        ],
+        "brocade_fastiron": [
+          "arp"
+        ]
+      }
+    },
+    {
+      "name": "closet-01",
+      "host": "192.0.2.42",
+      "platform": "auto",
+      "branches": {
+        "cisco_ios": [
+          "interfaces",
+          "arp"
+        ],
+        "cisco_nxos": [
+          "interfaces",
+          "ports",
+          "lldp"
+        ],
+        "arista_eos": [
+          "hostname",
+          "arp"
+        ],
+        "juniper_junos": [
+          "interfaces",
+          "inventory"
+        ],
+        "cisco_xr": [
+          "interfaces"
+        ],
+        "cisco_asa": [
+          "arp"
+        ],
+        "cisco_s300": [
+          "system",
+          "lldp"
+        ],
+        "brocade_fastiron": [
+          "arp"
+        ]
+      }
+    },
+    {
+      "name": "mixed-01",
+      "host": "192.0.2.43",
+      "platform": "auto",
+      "branches": {
+        "cisco_ios": [
+          "interfaces",
+          "arp"
+        ],
+        "cisco_nxos": [
+          "interfaces",
+          "ports",
+          "lldp"
+        ],
+        "arista_eos": [
+          "hostname",
+          "arp"
+        ],
+        "juniper_junos": [
+          "interfaces",
+          "inventory"
+        ],
+        "cisco_xr": [
+          "interfaces"
+        ],
+        "cisco_asa": [
+          "arp"
+        ],
+        "cisco_s300": [
+          "system",
+          "lldp"
+        ],
+        "brocade_fastiron": [
+          "arp"
+        ]
+      }
+    }
+  ]
+}
