@@ -13,6 +13,7 @@ from pathlib import Path
 from . import (
     BRANCHED,
     FILTERED,
+    HISTORY_SEEDS,
     SWITCHING,
     TIMED,
     TREE_QUERIES,
@@ -20,6 +21,7 @@ from . import (
     __version__,
     collection_scope,
     scheduling,
+    seed_history,
     switch_tables,
     tree_scopes,
     vedge_tables,
@@ -190,7 +192,7 @@ class BoundNetwork(Network):
         self.bindings.close()
 
 
-def _acquire(out, index, device, source, limit, depth, stop, plan_hash):
+def _acquire(out, index, device, source, limit, depth, stop, plan_hash, guard=None):
     def save(key, body, extension):
         write(out / "raw" / f"{index}-{key}.{extension}", body)
 
@@ -203,7 +205,7 @@ def _acquire(out, index, device, source, limit, depth, stop, plan_hash):
     def store_rows(platform, result):
         compact(out / "tables", index, {"platform": platform, "results": [result]}, create=True)
 
-    record = acquire(device, source, depth, limit, stop, save, checkpoint, store_rows)
+    record = acquire(device, source, depth, limit, stop, save, checkpoint, store_rows,guard=guard)
     _journal(out, index, record)
     # Only this task writes these names under a freshly created run directory.
     (out / "journal" / f"{index}.progress").unlink(missing_ok=True)
@@ -260,7 +262,8 @@ def _build(plan, records, finished, *, schedule=None, folder=None):
             scheduling.audit(devices,plan,records,schedule)
             data["schedule"]=schedule
         data["discovery"] = trail(devices, records, recovery=plan["source"] == "recovery",
-                                  refresh=plan.get("refresh"))
+                                  refresh=plan.get("refresh"), starts=seed_history.entries(plan),
+                                  include_conflicts=plan["versions"]["relaymap"] in HISTORY_SEEDS)
     return data
 
 
@@ -296,11 +299,12 @@ def _copy_record(root, out, index, record, limit, *, paged=True):
     _journal(out, index, record)
 
 
-def continuation(root, devices, *, expected=None, source=None, limit=None, parent_settings=None):
+def continuation(root, devices, *, expected=None, source=None, limit=None, parent_settings=None, starts=None):
     """Bind a verified recovery to an independent, operator-supplied inventory."""
     prior = verify(root, expected=expected)
     if prior["schema"] != 3 or prior["source"] != "recovery":
         raise ValueError("continuation requires a verified version 3 recovery")
+    seed_history.compatible(prior,starts)
     if prior["inventory"] != [d.record() for d in devices] or not collection_scope.same_receipt(prior,devices):
         raise ValueError("inventory differs from the recovered plan")
     if source is not None and prior["original_source"] != source:
@@ -314,7 +318,7 @@ def continuation(root, devices, *, expected=None, source=None, limit=None, paren
             if i not in history and r["depth"] is not None and r["session"]["stage"] != "interrupted"}
     # Every inherited non-seed must be justified by a prior complete device
     # transaction. Never allow an unsealed partial response to create scope.
-    permitted = {d.host for d in devices if d.seed}
+    permitted = {d.host for d in devices if d.seed or d.name in seed_history.entries(prior)}
     policy = Eligibility(devices)
     if prior.get("refresh",{}).get("allow_retained_discovery"):
         for old in history.values():
@@ -353,16 +357,16 @@ def _bounded_batch(pool, indices, workers, submit, stop):
 
 
 def run(devices: list[Device], source, out: Path, *, workers=None, limit=4 << 20, progress=None, stop=None,
-        resume=None, expected=None, refresh=None, selected=(), allow_retained=False, limits=None):
+        resume=None, expected=None, refresh=None, selected=(), allow_retained=False, limits=None, seed_choice=None):
     """Process seeds first. Evidence sources can select only listed non-seeds."""
     try:
-        return _run(devices,source,out,workers,limit,progress,stop,resume,expected,refresh,selected,allow_retained,limits)
+        return _run(devices,source,out,workers,limit,progress,stop,resume,expected,refresh,selected,allow_retained,limits,seed_choice)
     finally:
         if isinstance(source,BoundNetwork):
             source.close()
 
 
-def _run(devices,source,out,workers,limit,progress,stop,resume,expected,refresh,selected,allow_retained,limits):
+def _run(devices,source,out,workers,limit,progress,stop,resume,expected,refresh,selected,allow_retained,limits,seed_choice):
     devices = collection_scope.validated(devices)
     if (workers is not None and (type(workers) is not int or not 1 <= workers <= 32)
             or type(limit) is not int or not 1 <= limit <= MAX_BODY):
@@ -376,6 +380,10 @@ def _run(devices,source,out,workers,limit,progress,stop,resume,expected,refresh,
             "inventory": [d.record() for d in devices]}
     if isinstance(devices,collection_scope.Selection):
         plan["collection_scope"]=devices.receipt()
+    starts=seed_history.authorize(devices,seed_choice,source.mode,plan["started"])
+    if starts:
+        plan["seed_history"]=starts
+    initial=seed_history.entries(plan)
     plan["settings"] = {}
     if source.mode not in OFFLINE:
         plan["settings"].update(exchange_seconds=source.timeout, ssh_login_seconds=source.login_timeout)
@@ -387,13 +395,13 @@ def _run(devices,source,out,workers,limit,progress,stop,resume,expected,refresh,
         raise ValueError("a selection or prior evidence permission requires a refresh parent")
     if resume is not None:
         plan["continuation"], kept = continuation(
-            resume, devices, expected=expected, source=source.mode, limit=limit, parent_settings=parent_settings)
+            resume, devices, expected=expected, source=source.mode, limit=limit, parent_settings=parent_settings,starts=starts)
         if "refresh" in plan["continuation"]:
             plan["refresh"]=plan["continuation"].pop("refresh")
     elif refresh is not None:
         plan["refresh"],kept=refresh_selection(refresh,devices,selected,expected=expected,
                                                source=source.mode,limit=limit,allow_retained=allow_retained,
-                                               parent_settings=parent_settings)
+                                               parent_settings=parent_settings,starts=starts)
     elif expected is not None:
         raise ValueError("an expected parent digest requires a continuation")
     workers,limits=scheduling.effective(devices,workers,limits,parent_settings)
@@ -427,7 +435,7 @@ def _run(devices,source,out,workers,limit,progress,stop,resume,expected,refresh,
     history={int(i) for i in previous(plan)}
     pending = set(range(len(devices)))-history
     records = [None] * len(devices)
-    allowed = {d.host for d in devices if d.seed}
+    allowed = {d.host for d in devices if d.seed or d.name in initial}
     policy = Eligibility(devices)
     if stop is None:
         stop = threading.Event()
@@ -451,12 +459,15 @@ def _run(devices,source,out,workers,limit,progress,stop,resume,expected,refresh,
         if progress:
             for i in sorted(history):
                 progress(i,records[i])
-        if not any(devices[i].seed for i in pending):
+        if not any(devices[i].seed or devices[i].name in initial for i in pending):
             allowed.update(earlier)
             depth=1
 
     def submit(executor, index):
-        return executor.submit(_acquire, out, index, devices[index], source, limit, depth, stop, plan_hash)
+        args=(out,index,devices[index],source,limit,depth,stop,plan_hash)
+        if devices[index].name in initial:
+            return executor.submit(_acquire,*args,initial[devices[index].name])
+        return executor.submit(_acquire,*args)
 
     dispatcher=scheduling.Dispatcher(devices,limits,workers) if limits is not None else None
     with ThreadPoolExecutor(max_workers=workers) as pool:
@@ -544,6 +555,10 @@ def _validate_plan(plan):
                 or not re.fullmatch("[0-9a-f]{32}", plan["recovered_from"])):
             raise ValueError("invalid recovery origin")
     schema = plan["schema"]
+    if schema==3 and "seed_history" in plan:
+        if plan["versions"].get("relaymap") not in HISTORY_SEEDS:
+            raise ValueError("historical seeds require a compatible collector")
+        fields.add("seed_history")
     if schema==3 and "collection_scope" in plan:
         if plan["versions"].get("relaymap") not in FILTERED:
             raise ValueError("collection filters require a compatible collector")
@@ -576,6 +591,7 @@ def _validate_plan(plan):
             or not re.fullmatch("[0-9a-f]{32}", plan["id"])):
         raise ValueError("invalid snapshot plan")
     devices = collection_scope.bind(plan)
+    seed_history.validate(plan,devices)
     if schema!=3 or versions["relaymap"] not in VEDGE:
         source=plan.get("collection_scope",{}).get("source",plan["inventory"])
         if any(d["platform"]==vedge_tables.PROFILE or

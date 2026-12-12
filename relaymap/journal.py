@@ -4,7 +4,7 @@ import json
 import re
 from datetime import datetime
 
-from . import BRANCHED, TIMED, tree_scopes
+from . import BRANCHED, TIMED, seed_history, tree_scopes
 from .acquire import digest, interpret, selected, setup_error, status
 from .inventory import API_PROFILES, PAGING, read_file
 from .refresh import carried
@@ -105,6 +105,7 @@ def reconstruct(raw, i, device, plan, record):
     limit = plan["max_bytes"]
     _session(audit, device, offline, original, raw, i, limit)
     spec = device.record()
+    guard=seed_history.entries(plan).get(device.name)
     if device.branches:
         spec["datasets"]=list(device.active_datasets(record["platform"]))
     require(set(record) == set(spec) | {"declared_platform", "started", "finished", "depth",
@@ -120,7 +121,7 @@ def reconstruct(raw, i, device, plan, record):
             require(plan["source"] == "recovery")
     else:
         require(type(record["depth"]) is int and 0 <= record["depth"] < len(plan["inventory"]))
-        require(device.seed == (record["depth"] == 0) and _duration(record["elapsed_ms"])
+        require((device.seed or guard is not None) == (record["depth"] == 0) and _duration(record["elapsed_ms"])
                 and _time(record["started"]) and _time(record["finished"]) and audit["stage"] != "skipped")
     partial = audit["stage"] == "interrupted"
     measured = plan["schema"]==3 and plan["versions"]["relaymap"] in TIMED
@@ -199,7 +200,7 @@ def reconstruct(raw, i, device, plan, record):
                     "invalid processing evidence")
                 processing_us+=sum(detail[name] for name in ("capture_us","parse_us","table_us"))
             decision={}
-            effective, rows, error = interpret(device, effective, key, body,decision)
+            effective, rows, error = interpret(device, effective, key, body,decision,guard=guard)
             if "identification" in row:
                 require(json.dumps(decision,sort_keys=True)==json.dumps(row["identification"],sort_keys=True)
                         and effective==record["platform"],
@@ -218,7 +219,7 @@ def reconstruct(raw, i, device, plan, record):
             if phase == "skipped":
                 gap = row["error"]
         if (key == "version" and phase != "skipped" and row["error"]
-                and (device.platform == "auto" or device.confirm_platform)):
+                and (guard is not None or device.platform == "auto" or device.confirm_platform)):
             gap = "identification_failed"
         row["rows"] = rows
     if measured and record["depth"] is not None and any("processing" in r for r in record["results"]):

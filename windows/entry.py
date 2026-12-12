@@ -30,6 +30,8 @@ def check_desktop():
     from relaymap.reference import build_demo as reference_demo
     from relaymap.reference import verify_reference
     from relaymap.scheduling import summary
+    from relaymap.seed_history import demo as seed_demo
+    from relaymap.seed_history import evidence as seed_evidence
     from relaymap.switching import Switching
     from relaymap.timings import summarize
     from relaymap.vedge import observations as vedge_report
@@ -67,6 +69,13 @@ def check_desktop():
             if (len(results), sum(r["status"] == "ok" for r in results),
                     sum(len(r["rows"]) for r in results), len(snapshot["links"])) != (20, 19, 48, 6):
                 raise RuntimeError("Unexpected bundled demo results")
+            seed_folder=Path(destination)/"seed-history"
+            seed_result=seed_demo(seed_folder)
+            selected=seed_evidence(seed_result,seed_folder/"before")
+            if (selected["confirmed"]!=1 or selected["decisions"][1]["after_version"]!=0
+                    or selected["decisions"][1]["error"]!="history_serial_changed"
+                    or [d["depth"] for d in seed_result["devices"]]!=[0,0,None,None,0,None]):
+                raise RuntimeError("Unexpected historical seed decisions")
             comparison=Path(destination)/"reference"
             receipt=reference_demo(comparison)
             if (receipt!=verify_reference(comparison) or receipt["summary"]["paired"]!=3

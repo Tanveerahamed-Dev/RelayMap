@@ -6,7 +6,9 @@ Collect a network snapshot from a defined inventory, inspect the evidence behind
 
 [Start with a simulated collection](#try-the-offline-campus) · [Choose a profile](#choose-a-collection-profile) · [Prepare an inventory](docs/operator.md) · [Build for Windows](windows/README.md) · [Check the command sources](docs/catalog.md)
 
-**New in 0.18** — [Compare IP Fabric exports](docs/reference.md) against a verified RelayMap snapshot. Check IP addresses and hardware serials independently. Follow model, version and ARP differences back to the recorded rows.
+**New in 0.19** — [Review discovery rounds and historical seeds](docs/history-seeds.md). Choose additional first-round entries from a verified earlier collection. Stop follow-ups when the first response does not confirm the same profile and hardware serial.
+
+[Compare IP Fabric exports](docs/reference.md) against a verified RelayMap snapshot. Check IP addresses and hardware serials independently. Follow model, version and ARP differences back to the recorded rows.
 
 [Inspect SD-WAN Manager evidence](docs/manager.md) from a Cisco DevNet export, saved JSON responses or a reviewed HTTPS plan. Compare BFD directions, interface records and transport colors.
 
@@ -23,6 +25,20 @@ Collect a network snapshot from a defined inventory, inspect the evidence behind
 **Automatic identification** rejects known mixed or duplicated version sections before follow-up commands. Use the [identification guide](docs/sessions.md#optional-platform-identification) to review the default scope and limitations. Builds before 0.11 can accept some joined version responses.
 
 [Review history](docs/history.md) · [Refresh selected devices](docs/refresh.md) · [Assign account groups](docs/accounts.md) · [Follow discovery](docs/discovery.md) · [Recover interrupted work](docs/recovery.md) · [Inspect large tables](docs/large-tables.md)
+
+## Check discovery decisions
+
+In **Discovery history**, choose **Run historical seeds example**. The core's neighbor report is missing in the second run. One approved device returns a matching serial, one has a different serial, and three are never scheduled. Open a row in **Discovery rounds** to inspect the decision.
+
+```powershell
+uv run --locked relaymap seeds demo --out runs/starts
+uv run --locked relaymap seeds evidence runs/starts/after --basis runs/starts/before
+Invoke-Item -LiteralPath .\runs\starts\after\report.html
+```
+
+Both commands return 2 in this simulation. The [guide](docs/history-seeds.md) explains which profiles qualify and how to select an earlier run without changing the inventory.
+
+![Discovery rounds with one confirmed history seed, one refused serial change and three devices that were never scheduled](docs/discovery-rounds.png)
 
 ## Compare with IP Fabric
 
@@ -315,6 +331,8 @@ The SSH session expects a stable ASCII prompt or a [supported profile-specific p
 | Task | CLI after `uv run --locked relaymap` |
 | --- | --- |
 | List supported platform and dataset names | `catalog` |
+| Review possible additional starts offline | `seeds review INVENTORY PRIOR_RUN --days 7` |
+| Recheck the historical basis for a collection | `seeds evidence RUN --basis PRIOR_RUN` |
 | Compare an [IP Fabric export](docs/reference.md) | `reference compare RUN EXPORT --out NEW [--device-json FILE]` |
 | Rebuild a comparison against the input files | `reference verify REPORT RUN EXPORT [--device-json FILE] [--expected SHA256]` |
 | Inspect controller, AP, WLAN and switch observations | `wireless RUN [--table TABLE]` |

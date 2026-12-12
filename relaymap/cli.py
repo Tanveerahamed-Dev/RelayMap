@@ -12,6 +12,7 @@ from . import (
     collection_scope,
     decisions,
     scheduling,
+    seed_history,
     switching,
     timings,
     vedge,
@@ -62,6 +63,12 @@ from .workspace import (
 
 
 def _parents(parser):
+    parser.add_argument("--seed-from",type=Path,help="verified historical basis for additional first-round devices")
+    parser.add_argument("--seed-device",action="append",default=[],metavar="DEVICE",help="explicit non-seed name, repeat for each")
+    parser.add_argument("--seed-sha256",help="historical seed review digest from plan, required for live use")
+    window=parser.add_mutually_exclusive_group()
+    window.add_argument("--seed-days",type=int,help="maximum age of version evidence in days")
+    window.add_argument("--seed-since",help="earliest version observation date in UTC, YYYY-MM-DD")
     parser.add_argument("--scope-sha256",help="expected digest of a saved filtered inventory")
     parser.add_argument("--limits",type=Path,help="local per-account and site limits JSON")
     parser.add_argument("--workers",type=int,help="overall concurrent device limit (1 to 32, normally 4)")
@@ -78,6 +85,20 @@ def _parser():
     parser = argparse.ArgumentParser(prog="relaymap", description="Collect and replay network snapshots")
     parser.add_argument("--version", action="version", version=__version__)
     sub = parser.add_subparsers(dest="action", required=True)
+    seeds=sub.add_parser("seeds",help="inspect evidence for reviewed starts from an earlier direct-device run")
+    tasks=seeds.add_subparsers(dest="operation",required=True)
+    tasks.add_parser("demo").add_argument("--out",type=Path,required=True)
+    query=tasks.add_parser("review")
+    query.add_argument("inventory",type=Path)
+    query.add_argument("basis",type=Path)
+    query.add_argument("--expected",help="separately retained basis snapshot digest")
+    window=query.add_mutually_exclusive_group(required=True)
+    window.add_argument("--days",type=int)
+    window.add_argument("--since",metavar="YYYY-MM-DD")
+    query=tasks.add_parser("evidence")
+    query.add_argument("run",type=Path)
+    query.add_argument("--basis",type=Path,help="replay the original run and independently recheck every selected device")
+    query.add_argument("--expected",help="separately retained run digest")
     reference=sub.add_parser("reference",help="compare local IP Fabric exports with a verified snapshot")
     tasks=reference.add_subparsers(dest="operation",required=True)
     for action in ("compare","verify","demo"):
@@ -323,6 +344,10 @@ def _summary(path, snapshot):
             "sha256": digest(encode(snapshot)), "directory": str(path.resolve())}
     if "collection_scope" in snapshot:
         info.update(collection_scope.summary(collection_scope.bind(snapshot)))
+    if "seed_history" in snapshot:
+        evidence=seed_history.evidence(snapshot)
+        info.update(history_seeds=len(evidence["decisions"]),identity_confirmed=evidence["confirmed"],
+                    seed_sha256=evidence["sha256"])
     if "continuation" in snapshot:
         info["parent"] = snapshot["continuation"]["parent_id"]
         info["retained"] = len(snapshot["continuation"]["retained"])
@@ -436,16 +461,16 @@ def _meraki(args):
     return _summary(args.out,verify(args.out))
 
 
-def _retained(devices,args,kind,limit=None,*,parent_settings=None):
+def _retained(devices,args,kind,limit=None,*,parent_settings=None,starts=None):
     if args.continue_from:
         info,kept=continuation(args.continue_from,devices,expected=args.parent_sha256,source=kind,limit=limit,
-                               parent_settings=parent_settings)
+                                parent_settings=parent_settings,starts=starts)
         if info.get("refresh",{}).get("allow_retained_discovery"):
             print("This continuation uses retained baseline observations for selected conditional devices.",file=sys.stderr)
     elif args.refresh_from:
         info,kept=refresh_selection(args.refresh_from,devices,args.select,expected=args.parent_sha256,
                                      source=kind,limit=limit,allow_retained=args.allow_retained_discovery,
-                                     parent_settings=parent_settings)
+                                      parent_settings=parent_settings,starts=starts)
     else:
         return ()
     args.parent_sha256=info["parent_sha256"]
@@ -483,6 +508,18 @@ def _bound_source(devices,args,retained):
 
 
 def _execute(args):
+    if args.action=="seeds":
+        if args.operation=="demo":
+            return _summary(args.out/"after",seed_history.demo(args.out))
+        if args.operation=="review":
+            data=seed_history.inspect(read_inventory(args.inventory),args.basis,days=args.days,
+                                      since=args.since,prior_sha256=args.expected)
+            _print(data)
+            return 0 if data["counts"].get("eligible") else 2
+        data=seed_history.evidence(verify(args.run,expected=args.expected),args.basis)
+        _print(data)
+        return 0 if data["confirmed"]==len(data["decisions"]) and all(
+            r["outcome"]=="complete" for r in data["decisions"]) else 2
     if args.action=="reference":
         from . import reference
         if args.operation=="demo":
@@ -737,29 +774,44 @@ def _execute(args):
         raise ValueError("a parent digest requires a continuation or refresh")
     if not args.refresh_from and (args.select or args.allow_retained_discovery):
         raise ValueError("--select and --allow-retained-discovery require --refresh-from")
+    needs_tls=any(d.transport!="ssh" for d in devices)
+    kind="network" if needs_tls else "ssh"
+    choice=starts=None
+    if args.seed_from:
+        mode=(None if args.action=="plan" else
+              ("toolkit" if args.toolkit else "files") if args.action=="import" else kind)
+        data=seed_history.inspect(devices,args.seed_from,days=args.seed_days,since=args.seed_since,source=mode)
+        if args.action=="collect" and not args.seed_sha256:
+            raise ValueError("supply --seed-sha256 from a reviewed plan before live collection")
+        choice=seed_history.choose(args.seed_from,data,args.seed_device,args.seed_sha256)
+        starts=seed_history.decision(data,choice.names)
+    elif args.seed_device or any(x is not None for x in (args.seed_days,args.seed_since,args.seed_sha256)):
+        raise ValueError("select a verified source with --seed-from")
     if args.action == "plan":
         review=preview(devices,args.continue_from,expected=args.parent_sha256,refresh=args.refresh_from,
-                       selected=args.select,allow_retained=args.allow_retained_discovery,parent_settings=prior_settings)
+                       selected=args.select,allow_retained=args.allow_retained_discovery,parent_settings=prior_settings,starts=starts)
+        if starts:
+            review=seed_history.annotate(review,starts)
         workers,limits=scheduling.effective(devices,args.workers,limits,prior_settings)
         if limits or args.workers is not None:
             review={**({"devices":review} if isinstance(review,list) else review),
                     "schedule":scheduling.describe(devices,workers,limits)}
         _print(review)
         return 0
-    needs_tls=any(d.transport!="ssh" for d in devices)
-    kind="network" if needs_tls else "ssh"
     retained=()
     if args.action=="preflight":
-        retained=_retained(devices,args,kind,parent_settings=prior_settings)
+        retained=_retained(devices,args,kind,parent_settings=prior_settings,starts=starts)
         workers,limits=scheduling.effective(devices,args.workers,limits,prior_settings)
         assessment=inspect_local(devices,known_hosts=args.known_hosts,ca_file=args.ca_file,retained=retained)
         assessment.update(collection_scope.summary(devices))
+        if starts:
+            assessment["seed_history"]=starts
         if limits or args.workers is not None:
             assessment["schedule"]=scheduling.describe(devices,workers,limits)
         _print(assessment)
         return 2 if assessment["attention"] else 0
     if args.action == "collect":
-        retained=_retained(devices,args,kind,args.max_bytes,parent_settings=prior_settings)
+        retained=_retained(devices,args,kind,args.max_bytes,parent_settings=prior_settings,starts=starts)
         args.workers,limits=scheduling.effective(devices,args.workers,limits,prior_settings)
         if not 1<=args.max_bytes<=MAX_BODY:
             raise ValueError("invalid response size limit")
@@ -794,7 +846,7 @@ def _execute(args):
             raise ValueError("toolkit import requires Cisco profiles")
         source = Files(args.folder, args.toolkit)
         if args.continue_from:
-            retained=_retained(devices,args,source.mode,args.max_bytes)
+            retained=_retained(devices,args,source.mode,args.max_bytes,starts=starts)
         elif args.refresh_from:
             retained=tuple(i for i,d in enumerate(devices) if d.name not in args.select)
 
@@ -805,7 +857,7 @@ def _execute(args):
 
     run(devices, source, args.out, workers=args.workers, limits=limits, limit=args.max_bytes, progress=progress,
         resume=args.continue_from,expected=args.parent_sha256,refresh=args.refresh_from,
-        selected=args.select,allow_retained=args.allow_retained_discovery)
+        selected=args.select,allow_retained=args.allow_retained_discovery,seed_choice=choice)
     return _summary(args.out, verify(args.out))
 
 

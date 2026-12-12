@@ -8,6 +8,8 @@ The [IP Fabric discovery overview](https://docs.ipfabric.io/main/overview/How_Di
 
 ## Inside a run
 
+By default only inventory seeds start in round one. [History seeds](history-seeds.md) require an earlier snapshot and a separate selection. The collector rechecks the source and selection before any session. It checks the first version record again before further device requests.
+
 1. Validate every device before opening a session. Reject duplicate names or addresses, unknown fields, unsupported platform and dataset pairs, nonliteral hosts and invalid ports. Print the plan with `relaymap plan INVENTORY`.
 2. Process seeds concurrently. One device’s commands run sequentially in inventory order. [Session controls](sessions.md) and [optional HTTPS adapters](vendor-api.md) have separate evidence contracts. Store received response body bytes after removing the matching prompt and exact leading command echo. No general terminal cleaning runs on the stored bytes.
 3. Apply the selected template and format checks. Preserve original lowercase template keys, lists and missing values. A parser refusal retains the response digest and leaves no parsed rows. A failed exchange without a complete response has no body digest. An unsuccessful session setup marks all commands skipped. A fatal exchange skips remaining work for that device.
@@ -67,6 +69,7 @@ uv run --isolated --no-project --with playwright python tests/check_report_brows
 | Check | Evidence and remaining limits |
 | --- | --- |
 | [Reference comparison](reference.md) | The IP Fabric search examples produce equivalent inventory rows. The published device file is partial. The six-device simulation checks pairing and source attribution offline. |
+| [History seeds](history-seeds.md) | Twenty version samples permit a single serial to be checked. Five two-session loopback cases verified the expected rows. Changed serials withheld follow-ups in separate SSH and HTTPS simulations. |
 | [Collection scope](collection-scope.md) | A synthetic inventory of 4,096 entries retained 128 requests and verified 128 response files. The original 20,480 selections included 20,352 deliberate omissions. A separate loopback test confirmed that removed commands did not reach SSH or HTTPS. |
 | Encrypted SSH loopback | Twenty-one profiles returned 1,742 expected rows across 204 fixed selections. The same NX-OS and EOS fixtures were also delivered over loopback HTTPS. Neither establishes device compatibility. |
 | Parser corpus | 515 full examples matched pinned YAML directly. Two more S300 VLAN examples use [separately verified continuations](expanded.md#s300-vlan-continuations). Another 24 were refused and five separate excerpts passed. Wrong-dataset checks rejected 7,772 combinations. See the [original cases](catalog.md#reproduce-the-corpus-check) and [extended cases](profiles.md#what-was-checked). |

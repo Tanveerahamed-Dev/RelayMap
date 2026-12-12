@@ -18,6 +18,7 @@ from . import (
     limits_dialog,
     manager_desktop,
     scheduling,
+    seed_history,
 )
 from .accounts import close_logins, groups, uses_accounts
 from .editor import edit_inventory, read_inventory
@@ -80,6 +81,8 @@ MERAKI_DEMO, MERAKI_FILES, MERAKI_LIVE = "Meraki demo", "Dashboard files", "Live
 CONTROLLER_MODES = {MERAKI_DEMO, MERAKI_FILES, MERAKI_LIVE}
 REFRESH_MODES = {RAW,TOOLKIT,LIVE}
 REVIEW_REFRESH = "Verify refresh parent"
+REVIEW_SEEDS = "Verify prior version evidence"
+SEED_DEMO = "Historical seeds example"
 HISTORY="Discovery history"
 HISTORY_PICK="Use verified snapshots"
 MODES = {
@@ -119,6 +122,8 @@ class Plan:
     continuation_history: bool | None = None
     workers: int = 4
     limits: scheduling.Limits | None = None
+    seed_choice: seed_history.Choice | None = None
+    starts: dict | None = None
 
 
 @dataclass(frozen=True)
@@ -166,7 +171,7 @@ def _source_kind(mode,devices):
     return {RAW:"files",TOOLKIT:"toolkit"}[mode]
 
 
-def prepare(mode, config, source, destination, ca_file=None, resume=None, selection=None, options=None, *, demo_path=None):
+def prepare(mode, config, source, destination, ca_file=None, resume=None, selection=None, options=None, seed_choice=None, *, demo_path=None):
     if mode not in MODES or not destination:
         raise ValueError
     if mode == DEMO:
@@ -175,6 +180,9 @@ def prepare(mode, config, source, destination, ca_file=None, resume=None, select
     if not config or not source and mode != LIVE:
         raise ValueError
     devices = collection_scope.frozen(read_inventory(config))
+    if seed_choice is not None and mode not in (LIVE,RAW):
+        raise ValueError("historical seeds need a direct collection or individual response files")
+    starts=seed_history.authorize(devices,seed_choice,_source_kind(mode,devices)) if seed_choice is not None else None
     folder=anchor=history=None
     kept={}
     parent_settings={}
@@ -183,12 +191,12 @@ def prepare(mode, config, source, destination, ca_file=None, resume=None, select
             raise ValueError("invalid refresh selection")
         parent,kept=refresh_selection(selection.folder,devices,selection.names,source=_source_kind(mode,devices),
                                       expected=selection.expected,limit=4<<20,allow_retained=selection.allow_retained,
-                                      parent_settings=parent_settings)
+                                      parent_settings=parent_settings,starts=starts)
         anchor=parent["parent_sha256"]
     elif resume and mode in REFRESH_MODES:
         folder = local_folder(resume, strict=True)
         parent,kept = continuation(folder,devices,source=_source_kind(mode,devices),limit=4 << 20,
-                                   parent_settings=parent_settings)
+                                   parent_settings=parent_settings,starts=starts)
         anchor=parent["parent_sha256"]
         history=parent.get("refresh",{}).get("allow_retained_discovery")
     if options is not None:
@@ -220,7 +228,7 @@ def prepare(mode, config, source, destination, ca_file=None, resume=None, select
     else:
         path = local_folder(path, strict=True)
     return Plan(mode,devices,path,_output(destination),pins,ca,ca_digest,folder,anchor,tuple(kept),checks,selection,
-                history,workers,limits)
+                history,workers,limits,seed_choice,starts)
 
 
 def preview(plan):
@@ -241,6 +249,12 @@ def preview(plan):
             *review["conditional_requests"],
         ])
     lines = [f"Overall limit  ·  {plan.workers} concurrent device transactions"]
+    if plan.starts:
+        basis=plan.starts["basis"]
+        window=(f'{plan.starts["days"]} days' if plan.starts["days"] else "since "+plan.starts["since"]+" UTC")
+        lines.extend([f"Historical seeds  ·  {len(plan.starts['selected'])} chosen  ·  {window}",
+                      "Basis SHA-256  "+basis["sha256"],"Selection SHA-256  "+plan.starts["sha256"],
+                      "Version must confirm the prior profile and hardware serial before follow-ups."])
     if isinstance(plan.devices,collection_scope.Selection):
         review=plan.devices.review()
         lines.extend([f"Filtered inventory  ·  {review['active_devices']} active  ·  {review['excluded_devices']} excluded",
@@ -291,6 +305,9 @@ def preview(plan):
             continue
         plan_entry = device.preview()
         label = "seed" if device.seed else "only via " + ", ".join(plan_entry["via"])
+        guard=plan.starts["selected"].get(device.name) if plan.starts else None
+        if guard:
+            label="historical seed · check serial "+guard["serial"]
         lines.append(f"{device.name}   {device.host}   port {device.port}   {device.platform}   {label}   {device.transport}")
         if device.name in sites:
             lines.append(f"    Site {sites[device.name]}")
@@ -310,8 +327,10 @@ def preview(plan):
         active=plan_entry.get("requires_active_vlan",{})
         for key,command in device.commands.items():
             suffix = "   ·   Only if VRF "+conditions[key]+" is confirmed" if key in conditions else ""
+            if guard and key!="version":
+                suffix+="   ·   Only after identity confirmation"
             if key in active:
-                suffix = "   ·   Only if VLAN "+active[key]+" is active"
+                suffix += "   ·   Only if VLAN "+active[key]+" is active"
             lines.append("    " + command + suffix)
         for profile, branch in plan_entry.get("after_identification", {}).items():
             if branch:
@@ -339,6 +358,25 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
         events.put(("comparison",(folder,summary["paired"],summary["inventory"],summary["review"])))
     temp = None
     try:
+        if existing is None and plan is None and request[0]==REVIEW_SEEDS:
+            error="Select an intact earlier run from the same collection method, current inventory and a valid time window."
+            _,mode,config,folder,days,since=request
+            if stop.is_set() or mode not in (LIVE,RAW):
+                raise InterruptedError
+            devices=collection_scope.frozen(read_inventory(config))
+            original=local_folder(folder,strict=True)
+            result=seed_history.inspect(devices,original,days=days,since=since,source=_source_kind(mode,devices))
+            events.put(("seed_review",(original,result)))
+            return
+        if existing is None and plan is None and request[0]==SEED_DEMO:
+            error="Could not replay the historical seed example. Check the installation and destination."
+            if stop.is_set():
+                raise InterruptedError
+            out=_output(request[3])
+            snapshot=seed_history.demo(out,stop=stop)
+            tables=[r for d in snapshot["devices"] for r in d["results"]]
+            events.put(("verified",(out/"after",sum(r["status"]=="ok" for r in tables),len(tables))))
+            return
         if existing is None and plan is None and request[0] in {REFERENCE,REFERENCE_DEMO}:
             from .reference import build_demo, build_reference, verify_reference
             error="Check the verified snapshot, Device Inventory Search export, optional device JSON files and destination."
@@ -541,6 +579,8 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
                     error="Check the selected devices, verified parent, original inventory and trust files."
                 if len(request)>7 and request[7]:
                     error="Check the inventory, trust files and source. Review session limits again if the inventory changed."
+                if len(request)>8 and request[8]:
+                    error="Check the original historical run, seed window, inventory, source and trust files. Clear seeds to reset the selection."
                 plan = prepare(*request, demo_path=Path(temp.name) if temp else None)
                 if plan.mode == LIVE:
                     events.put(("review", plan))
@@ -582,7 +622,8 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
             pick=plan.selection
             run(plan.devices, source, plan.output, progress=progress, stop=stop,workers=plan.workers,limits=plan.limits,
                 resume=plan.resume,expected=plan.anchor,refresh=pick.folder if pick else None,
-                selected=pick.names if pick else (),allow_retained=pick.allow_retained if pick else False)
+                selected=pick.names if pick else (),allow_retained=pick.allow_retained if pick else False,
+                seed_choice=plan.seed_choice)
             existing = plan.output
         error = "Verification failed. Check the snapshot files and collector version."
         events.put(("checking", None))
@@ -707,6 +748,11 @@ class Desktop:
         self.edit = ttk.Button(header, text="Build inventory…", command=self.edit_devices)
         self.edit.pack(side="right", padx=6)
         self.selections={}
+        self.seeds={}
+        self.seed_button=ttk.Button(frame,text="History seeds…",command=self.choose_seeds)
+        self.seed_button.grid(row=1,column=2,sticky="e")
+        self.seed_example=ttk.Button(frame,text="Run historical seeds example",command=lambda:self.start(seed_demo=True))
+        self.seed_example.grid(row=5,column=0,columnspan=2,sticky="w")
         self.limits={}
         self.limits_button=ttk.Button(header,text="Session limits…",command=self.choose_limits)
         self.refresh_button=ttk.Button(header,text="Selective refresh…",command=self.choose_refresh)
@@ -815,14 +861,21 @@ class Desktop:
 
     def select(self, mode):
         self.mode = mode
+        if mode in (LIVE,RAW):
+            self.seed_button.configure(text="Clear seeds" if mode in self.seeds else "History seeds…")
+            self.seed_button.grid()
+        else:
+            self.seed_button.grid_remove()
         if mode==HISTORY:
             self.history_toggle.grid()
+            self.seed_example.grid()
             if self.book and self.book.records:
                 self.history_button.pack(side="right",padx=3)
             else:
                 self.history_button.pack_forget()
         else:
             self.history_toggle.grid_remove()
+            self.seed_example.grid_remove()
             self.history_button.pack_forget()
         if mode==LAB:
             self.partial_toggle.grid()
@@ -865,6 +918,11 @@ class Desktop:
         self.status.configure(text="Ready for review" if mode in (LIVE, MERAKI_LIVE) else "Offline  ·  Ready")
         self.gauge.configure(value=0)
         self.action.configure(text=MODES[mode][1])
+        if mode in self.seeds:
+            selection=self.seeds[mode]
+            self.info.configure(text=f"Additional first-round devices · {len(selection.names)}. "
+                                "The selected version response must match the prior platform and hardware serial. "
+                                "Clear seeds to return to the original start list.")
         if mode==ROUTING_DEMO and self.vedge_example.get():
             self.headline.configure(text=VEDGE_DEMO)
             self.info.configure(text="Open SD-WAN to compare two control records for one OMP peer. Find the same IP in VPNs 10 and 20. One target stays outside the observed VPN. No network access.")
@@ -1040,6 +1098,26 @@ class Desktop:
             self.select(RAW)
             self.status.configure(text="Scope saved. Choose a response folder or review the plan in Live collection.")
 
+    def choose_seeds(self):
+        from .seed_dialog import window
+        if self.mode not in (RAW,LIVE) or self.busy:
+            return
+        if self.mode in self.seeds:
+            del self.seeds[self.mode]
+            self.select(self.mode)
+            self.status.configure(text="Original starting devices restored.")
+            return
+        if not self.values["inventory"].get():
+            self.pick("inventory")
+        if not self.values["inventory"].get():
+            return
+        folder=filedialog.askdirectory(parent=self.root,mustexist=True,title="Choose the verified earlier device run")
+        if not folder:
+            return
+        bounds=window(self.root)
+        if bounds:
+            self.start(seed_review=(folder,*bounds))
+
     def choose_limits(self):
         if self.mode not in REFRESH_MODES or self.busy:
             return
@@ -1106,7 +1184,7 @@ class Desktop:
         self.action.configure(state="disabled")
         self.status.configure(text="Stopping after the current operation…")
 
-    def start(self, existing=None,refresh_parent=None,history_request=None):
+    def start(self, existing=None,refresh_parent=None,history_request=None,seed_review=None,seed_demo=False):
         if self.busy:
             self.cancel()
             return
@@ -1118,6 +1196,8 @@ class Desktop:
         self.manager_summary=None
         self.manager_picker.configure(state="disabled")
         self.comparison_picker.configure(state="disabled")
+        self.seed_button.configure(state="disabled")
+        self.seed_example.configure(state="disabled")
         self.refresh_summary=None
         for widget in [self.open,self.edit,self.refresh_button,self.partial_toggle,self.account_toggle,self.vedge_toggle,self.wireless_toggle,self.query_toggle,
                        self.history_button,self.history_toggle,self.limits_button,self.limit_toggle,self.network_toggle,self.profile_toggle,self.switching_toggle,self.scope_toggle,
@@ -1131,7 +1211,13 @@ class Desktop:
                    self.values["resume"].get() if self.mode in REFRESH_MODES else "",self.selections.get(self.mode))
         if self.mode in self.limits:
             request=(*request,self.limits[self.mode])
-        if history_request:
+        if self.mode in self.seeds:
+            request=(*request[:7],self.limits.get(self.mode),self.seeds[self.mode])
+        if seed_demo:
+            request=(SEED_DEMO,"","",self.values["out"].get())
+        elif seed_review:
+            request=(REVIEW_SEEDS,self.mode,self.values["inventory"].get(),*seed_review)
+        elif history_request:
             request=history_request
         elif self.mode==MANAGER:
             method=self.manager_kind.get()
@@ -1216,6 +1302,17 @@ class Desktop:
                     self.values["interrupted"].set(str(self.running_path))
                     return self.finish("Stopped. Use Recover collection for this run.")
                 return self.finish("Stopped. No report opened.")
+            if kind=="seed_review":
+                from .seed_dialog import choose
+                try:
+                    choice=choose(self.root,*data)
+                except (OSError,ValueError):
+                    return self.finish("Seed approval unavailable. Check the original folder.")
+                if not choice:
+                    return self.finish("Cancelled. No history used.")
+                self.seeds[self.mode]=choice
+                self.select(self.mode)
+                return self.finish(f"Historical seeds · {len(choice.names)} selected · No connection made")
             if kind=="refresh_review":
                 selected=choose_devices(self.root,data,self.selections.get(self.mode))
                 if not selected:
@@ -1287,6 +1384,8 @@ class Desktop:
         self.action.configure(text=MODES[self.mode][1], state="normal")
         self.manager_picker.configure(state="readonly")
         self.comparison_picker.configure(state="readonly")
+        self.seed_button.configure(state="normal")
+        self.seed_example.configure(state="normal")
         if self.mode==ANALYZE and self.comparison_kind.get()==REFERENCE_DEMO:
             self.action.configure(text="Run example")
         if self.mode==MANAGER and self.manager_kind.get()!=manager_desktop.DEMO:

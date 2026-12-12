@@ -20,12 +20,12 @@ from .storage import local_folder
 
 
 def preview(devices, recovery=None, *, expected=None,refresh=None,selected=(),allow_retained=False,
-            parent_settings=None):
+            parent_settings=None,starts=None):
     if refresh is not None:
         if recovery is not None:
             raise ValueError("choose either refresh or continuation")
         info,retained=refresh_selection(refresh,devices,selected,expected=expected,allow_retained=allow_retained,
-                                        parent_settings=parent_settings)
+                                        parent_settings=parent_settings,starts=starts)
         items=[]
         for i,d in enumerate(devices):
             if i in retained:
@@ -44,7 +44,7 @@ def preview(devices, recovery=None, *, expected=None,refresh=None,selected=(),al
         if isinstance(devices,collection_scope.Selection):
             return {"collection_scope":devices.review(),"devices":items}
         return items
-    info, retained = continuation(recovery, devices, expected=expected, parent_settings=parent_settings)
+    info, retained = continuation(recovery, devices, expected=expected, parent_settings=parent_settings,starts=starts)
     items = []
     for i, device in enumerate(devices):
         if i in retained:

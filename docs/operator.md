@@ -1,5 +1,7 @@
 # Start a collection
 
+To start a listed device from [prior evidence](history-seeds.md), choose **History seeds** under **Response files** or **Live collection**. Choose the same source method, set an age limit and explicitly mark each extra target. A later live review still requires the usual trust and credential checks.
+
 To check a collection against IP Fabric, open **Compare snapshots** and select **IP Fabric export**. Choose one verified local run, an inventory CSV or JSON and optional individual device JSON files. The [comparison guide](reference.md) lists the exact source fields. No connections are made.
 
 For controller-based SD-WAN data, use [SD-WAN Manager](manager.md). **Import DevNet export** reads one local file. **Saved Manager responses** takes an explicit plan and a local folder. **Live HTTPS** presents the origin and all possible GET requests before asking for an existing bearer token. Keep the initial inventory response private. It may contain devices beyond the follow-up list.

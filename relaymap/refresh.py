@@ -74,7 +74,7 @@ def prior_origin(snapshot, index):
     return None
 
 
-def _chosen(devices, names, allow_retained):
+def _chosen(devices, names, allow_retained,starts=None):
     if (
         not isinstance(names, (list, tuple))
         or not names
@@ -87,7 +87,8 @@ def _chosen(devices, names, allow_retained):
     chosen = [i for i, d in enumerate(devices) if d.name in wanted]
     if len(chosen) != len(names):
         raise ValueError("selected device is outside the approved inventory")
-    if not allow_retained and not any(devices[i].seed for i in chosen):
+    initial=(starts or {}).get("selected",{})
+    if not allow_retained and not any(devices[i].seed or devices[i].name in initial for i in chosen):
         raise ValueError(
             "select a seed for fresh discovery or explicitly approve retained discovery evidence"
         )
@@ -117,7 +118,7 @@ def validate(plan, devices):
     )
     _require(datetime.fromisoformat(info["parent_finished"]).utcoffset() is not None)
     _require(info["original_source"] == plan.get("original_source", plan["source"]))
-    chosen = _chosen(devices, info["selected"], info["allow_retained_discovery"])
+    chosen = _chosen(devices, info["selected"], info["allow_retained_discovery"],plan.get("seed_history"))
     _require(info["selected"] == [devices[i].name for i in chosen])
     retained = {str(i) for i in set(range(len(devices))) - set(chosen)}
     _require(
@@ -174,13 +175,16 @@ def prepare(
     limit=None,
     allow_retained=False,
     parent_settings=None,
+    starts=None,
 ):
+    from . import seed_history
     from .engine import digest, encode
 
-    chosen = _chosen(devices, names, allow_retained)
+    chosen = _chosen(devices, names, allow_retained,starts)
     baseline = baseline_for(
         root, devices, expected=expected, source=source, limit=limit
     )
+    seed_history.compatible(baseline,starts)
     chosen_set = set(chosen)
     old = {i: d for i, d in enumerate(baseline["devices"]) if i not in chosen_set}
     parent = {"id": baseline["id"], "sha256": digest(encode(baseline))}
@@ -213,6 +217,7 @@ def assert_lineage(parent, child):
         or parent["finished"] != info["parent_finished"]
         or parent.get("inventory") != child.get("inventory")
         or parent.get("collection_scope") != child.get("collection_scope")
+        or parent.get("seed_history") != child.get("seed_history")
     ):
         raise ValueError("refresh does not match the supplied parent")
     for key, expected in info["retained"].items():

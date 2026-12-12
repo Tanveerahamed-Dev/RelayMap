@@ -58,7 +58,7 @@ def review(folder, devices, kind):
             Item(
                 device.name,
                 device.host,
-                device.seed,
+                device.seed or device.name in original.get("seed_history",{}).get("selected",{}),
                 old.get("account", DEFAULT),
                 old["status"],
                 old["finished"],

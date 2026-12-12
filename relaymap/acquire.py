@@ -6,7 +6,7 @@ import time
 from dataclasses import replace
 from datetime import UTC, datetime
 
-from . import tree_scopes
+from . import seed_history, tree_scopes
 from .catalog import command_for, parse
 from .inventory import PAGING, classify, version_command
 from .scopes import name_of, withheld
@@ -44,7 +44,7 @@ def setup_error(platform, body):
     return "unconfirmed_paging_setup"
 
 
-def interpret(device, platform, key, body, decision=None):
+def interpret(device, platform, key, body, decision=None, guard=None):
     """Return the effective platform and native NTC rows or an explicit gap."""
     try:
         if key == "version" and (device.platform == "auto" or device.confirm_platform):
@@ -59,6 +59,10 @@ def interpret(device, platform, key, body, decision=None):
             elif detected != device.platform:
                 return platform, [], "platform_mismatch"
         rows = parse(platform, key, body)
+        if key=="version" and guard is not None:
+            reason=seed_history.version_error(platform,body,rows,guard)
+            if reason:
+                return platform, [], reason
         if key=="vlans" and tree_scopes.selections(device.datasets):
             tree_scopes.validate_list(body,rows)
         if platform=="cisco_nxos" and key=="switchports" and tree_scopes.selections(device.datasets):
@@ -107,11 +111,11 @@ def _steps(device,session,audit,results):
     yield from device.active_datasets(chosen)[1:]
 
 
-def _commands(device, source, session, limit, stop, audit, save, progress, results):
+def _commands(device, source, session, limit, stop, audit, save, progress, results, guard):
     """Return timed responses from exactly one session or explicit file source."""
     if session is None:
         audit["stage"] = "offline"
-        if device.branches or tree_scopes.selections(device.datasets) or any(name_of(k) for k in device.datasets):
+        if guard is not None or device.branches or tree_scopes.selections(device.datasets) or any(name_of(k) for k in device.datasets):
             if source.mode!="files":
                 raise ValueError("conditional commands require individual response files")
             for key in _steps(device,session,audit,results):
@@ -193,7 +197,7 @@ def _commands(device, source, session, limit, stop, audit, save, progress, resul
         audit.update(attempted=session.attempted, authenticated=session.authenticated)
 
 
-def acquire(device, source, depth, limit, stop, save, checkpoint=None, store_rows=None):
+def acquire(device, source, depth, limit, stop, save, checkpoint=None, store_rows=None, *, guard=None):
     """A setup failure never becomes evidence that a dataset command was sent."""
     if stop.is_set():
         raise InterruptedError
@@ -241,7 +245,7 @@ def acquire(device, source, depth, limit, stop, save, checkpoint=None, store_row
         audit.update(error=exc.code, stage="initialize")
         skip = exc.code
     if not skip:
-        stream = _commands(device, source, session, limit, stop, audit, save, progress, results)
+        stream = _commands(device, source, session, limit, stop, audit, save, progress, results, guard)
         try:
             for key, response, delivery, phase, ms, http_status in stream:
                 active=device.active_datasets(platform)
@@ -267,7 +271,7 @@ def acquire(device, source, depth, limit, stop, save, checkpoint=None, store_row
                     save(key, response, "bin")
                     sha = digest(response)
                     parser_start=time.perf_counter_ns()
-                    platform, rows, error = interpret(device, platform, key, response,decision)
+                    platform, rows, error = interpret(device, platform, key, response,decision,guard)
                     parser_end=time.perf_counter_ns()
                     audit["effective"] = platform
                     if device.branches:
@@ -299,7 +303,7 @@ def acquire(device, source, depth, limit, stop, save, checkpoint=None, store_row
                         "parse_us":(parser_end-parser_start)//1000,
                         "table_us":(time.perf_counter_ns()-paging_start)//1000 if store_rows is not None else None,
                     }
-                if key == "version" and (device.platform == "auto" or device.confirm_platform) and error:
+                if key == "version" and (guard is not None or device.platform == "auto" or device.confirm_platform) and error:
                     skip = "identification_failed"
                     if audit["error"] is None:
                         audit.update(error=error, stage="identification")

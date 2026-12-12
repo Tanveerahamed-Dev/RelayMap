@@ -6,12 +6,14 @@ from importlib.resources import files
 
 from . import (
     BRANCHED,
+    HISTORY_SEEDS,
     SWITCHING,
     TIMED,
     collection_scope,
     decisions,
     legacy_report,
     scheduling,
+    seed_history,
     switching,
     timings,
     vedge,
@@ -64,6 +66,10 @@ def _project(snapshot, checks):
         data["vedge"]=wan
     if snapshot.get("schema") == 3:
         data["discovery"] = snapshot.get("discovery", [])
+        if not snapshot.get("provider") and snapshot.get("versions",{}).get("relaymap") in HISTORY_SEEDS:
+            data["rounds"]=True
+            if "seed_history" in snapshot:
+                data["history_seeds"]=seed_history.evidence(snapshot)
     if "limits" in snapshot.get("settings",{}):
         data["schedule"]=scheduling.summary(snapshot)
     if not snapshot.get("provider") and snapshot.get("versions",{}).get("relaymap") in TIMED:
@@ -249,6 +255,9 @@ def workspace(snapshot, baseline=None, *, checks=None, reference=None):
         script=script.replace("if (snapshot.controller || d.name!==name ||","if (snapshot.manager || snapshot.controller || d.name!==name ||")
         script+="\n"+_asset("manager.js")
         style+="\n"+_asset("manager.css")
+    if any(item.get("rounds") for item in payload["runs"]):
+        script += "\n" + _asset("rounds.js")
+        style += "\n" + _asset("rounds.css")
     if reference is not None:
         script += "\n" + _asset("reference.js")
         style += "\n" + _asset("reference.css")

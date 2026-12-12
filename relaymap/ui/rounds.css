@@ -1,0 +1,21 @@
+.roundsPanel{margin-bottom:16px}
+.roundList,.roundReview,.roundActions{display:flex;gap:9px;align-items:center}
+.roundList{overflow-x:auto;padding:4px 2px}
+.roundButton{display:flex;gap:20px;align-items:center;flex:none;background:white;border:1px solid var(--line);padding:11px 16px;font-size:13px;color:#415771;border-radius:9px}
+.roundButton strong{display:inline-block;background:#eaf1f6;color:#26455c;font-size:12px;padding:2px 7px;border-radius:6px}
+.roundButton:hover{border-color:#60909f}
+.roundButton[aria-pressed=true]{background:#103347;color:white;border-color:#103347}
+.roundButton[aria-pressed=true] strong{background:#2d5264;color:#81eed9}
+.roundReview,.roundActions{flex-wrap:wrap;margin-top:12px}
+.roundReview{gap:8px 15px;background:#e6f4f1;border:1px solid #bfdfd7;color:#1e544b;font-size:13px;border-radius:10px;padding:13px 18px}
+.roundReview button{margin-left:auto}
+.roundActions{margin-bottom:16px;gap:20px}
+[data-view=rounds] td .badge{white-space:nowrap}
+[data-view=rounds] .badge.blue{background:#e6f0fd;color:#22558b}
+[data-view=rounds] td .stack{min-width:103px}
+@media(max-width:710px){
+ .roundButton{padding:8px 11px;gap:7px}
+ .roundReview{padding:12px}
+ .roundReview button{margin-left:0}
+ .roundList{gap:5px}
+}

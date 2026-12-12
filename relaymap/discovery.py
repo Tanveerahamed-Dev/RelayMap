@@ -112,11 +112,12 @@ class Eligibility:
         return {address for address, evidence in self.decisions(record) if not evidence["conflict"]}
 
 
-def trail(devices, records, *, recovery=False, refresh=None):
+def trail(devices, records, *, recovery=False, refresh=None, starts=None, include_conflicts=False):
     """Recompute the first eligible round and keep bounded provenance for each target."""
     policy = Eligibility(devices)
     causes = {addr: [] for addr in policy.by_host}
     conflicts = Counter()
+    blocked = {}
     totals = Counter()
     earliest = {}
     history=(refresh or {}).get("retained",{})
@@ -127,6 +128,11 @@ def trail(devices, records, *, recovery=False, refresh=None):
         for address, proof in policy.decisions(source):
             if proof["conflict"]:
                 conflicts[address] += 1
+                if include_conflicts and conflicts[address]<=MAX_REASONS:
+                    if old:
+                        proof.update(basis="retained",origin=refresh["origins"][str(index)]["id"],
+                                     original_depth=proof["depth"],depth=None)
+                    blocked.setdefault(address,[]).append(proof)
                 continue
             level = 1 if old else proof["depth"] + 1
             if old:
@@ -148,10 +154,19 @@ def trail(devices, records, *, recovery=False, refresh=None):
                            "origin":refresh["origins"][str(index)]["id"],
                            "original_round":record["depth"]+1 if record["depth"] is not None else None})
             continue
-        expected = 0 if device.seed else earliest.get(device.host)
+        prior=(starts or {}).get(device.name)
+        expected = 0 if device.seed or prior else earliest.get(device.host)
         actual = record["depth"]
         if actual != expected and not recovery:
             raise ValueError("recorded discovery round lacks matching eligibility evidence")
+        if prior:
+            result.append({"device":device.name,"host":device.host,
+                           "round":actual+1 if actual is not None else None,
+                           "reason":"history_seed" if actual==0 else "interrupted",
+                           "eligible_via":[],"conflicts":conflicts[device.host],
+                           **({"blocked":blocked[device.host]} if device.host in blocked else {}),
+                           "eligible_rows":0,"evidence":[],"history":prior})
+            continue
         if device.seed:
             reason = "seed"
         elif actual is None:
@@ -162,6 +177,7 @@ def trail(devices, records, *, recovery=False, refresh=None):
             reason = "observed"
         result.append({"device":device.name, "host":device.host, "round":actual+1 if actual is not None else None,
                        "reason":reason, "eligible_via":[] if device.seed else list(device.via or DEFAULT_VIA),
+                       **({"blocked":blocked[device.host]} if device.host in blocked else {}),
                        "conflicts":conflicts[device.host], "eligible_rows":totals[device.host],
                        "evidence":causes.get(device.host,[])})
     return result
