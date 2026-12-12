@@ -84,6 +84,7 @@ VEDGE_DEMO = "Viptela SD-WAN"
 ROUTEROS_DEMO = "MikroTik RouterOS"
 XR_DEMO = "Cisco IOS XR"
 LIMIT_DEMO = "Route limits demo"
+SOURCES = "Command sources"
 WIRELESS_DEMO = "Wireless campus"
 IDENTIFICATION_DEMO = "Profile selection"
 SWITCHING_DEMO = "VLAN evidence"
@@ -100,6 +101,7 @@ SEED_DEMO = "Historical seeds example"
 HISTORY="Discovery history"
 HISTORY_PICK="Use verified snapshots"
 MODES = {
+    SOURCES: ("Find CLI commands, fields and API sources offline. Choose a plan to highlight its selections or leave it blank for the full catalog.", "Open source browser"),
     LIMIT_DEMO: ("Compare six IPv4 tables on IOS, NX-OS and IOS XR. Two meet their limits and four are held out. This example uses local files.", "Run example"),
     CATALYST: ("Open a simulated Catalyst Center inventory and check two supported links and one conflicting interface owner.", "Run example"),
     MANAGER: ("Read a local export or review a single Manager origin. Device system IPs are not login targets.", "Run example"),
@@ -413,6 +415,16 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
         events.put(("comparison",(folder,summary["paired"],summary["inventory"],summary["review"])))
     temp = None
     try:
+        if existing is None and plan is None and request[0]==SOURCES:
+            from . import operation_sources
+            if stop.is_set():
+                raise InterruptedError
+            error="Check the installed sources, optional plan and local destination."
+            folder=_output(request[2])
+            events.put(("checking_sources",None))
+            stats=operation_sources.build(folder,request[1] or None,stop=stop)
+            events.put(("sources_ready",(folder,stats)))
+            return
         if existing is None and plan is None and request[0] in SITE_VIEWS:
             from . import sites
             if stop.is_set():
@@ -759,7 +771,7 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
             events.put(("catalyst_summary", (len(data["receipts"]), data["review"], data["halt"], data["incomplete"])))
         events.put(("verified", (folder, parsed, len(results))))
     except InterruptedError:
-        events.put(("error", "Stopped. No report opened." if request and request[0] in (HISTORY,HISTORY_PICK,REFERENCE,REFERENCE_DEMO)
+        events.put(("error", "Stopped. No report opened." if request and request[0] in (HISTORY,HISTORY_PICK,REFERENCE,REFERENCE_DEMO,SOURCES)
                     else "Stopped. Open Recover collection to inspect saved work."))
     except (OSError, ValueError, TypeError, LookupError, ImportError, RuntimeError, ArithmeticError, MemoryError):
         events.put(("error", error))
@@ -857,7 +869,7 @@ class Desktop:
         tk.Label(rail, text="RelayMap", font=("Segoe UI", 20, "bold"), fg="white",
                  bg=NAVY, padx=9).pack(anchor="w", pady=(0, 6))
         self.tabs = {}
-        for label, actions in (("EXPLORE", (DEMO, LAB, ROUTING_DEMO, LIMIT_DEMO, MERAKI_DEMO)), ("DEVICES", (LIVE, RAW, TOOLKIT,SCOPE)),
+        for label, actions in (("EXPLORE", (DEMO, LAB, ROUTING_DEMO, LIMIT_DEMO, MERAKI_DEMO)), ("DEVICES", (SOURCES,LIVE, RAW, TOOLKIT,SCOPE)),
                                ("CONTROLLERS", (MERAKI_LIVE, MERAKI_FILES,MANAGER,CATALYST)),
                                ("ANALYZE", (HISTORY, ANALYZE, RECOVER))):
             tk.Label(rail, text=label, bg=NAVY, fg="#aec7d1", padx=10,
@@ -929,7 +941,7 @@ class Desktop:
                                                          "scope", MERAKI_FILES,HISTORY,
                                                          "manager_scope","manager_file","manager_folder","manager_ca",
                                                          "catalyst_scope","catalyst_folder","catalyst_ca",
-                                                         "ref_inventory","ref_files","site_plan","site_returns")}
+                                                           "ref_inventory","ref_files","site_plan","site_returns","source_plan")}
         self.values["out"].set(str(Path.home()))
         self.ref_files=()
         self.comparison_kind=tk.StringVar(root,PAIR)
@@ -1012,6 +1024,9 @@ class Desktop:
         self.history_toggle=tk.Checkbutton(frame,text="Use five simulated snapshots",variable=self.history_example,
                            command=lambda:self.select(HISTORY),anchor="w",bg="white",fg=NAVY)
         self.history_toggle.grid(row=3,columnspan=3,sticky="w")
+        self.source_input=None
+        self.use_selected=ttk.Button(frame,command=self.use_selected_plan)
+        self.use_selected.grid(row=4,column=1,sticky="w",padx=8,pady=6)
         self.fields = []
         for i in range(5):
             widgets = (tk.Label(frame, bg="white", fg=NAVY, anchor="w"),
@@ -1037,7 +1052,31 @@ class Desktop:
                 choice.set(False)
         self.select(DEMO)
 
+    def use_selected_plan(self):
+        if self.busy or self.mode!=SOURCES or not self.source_input:
+            return
+        self.values["source_plan"].set(self.values[self.source_input[0]].get())
+        self.select(SOURCES)
+
     def select(self, mode):
+        if mode==SOURCES:
+            last=getattr(self,"mode",None)
+            if last in REFRESH_MODES or last==SCOPE:
+                self.source_input=("inventory","Use selected inventory")
+            elif last in (MERAKI_FILES,MERAKI_LIVE):
+                self.source_input=("scope","Use selected Dashboard scope")
+            elif last==MANAGER and self.manager_kind.get() in (manager_desktop.FOLDER,manager_desktop.LIVE):
+                self.source_input=("manager_scope","Use selected Manager scope")
+            elif last==CATALYST and self.catalyst_kind.get()!=catalyst_desktop.DEMO:
+                self.source_input=("catalyst_scope","Use selected Catalyst scope")
+            elif last!=SOURCES:
+                self.source_input=None
+        if (mode==SOURCES and self.source_input and self.values[self.source_input[0]].get()
+                and not self.values["source_plan"].get()):
+            self.use_selected.configure(text=self.source_input[1])
+            self.use_selected.grid()
+        else:
+            self.use_selected.grid_remove()
         self.mode = mode
         if mode==LIVE:
             self.ssh_button.grid()
@@ -1266,6 +1305,9 @@ class Desktop:
         if mode in CONTROLLER_MODES:
             entries = [("scope", "Dashboard scope JSON"), (MERAKI_FILES if mode == MERAKI_FILES else None, "Responses"),
                        (None, ""), (None, ""), ("out", "Save under")]
+        if mode==SOURCES:
+            entries=[("source_plan","Plan (optional)"),(None,""),(None,""),(None,""),("out","Save under")]
+            self.tip.configure(text="Use an inventory, site job or controller scope. Reports show selected VRF and VLAN values. Keep plan reports private.")
         for (key, title), widgets in zip(entries, self.fields, strict=True):
             if (key is None or (mode in (DEMO, LAB, ROUTING_DEMO, LIMIT_DEMO, MERAKI_DEMO) and key != "out")
                     or (mode != LIVE and key == "ca") or (choice and key=="resume")):
@@ -1280,8 +1322,17 @@ class Desktop:
                             state="normal" if key in {"ca", "before", "rules", "resume", "scope","manager_ca","catalyst_ca"} else "readonly")
             button.configure(text="Clear files" if key=="ref_files" and self.ref_files else "Browse…",
                              command=lambda k=key: self.pick(k))
+            if key=="source_plan" and self.values[key].get():
+                button.configure(text="Clear plan")
 
     def edit_devices(self):
+        if self.mode==SOURCES:
+            path=edit_inventory(self.root,"")
+            if path:
+                self.values["source_plan"].set(str(path))
+                self.select(SOURCES)
+                self.status.configure(text="Inventory saved for offline review. No connection made.")
+            return
         if self.mode == CATALYST:
             path = catalyst_desktop.edit(self.root, self.values["catalyst_scope"].get())
             if path:
@@ -1316,6 +1367,11 @@ class Desktop:
             self.status.configure(text="Inventory saved. No connections opened.")
 
     def pick(self, key):
+        if key=="source_plan":
+            value="" if self.values[key].get() else filedialog.askopenfilename(parent=self.root)
+            self.values[key].set(value)
+            self.select(SOURCES)
+            return
         if key=="ref_files":
             if self.ref_files:
                 self.ref_files=()
@@ -1467,6 +1523,7 @@ class Desktop:
                 options={"plan_root":self.values["site_plan"].get(),"returns":self.values["site_returns"].get()}
             site_request=(method,self.values["out"].get(),options)
         self.busy, self.stop, self.running_path = True, threading.Event(), None
+        self.use_selected.configure(state="disabled")
         self.controller_summary = None
         self.manager_summary=None
         self.catalyst_summary = None
@@ -1539,6 +1596,8 @@ class Desktop:
                          self.values["ref_inventory"].get(),self.values["out"].get(),self.ref_files)
         elif self.mode == RECOVER:
             request = (RECOVER, self.values["interrupted"].get(), "", self.values["out"].get())
+        elif self.mode==SOURCES:
+            request=(SOURCES,self.values["source_plan"].get(),self.values["out"].get())
         elif self.mode == LIMIT_DEMO:
             request = (LIMIT_DEMO, False, "", self.values["out"].get())
         elif self.mode == ROUTING_DEMO:
@@ -1595,6 +1654,9 @@ class Desktop:
             if kind == "checking":
                 self.status.configure(text="Checking snapshot integrity…")
                 continue
+            if kind=="checking_sources":
+                self.status.configure(text="Checking installed commands and parser sources…")
+                continue
             if self.stop.is_set():
                 if self.running_path and (self.running_path/"preparing.json").exists(follow_symlinks=False):
                     return self.finish("Stopped before collection. Start the refresh again from the parent.")
@@ -1627,6 +1689,15 @@ class Desktop:
                 self.finish(f"{report['sites']} site jobs prepared · No connections\n{folder.name}")
                 receipts(self.root,folder,report)
                 return
+            if kind=="sources_ready":
+                folder,stats=data
+                self.gauge.configure(value=1,maximum=1)
+                try:
+                    opened=webbrowser.open_new_tab((folder/"report.html").as_uri())
+                except (webbrowser.Error,OSError,RuntimeError,ValueError):
+                    opened=False
+                return self.finish(f"{stats['fixed']} CLI selections · {stats['get']} GETs · No connections"+
+                                   ("\n" if opened else "\nOpen report.html in ")+folder.name)
             if kind=="site_ready":
                 folder,stats=data
                 self.gauge.configure(value=1,maximum=1)
@@ -1700,6 +1771,7 @@ class Desktop:
 
     def finish(self, message):
         self.busy = False
+        self.use_selected.configure(state="normal")
         for widget in [self.open,self.edit,self.refresh_button,self.partial_toggle,self.account_toggle,self.vedge_toggle,self.wireless_toggle,self.query_toggle,
                        self.history_button,self.history_toggle,self.limits_button,self.limit_toggle,self.network_toggle,self.profile_toggle,self.switching_toggle,self.scope_toggle,
                        *self.tabs.values(), *(row[2] for row in self.fields)]:

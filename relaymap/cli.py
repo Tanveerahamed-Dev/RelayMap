@@ -94,6 +94,19 @@ def _parser():
     parser = argparse.ArgumentParser(prog="relaymap", description="Collect and replay network snapshots")
     parser.add_argument("--version", action="version", version=__version__)
     sub = parser.add_subparsers(dest="action", required=True)
+    sources=sub.add_parser("sources",help="trace reviewed CLI and controller bindings offline")
+    tasks=sources.add_subparsers(dest="operation",required=True)
+    lookup=tasks.add_parser("show",help="return source definitions for a profile and optional key")
+    lookup.add_argument("profile")
+    lookup.add_argument("dataset",nargs="?")
+    for operation in ("build","verify"):
+        action=tasks.add_parser(operation)
+        action.add_argument("--plan",type=Path,help="optional inventory, site job or controller scope")
+        if operation=="build":
+            action.add_argument("--out",type=Path,required=True)
+        else:
+            action.add_argument("out",type=Path)
+            action.add_argument("--expected",help="source report SHA-256 kept separately")
     timing=sub.add_parser("ssh-reads",help="review recorded SSH response limits, gaps and prompt candidates offline")
     timing.add_argument("run",type=Path)
     timing.add_argument("--expected",help="trusted snapshot SHA-256")
@@ -582,6 +595,15 @@ def _bound_source(devices,args,retained):
 
 
 def _execute(args):
+    if args.action=="sources":
+        from . import operation_sources
+        if args.operation=="show":
+            _print(operation_sources.lookup(args.profile,args.dataset))
+        elif args.operation=="verify":
+            _print(operation_sources.verify(args.out,args.plan,expected=args.expected))
+        else:
+            _print(operation_sources.build(args.out,args.plan))
+        return 0
     if args.action=="ssh-reads":
         timing=ssh_response.report(verify(args.run,expected=args.expected),args.device)
         _print(timing)

@@ -1,0 +1,64 @@
+# Trace a collection request to the source
+
+Choose **Command sources** in the Windows launcher, leave **Plan** empty and select **Open source browser**. Search by command, field, profile, operation ID, dataset or template name. The browser works offline. Selecting a public reference opens a separate browser tab.
+
+![The offline source browser shows both Cisco family comparisons, the template index citation and field definitions for a version request.](command-sources.png)
+
+## Review a plan before providing credentials
+
+Use **Browse** to select a direct inventory in JSON or CSV, a saved [collection scope](collection-scope.md), a [site assignment](sites.md), or a [Dashboard](meraki.md), [Manager](manager.md) or [Catalyst Center](catalyst-center.md) scope. After selecting a file in a collection pane, open **Command sources** and choose **Use selected inventory** or the corresponding scope button. Select **Clear plan** to return to the full catalog. Building an inventory in this pane keeps you in offline review.
+
+**My plan** groups identical selections by one-based row number in the effective inventory. Two rows can use different accounts, hosts or session limits even when their command selections are identical. The view deliberately omits addresses, credentials, account names, device names, tenant IDs and paths. It can reveal VRF names, VLANs, conditional discovery criteria and thresholds. Save the report privately.
+
+- Open the [routing example](../examples/route-limits/inventory.json) and search for `RED`. Inspect the required summary and the BGP ceiling. A single selected VRF name or VLAN ID matches that scope exactly, ignoring case. Other searches include field names, notes and sources. The label **exact scope** identifies this special search.
+- In the [identification example](../examples/identification/inventory.json), select the first request. It has eight possible parser sources. A device gets one shared identification command. The subsequent profile branches are alternatives.
+- In the [Catalyst Center scope](../examples/catalyst/scope.json), inspect the count checks around the two page groups. These are operation patterns. Actual page counts, per-device requests and eligibility depend on future responses.
+- Review the original [collection plan](collection.md) before running a job. The source report cannot approve a target, determine effective privileges, replace a trusted site manifest or establish that a command ran. History selections, recovery and refresh can change which devices are eligible.
+
+From a checkout, use a new directory for each report.
+
+```powershell
+uv run --locked relaymap sources build --out runs/sources
+$proof = uv run --locked relaymap sources build --plan examples/route-limits/inventory.json --out runs/route-sources | ConvertFrom-Json
+uv run --locked relaymap sources verify runs/route-sources --plan examples/route-limits/inventory.json --expected $proof.sha256
+uv run --locked relaymap sources show cisco_nxos arp
+uv run --locked relaymap sources show cisco_sdwan_manager control_connections_history
+Invoke-Item -LiteralPath .\runs\route-sources\report.html
+```
+
+For the portable Windows build, run these commands from the extracted RelayMap directory, replacing `uv run --locked relaymap` with `.\RelayMap-CLI.exe`. The arguments after the executable are RelayMap options.
+
+## What each entry establishes
+
+| View | Evidence | Limits |
+| --- | --- | --- |
+| CLI | 234 fixed platform and command choices, 239 [NTC Templates](https://github.com/networktocode/ntc-templates/tree/e60dae39a28d148253e751176bd3ff15e35bfd56) and 2,498 table-specific field bindings. Select a field to open its original declaration. | The lowercase keys come from TextFSM. Three [vEdge printed headings](vedge.md) retain their displayed names. Joined templates can repeat a field. |
+| Controllers | 16 Dashboard, five Manager and five Catalyst Center bodyless GET patterns. Native property names are shown in order through nested objects. | No credentials, live IDs or payloads. The separate Manager history entry is export-only. Path placeholders are those in the published specification. Optional fields may be absent. |
+| Scoped requests | Four [VRF](routing-scopes.md), two [VLAN](vlan-queries.md) and five [summary](route-limits.md) forms. Examples use reviewed local selectors. | The forms overlap the fixed catalog. Never substitute an example value for an inventory value. A reused parser proves a field binding only. |
+| Session and HTTPS | Four optional [SSH setup](sessions.md) choices and the [two POST transports](vendor-api.md) used to carry CLI text. | The POST fields describe the selected request shape. No executable request body is exported. |
+
+RelayMap keys, profile names, group numbers, evidence identifiers, file names and digest records are local. The [fixed command sources](catalog.md) and [extended selections](profiles.md) are recorded separately from the parsing evidence. Availability on a particular release and performance at production scale remain unverified.
+
+### Matrix comparison
+
+The [23 family links](reference.md) cover 22 CLI profiles, with separate IOS and IOS XE tables. For each choice the verifier compares the exact command text to rows with a CLI transport badge in the corresponding IP Fabric 8.2.0 family. It trims outer whitespace only. Row numbers start at one after the header. Repeated rows and multiple matching families count once per local choice.
+
+Of the 234 choices, 183 have an exact CLI string on at least one associated family page. Each of the other 51 links to another published command source. A missing exact row does not establish incompatibility. These counts measure spelling, without evaluating aliases, variables, notes, firmware restrictions or actual appliance behavior.
+
+### Sample outcomes
+
+The verifier compares all accepted rows and fields to the checked-in expected data in NTC Templates. Of 602 full inputs, 572 matched their YAML exactly. Two [S300 samples](profiles.md) had wrapped values completed from the original display. One [RouterOS sample](routeros.md) retained a displayed interface missing from the expected file. Twenty-seven full inputs were refused. Five excerpts were tested separately, leaving their original refusal status intact. Public sample links open the pinned upstream revision.
+
+## Files and verification
+
+The folder contains `report.html`, `sources.json`, `fields.csv`, `source-receipt.json` and `sources.sha256`. The CSV covers the full reference catalog and stores component names as JSON arrays. The JSON includes any optional plan. The receipt records content hashes and lengths. Keep its SHA-256 separately. Verification reconstructs every file with the same app version and plan and rejects unexpected files. The plan digest covers validated configuration or the original site job. Formatting changes to a standalone JSON file need not alter its digest. An adjacent checksum alone provides no independent proof of origin.
+
+## Rebuild the index offline
+
+Use the [verifier](../tests/verify_operation_sources.py) in a source checkout with a local Git repository containing the [pinned NTC revision](https://github.com/networktocode/ntc-templates/commit/e60dae39a28d148253e751176bd3ff15e35bfd56) and its templates, index, raw samples and YAML files. Save the HTML for each [family page](reference.md) using the numeric family ID and a `.html` suffix in a single directory. Public web pages may change. The comparison digest covers the ordered command cells and transport badges. The public index contains row references, hashes, reviewed bindings and citations. It does not contain the original web pages or sample transcripts.
+
+```powershell
+uv run --locked --with PyYAML==6.0.3 python -m tests.verify_operation_sources ..\ntc-templates ..\family-pages
+```
+
+The default mode compares the installed index byte for byte. Use `--write` with a separate new file to investigate changes. A candidate remains inactive until reviewed. Controller contracts and conditional selectors have additional checks in the linked guides. The packaged [index](../relaymap/source-index.json) can never extend the collection allowlist.

@@ -1,5 +1,7 @@
 # Run RelayMap on Windows
 
+Choose **Command sources** to review CLI references and controller operations offline. Load an optional plan and inspect the **My plan** tab or leave the file blank to browse every supported choice. See [the source guide](../docs/command-sources.md).
+
 Choose **Route limits demo** to review a [three-router simulation](../examples/route-limits/README.md) without network access. For real inventories choose **Build inventory → Route limits**. Only eligible tables receive full requests. The [guide](../docs/route-limits.md) lists supported profiles and units. In 0.25 the inventory editor also separates the Route VRFs field and the Add device button.
 
 In **Live collection**, select **SSH timing** for the response deadline, optional silence limit and prompt wait. Choose **SSH responses** in a new SSH snapshot to inspect stalls and additional data after a possible prompt. See the [timing guide](../docs/ssh-responses.md).

@@ -8,6 +8,7 @@ sys.path.insert(0, str(base))
 from relaymap.catalog import all_templates
 assets = [
     (str(base / "relaymap" / "ui"), "relaymap/ui"),
+    (str(base / "relaymap" / "source-index.json"), "relaymap"),
     (str(base / "examples" / "demo"), "examples/demo"),
     (str(base / "examples" / "lab"), "examples/lab"),
     (str(base / "examples" / "controller"), "examples/controller"),

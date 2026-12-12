@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "relaymap"
-version = "0.25.0"
+version = "0.26.0"
 description = "Evidence-backed network snapshot collection and offline replay"
 requires-python = ">=3.12"
 dependencies = ["paramiko==4.0.0", "cryptography==51.0.1", "ntc-templates==9.1.0", "textfsm==2.1.0"]
@@ -20,7 +20,7 @@ packages = ["relaymap", "relaymap_examples", "relaymap_lab", "relaymap_controlle
 package-dir = {relaymap_examples = "examples/demo", relaymap_lab = "examples/lab", relaymap_controller = "examples/controller", relaymap_routing = "examples/routing", relaymap_accounts = "examples/accounts", relaymap_wireless = "examples/wireless", relaymap_dashboard = "examples/dashboard", relaymap_identification = "examples/identification", relaymap_switching = "examples/switching", relaymap_vedge = "examples/vedge", relaymap_manager = "examples/manager", relaymap_routeros = "examples/routeros", relaymap_catalyst = "examples/catalyst", relaymap_xr = "examples/xr", relaymap_route_limits = "examples/route-limits"}
 
 [tool.setuptools.package-data]
-relaymap = ["ui/*.css", "ui/*.js", "ui/*.html"]
+relaymap = ["ui/*.css", "ui/*.js", "ui/*.html", "source-index.json"]
 relaymap_examples = ["inventory.json", "responses/*/*.txt", "README.md"]
 relaymap_lab = ["inventory.json", "checks.json", "session-limits.json", "filters.json", "discovery.csv", "reference/*.csv", "reference/*.json", "before/*/*.txt", "after/*/*.txt", "*.md"]
 relaymap_controller = ["scope.json", "checks.json", "responses/*/*/*.json", "responses/*/*/*/*.json", "*.md"]

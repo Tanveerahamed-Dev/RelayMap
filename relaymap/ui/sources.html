@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="{{CSP}}">
+<meta name="referrer" content="no-referrer">
+<title>Collection sources · RelayMap</title>
+<style>{{CSS}}</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>RelayMap</div>
+    <span class="rail">Collection</span>
+    <span class="local"><i></i> Offline report</span>
+    <button id="explain" aria-haspopup="dialog">About the evidence</button>
+  </div>
+</header>
+<main>
+  <section class="intro">
+    <div><h1>Collection sources</h1>
+      <p id="subtitle">Trace a request to its public references, parser fields and sample results.</p></div>
+    <div id="stats"></div>
+  </section>
+  <nav id="tabs" aria-label="Browse sources"></nav>
+  <section class="panel">
+    <aside aria-label="Source search">
+      <div class="controls">
+        <label class="search"><span class="lens" aria-hidden="true"></span><input type="search" id="search" autocomplete="off" aria-label="Search commands, fields and sources" placeholder="Search commands, fields, sources"></label>
+        <div class="filters"><select id="platform" aria-label="Platform"></select><select id="filter" aria-label="Filter results"></select></div>
+        <div class="listnum"><span id="found" role="status"></span><button id="clear" type="button">Clear filters</button></div>
+      </div>
+      <div id="results" aria-label="Matching records"></div>
+    </aside>
+    <article id="detail" tabindex="-1" aria-label="Selected operation"></article>
+  </section>
+  <footer><span id="version"></span> <span>External links open only when selected. Check device software and privileges before use.</span></footer>
+</main>
+<dialog id="about" aria-labelledby="abouttitle">
+  <button id="close" aria-label="Close" autofocus>×</button>
+  <h2 id="abouttitle">How to read this report</h2>
+  <p>RelayMap checks its installed source index and parser files before building this local report. It does not connect to devices. A plan shows possible selections. Execution requires a separate review.</p>
+  <p>In My plan, a search for a selected VRF name or VLAN number by itself matches that scope exactly, ignoring case. Use a full field name or a second term to search across fields and conditions.</p>
+  <h3>Command spelling</h3>
+  <p>The comparison uses exact CLI text on the corresponding IP Fabric 8.2.0 family pages. It trims surrounding whitespace only. Notes, device models, software versions, alternatives and live behavior are outside the test. A missing match does not establish incompatibility.</p>
+  <h3>Field names and samples</h3>
+  <p>CLI table keys are lowercased NTC TextFSM declarations. Three vEdge fields retain the printed labels. Some selectors reuse a parser. A reused parser does not prove the worked example was executed. API property names keep their original spelling.</p>
+  <p>Of 602 public inputs, 572 matched the full expected YAML, two recovered wrapped VLAN data and one restored a displayed interface. RelayMap refused 27 full inputs. Five short excerpts were checked separately.</p>
+  <h3>Privacy and verification</h3>
+  <p>Keep plan reports private. VRF names, VLAN numbers and limits can appear in the report. The companion CSV covers the entire catalog. The JSON also includes any selected plan. Verify against a separately saved receipt digest with the same RelayMap version and original plan.</p>
+  <div id="digests"></div>
+</dialog>
+<noscript>This browser needs JavaScript. The same source index is in sources.json and fields.csv.</noscript>
+<script type="application/json" id="evidence">{{DATA}}</script>
+<script>{{JS}}</script>
+</body>
+</html>

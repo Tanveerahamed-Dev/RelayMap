@@ -1,5 +1,7 @@
 # Collection engine
 
+Use the [offline source browser](command-sources.md) to check selected operations before collection. It maps a validated plan to the command and parser references. It cannot grant permission to send requests.
+
 This page describes the direct-device pipeline. The [Dashboard](meraki.md), [Cisco SD-WAN Manager](manager.md) and [Cisco Catalyst Center](catalyst-center.md) adapters each use a separate explicit scope, GET selection and receipt format. All four pipelines support offline review, verification and recovery.
 
 RelayMap starts with a reviewed list of literal IP addresses. A seed can supply neighbor evidence that activates another listed device in a later round. Each listed address gets at most one session. Optional [collection filters](collection-scope.md) can remove original devices or tasks before credential selection. A network prefix only filters existing addresses. Inventory rows cannot include address ranges, external discovery services, shell fragments or credentials.
