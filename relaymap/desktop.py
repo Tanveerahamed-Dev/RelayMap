@@ -42,6 +42,7 @@ from .workspace import (
     build_routing_demo,
     build_scope_demo,
     build_switching_demo,
+    build_vedge_demo,
     build_wireless_demo,
     build_workspace,
     controller_assets,
@@ -60,6 +61,7 @@ except ImportError:
 DEMO, RAW, TOOLKIT, LIVE = "Campus demo", "Response files", "Cisco toolkit", "Live collection"
 LAB, ANALYZE = "Change lab", "Compare snapshots"
 ROUTING_DEMO = "Routing demo"
+VEDGE_DEMO = "Viptela SD-WAN"
 WIRELESS_DEMO = "Wireless campus"
 IDENTIFICATION_DEMO = "Profile selection"
 SWITCHING_DEMO = "VLAN evidence"
@@ -379,7 +381,7 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
             events.put(("refresh_review",baseline))
             return
         if existing is None and plan is None and request[0] in (
-            ROUTING_DEMO, WIRELESS_DEMO, IDENTIFICATION_DEMO, SWITCHING_DEMO, SCOPE
+            ROUTING_DEMO, WIRELESS_DEMO, IDENTIFICATION_DEMO, SWITCHING_DEMO, SCOPE, VEDGE_DEMO
         ):
             if stop.is_set():
                 raise InterruptedError
@@ -388,6 +390,8 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
             events.put(("starting",folder))
             if request[0] == SCOPE:
                 data = build_scope_demo(folder,stop=stop)
+            elif request[0] == VEDGE_DEMO:
+                data = build_vedge_demo(folder,stop=stop)
             elif request[0] == SWITCHING_DEMO:
                 data = build_switching_demo(folder, stop=stop, per_vlan=request[1]=="scoped")
             elif request[0] == IDENTIFICATION_DEMO:
@@ -666,6 +670,11 @@ class Desktop:
         self.account_toggle=tk.Checkbutton(frame,text="Include example account groups (offline)",
                                            variable=self.account_example,anchor="w",bg="white",fg=NAVY)
         self.account_toggle.grid(row=4,columnspan=3,sticky="w")
+        self.vedge_example=tk.BooleanVar(root,False)
+        self.vedge_toggle=tk.Checkbutton(frame,text="Explore vEdge control connections and VPNs",
+                         variable=self.vedge_example,anchor="w",bg="white",fg=NAVY,
+                         command=lambda:self.select(ROUTING_DEMO))
+        self.vedge_toggle.grid(row=5,columnspan=3,sticky="w")
         self.wireless_example = tk.BooleanVar(root,False)
         self.profile_example=tk.BooleanVar(root,False)
         self.switching_example=tk.BooleanVar(root,False)
@@ -762,9 +771,14 @@ class Desktop:
             self.refresh_button.configure(text="Selective refresh…")
             self.tip.configure(text="Each run creates a new folder. Keep network evidence in a private location.")
         if mode==ROUTING_DEMO:
-            self.account_toggle.grid()
+            self.vedge_toggle.grid()
+            if self.vedge_example.get():
+                self.account_toggle.grid_remove()
+            else:
+                self.account_toggle.grid()
         else:
             self.account_toggle.grid_remove()
+            self.vedge_toggle.grid_remove()
         self.edit.configure(text="Build scope…" if mode in CONTROLLER_MODES else "Build inventory…")
         for key, button in self.tabs.items():
             button.configure(bg="#1f5b5b" if key == mode else NAVY, fg="white" if key == mode else "#d7e8ef")
@@ -773,6 +787,10 @@ class Desktop:
         self.status.configure(text="Ready for review" if mode in (LIVE, MERAKI_LIVE) else "Offline  ·  Ready")
         self.gauge.configure(value=0)
         self.action.configure(text=MODES[mode][1])
+        if mode==ROUTING_DEMO and self.vedge_example.get():
+            self.headline.configure(text=VEDGE_DEMO)
+            self.info.configure(text="Open SD-WAN to compare two control records for one OMP peer. Find the same IP in VPNs 10 and 20. One target stays outside the observed VPN. No network access.")
+            self.action.configure(text="Run vEdge demo")
         if mode==MERAKI_DEMO:
             self.network_toggle.grid()
             if self.network_example.get():
@@ -966,7 +984,7 @@ class Desktop:
         self.busy, self.stop, self.running_path = True, threading.Event(), None
         self.controller_summary = None
         self.refresh_summary=None
-        for widget in [self.open,self.edit,self.refresh_button,self.partial_toggle,self.account_toggle,self.wireless_toggle,self.query_toggle,
+        for widget in [self.open,self.edit,self.refresh_button,self.partial_toggle,self.account_toggle,self.vedge_toggle,self.wireless_toggle,self.query_toggle,
                        self.history_button,self.history_toggle,self.limits_button,self.limit_toggle,self.network_toggle,self.profile_toggle,self.switching_toggle,self.scope_toggle,
                        *self.tabs.values(), *(row[2] for row in self.fields)]:
             widget.configure(state="disabled")
@@ -1003,7 +1021,8 @@ class Desktop:
         elif self.mode == RECOVER:
             request = (RECOVER, self.values["interrupted"].get(), "", self.values["out"].get())
         elif self.mode == ROUTING_DEMO:
-            request=(ROUTING_DEMO,self.account_example.get(),"",self.values["out"].get())
+            request=((VEDGE_DEMO,False,"",self.values["out"].get()) if self.vedge_example.get()
+                     else (ROUTING_DEMO,self.account_example.get(),"",self.values["out"].get()))
         elif self.mode in CONTROLLER_MODES:
             request = (self.mode, self.values["scope"].get(), self.values[MERAKI_FILES].get(), self.values["out"].get())
             if self.mode==MERAKI_DEMO and self.network_example.get():
@@ -1100,11 +1119,13 @@ class Desktop:
 
     def finish(self, message):
         self.busy = False
-        for widget in [self.open,self.edit,self.refresh_button,self.partial_toggle,self.account_toggle,self.wireless_toggle,self.query_toggle,
+        for widget in [self.open,self.edit,self.refresh_button,self.partial_toggle,self.account_toggle,self.vedge_toggle,self.wireless_toggle,self.query_toggle,
                        self.history_button,self.history_toggle,self.limits_button,self.limit_toggle,self.network_toggle,self.profile_toggle,self.switching_toggle,self.scope_toggle,
                        *self.tabs.values(), *(row[2] for row in self.fields)]:
             widget.configure(state="normal")
         self.action.configure(text=MODES[self.mode][1], state="normal")
+        if self.mode==ROUTING_DEMO and self.vedge_example.get():
+            self.action.configure(text="Run vEdge demo")
         if self.mode==SCOPE and not self.scope_example.get():
             self.action.configure(text="Edit filters…")
         if self.mode==DEMO and self.wireless_example.get():

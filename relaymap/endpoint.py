@@ -66,8 +66,10 @@ def locate(snapshot, query: str) -> dict:
         if (row["ip_address"] if kind == "ipv4" else address) != target:
             continue
         arp.append({**source, "ip": row["ip_address"], "mac": address,
+                    **({"vpn":row["vpn"]} if source["platform"]=="cisco_viptela" else {}),
                     "vrf": row.get("vrf") or row.get("vpn_instance") or None,
-                    "interface": row.get("interface") or row.get("port_id") or row.get("port") or None})
+                    "interface": row["name"] if source["platform"]=="cisco_viptela" else (
+                        row.get("interface") or row.get("port_id") or row.get("port") or None)})
         if address:
             candidates.add(address)
         else:

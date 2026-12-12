@@ -71,7 +71,7 @@ class VlanSelectionInputs(unittest.TestCase):
                 self.assertEqual(columns(p, key), columns(IOS, "stp"))
             with self.assertRaises(ValueError):
                 plan(p, ["vlans", "stp." + str(end + 1)])
-        self.assertEqual(sum(map(len, COMMANDS.values())), 200)
+        self.assertEqual(sum(map(len, COMMANDS.values())), 204)
         self.assertFalse(
             any(tree_scopes.selections(keys) for keys in DEFAULT_DATASETS.values())
         )

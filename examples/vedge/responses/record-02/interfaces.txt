@@ -1,0 +1,6 @@
+                                        IF      IF      IF                                                                TCP
+                  AF                    ADMIN   OPER    TRACKER  ENCAP                                     SPEED          MSS                 RX       TX
+VPN  INTERFACE    TYPE  IP ADDRESS      STATUS  STATUS  STATUS   TYPE   PORT TYPE  MTU  HWADDR             MBPS   DUPLEX  ADJUST  UPTIME      PACKETS  PACKETS
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+0    eth0         ipv4  192.0.2.2/24      Up      Up      -        null   transport  -     02:00:00:02:00:01  1000   full    -       1:00:15:40  34052    32730
+0    system       ipv4  203.0.113.2/32    Up      Up      -        null   loopback   -     -                  1000   full    -       1:00:15:40  0        0

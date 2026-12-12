@@ -1,0 +1,52 @@
+{
+  "devices": [
+    {
+      "name": "branch-01",
+      "host": "192.0.2.1",
+      "platform": "cisco_viptela",
+      "seed": true,
+      "datasets": [
+        "interfaces",
+        "arp",
+        "control_connections",
+        "omp_peers"
+      ]
+    },
+    {
+      "name": "record-02",
+      "host": "192.0.2.2",
+      "platform": "cisco_viptela",
+      "seed": true,
+      "datasets": [
+        "interfaces",
+        "arp",
+        "control_connections",
+        "omp_peers"
+      ]
+    },
+    {
+      "name": "floor-01",
+      "host": "198.51.100.55",
+      "platform": "cisco_ios",
+      "seed": false,
+      "datasets": [
+        "version"
+      ],
+      "via": [
+        "arp_vpn.10"
+      ]
+    },
+    {
+      "name": "floor-02",
+      "host": "198.51.100.77",
+      "platform": "cisco_ios",
+      "seed": false,
+      "datasets": [
+        "version"
+      ],
+      "via": [
+        "arp_vpn.10"
+      ]
+    }
+  ]
+}

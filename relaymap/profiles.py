@@ -8,7 +8,7 @@ from importlib.resources import files
 import textfsm
 from textfsm import clitable
 
-from . import expanded, s300, switch_tables
+from . import expanded, s300, switch_tables, vedge_tables
 from .routing import prefix
 
 EXTENDED = {
@@ -262,6 +262,9 @@ EXTENDED.update(expanded.COMMANDS)
 DEFAULTS.update(expanded.DEFAULTS)
 SPECIAL.update(expanded.SPECIAL)
 SIGNATURES.update(expanded.GATES)
+EXTENDED[vedge_tables.PROFILE] = vedge_tables.COMMANDS
+SIGNATURES[vedge_tables.PROFILE] = vedge_tables.GATES
+DEFAULTS[vedge_tables.PROFILE] = tuple(vedge_tables.COMMANDS)
 
 for _profile, _additions in switch_tables.COMMANDS.items():
     EXTENDED[_profile]={**EXTENDED[_profile],**_additions}
@@ -325,6 +328,13 @@ def parse_table(platform, key, text):
     text = text.strip("\n")
     if not re.search(pattern, text, re.IGNORECASE | re.MULTILINE):
         raise ValueError("unrecognized_output")
+    cells=None
+    if platform==vedge_tables.PROFILE:
+        cells,upstream=vedge_tables.display(key,text)
+        if not upstream:
+            # The independently evidenced Cisco column order differs from
+            # the pinned template. Never insert placeholder columns.
+            return cells
     if platform in expanded.COMMANDS:
         expanded.accept_shape(platform,key,text)
     vlan_cells = None
@@ -345,6 +355,8 @@ def parse_table(platform, key, text):
         raise ValueError("unrecognized_output") from None
     if not rows:
         raise ValueError("unrecognized_output")
+    if cells is not None and rows!=cells:
+        raise ValueError("incomplete_output")
     if vlan_cells is not None:
         s300.restore(rows,vlan_cells)
     if any(not row.get(field) for row in rows for field in required.split()):

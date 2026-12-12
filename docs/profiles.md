@@ -1,6 +1,6 @@
 # Extended CLI coverage
 
-The [original four profiles](catalog.md) keep their previous defaults. This catalog adds 162 fixed selections, including 16 more families. The table below is an explicit allowlist for SSH or offline import. The [named VRF operation](routing-scopes.md) has a separate grammar and prerequisite. An inventory can also select NX-OS and EOS commands through the [documented HTTPS transports](vendor-api.md). Device release, model, enabled features and account privileges determine actual availability. The live compatibility of these selections remains unverified.
+The [original four profiles](catalog.md) keep their previous defaults. This catalog adds 166 fixed selections, including 17 more families. The table below is an explicit allowlist for SSH or offline import. The [named VRF operation](routing-scopes.md) has a separate grammar and prerequisite. An inventory can also select NX-OS and EOS commands through the [documented HTTPS transports](vendor-api.md). Device release, model, enabled features and account privileges determine actual availability. The live compatibility of these selections remains unverified.
 
 Use `relaymap catalog` for the whole command set and `relaymap plan INVENTORY` for the actual choices. The left column contains RelayMap dataset names. Specify them in the device's `datasets` list. Omission selects these defaults on new profiles.
 
@@ -287,13 +287,24 @@ Additional families require an explicit platform or inclusion in a [supported co
 | `arp` | `show arp` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121746) |
 | `stp` | `show span` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121746) |
 
+## `cisco_viptela`
+
+Use an explicit Viptela vEdge profile for the reviewed text layouts. The [guide](vedge.md) describes variants and VPN-scoped evidence. An explicit profile with no dataset list selects these four tables. No paging command or automatic detection is enabled.
+
+| Dataset | Literal command | Reference |
+| --- | --- | --- |
+| `interfaces` | `show interface` | [Cisco vEdge interface display](https://www.cisco.com/c/en/us/td/docs/routers/sdwan/command/sdwan-cr-book.pdf#page=860) |
+| `arp` | `show arp` | [Cisco vEdge ARP table](https://www.cisco.com/c/en/us/td/docs/routers/sdwan/command/sdwan-cr-book.pdf#page=780) |
+| `control_connections` | `show control connections` | [Cisco operational command reference](https://www.cisco.com/c/en/us/td/docs/routers/sdwan/command/sdwan-cr-book/operational-cmd.html) |
+| `omp_peers` | `show omp peers` | [Cisco operational command reference](https://www.cisco.com/c/en/us/td/docs/routers/sdwan/command/sdwan-cr-book/operational-cmd.html) |
+
 ## What was checked
 
 The [VLAN evidence guide](switching.md) covers four opt-in selections across IOS, NX-OS and S300. The 11 pinned complete responses for those additions matched 140 expected rows. The optional verifier also checks all three sections in the IOS spanning-tree fixture and replays five simulated switches over SSH.
 
 The [expanded profile notes](expanded.md) cover the 69 selections added in 0.9, including wireless controllers, documented prompt forms, differences between command and template names and coverage limits. [S300 VLAN continuations](expanded.md#s300-vlan-continuations) need a second check against the raw files because the upstream expected rows omit suffixes.
 
-[NTC templates 9.1.0](https://github.com/networktocode/ntc-templates/tree/e60dae39a28d148253e751176bd3ff15e35bfd56/ntc_templates/templates) supply every row key. The test harness compares templates with the pinned upstream Git blobs and accepted rows with the [corresponding YAML](https://github.com/networktocode/ntc-templates/tree/e60dae39a28d148253e751176bd3ff15e35bfd56/tests). The IOS stack and module tables and Huawei VLAN table require multiple templates joined by their declared keys. The [index](https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/ntc_templates/templates/index) assigns an admin-named template to both forms of the IOS XR inventory command. Only the literal command in the table is sent.
+[NTC templates 9.1.0](https://github.com/networktocode/ntc-templates/tree/e60dae39a28d148253e751176bd3ff15e35bfd56/ntc_templates/templates) supply the original table keys. The [alternate Cisco vEdge output](vedge.md#command-and-field-provenance) also retains three literal display headings. The test harness compares templates with the pinned upstream Git blobs and accepted rows with the [corresponding YAML](https://github.com/networktocode/ntc-templates/tree/e60dae39a28d148253e751176bd3ff15e35bfd56/tests). The IOS stack and module tables and Huawei VLAN table require multiple templates joined by their declared keys. The [index](https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/ntc_templates/templates/index) assigns an admin-named template to both forms of the IOS XR inventory command. Only the literal command in the table is sent.
 
 Each additional selection requires matching format evidence and nonempty records. A missing table has unknown coverage. No table completeness can be guaranteed from a parsed excerpt. Three of the new selections have only a contradictory full example. For these, the harness checks a separately identified first-record excerpt and rejects the full example. No totals are edited to make a test pass.
 

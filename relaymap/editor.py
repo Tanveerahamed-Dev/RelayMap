@@ -5,7 +5,7 @@ import io
 import json
 from pathlib import Path
 
-from . import collection_scope
+from . import collection_scope, vedge_tables
 from .accounts import DEFAULT, METHODS, PASSWORD
 from .catalog import COMMANDS, DEFAULT_DATASETS
 from .identification import VERSION_PROFILES
@@ -190,6 +190,7 @@ def edit_inventory(parent, current=None):
     def eligibility(*_):
         via_button.configure(state="disabled" if toggles["seed"][0].get() else "normal")
         next_scope_input.configure(state="disabled" if toggles["seed"][0].get() else "normal")
+        vpn_input.configure(state="disabled" if toggles["seed"][0].get() else "normal")
 
     toggles["seed"][0].trace_add("write", eligibility)
     top = tk.Frame(form, bg="white")
@@ -221,8 +222,12 @@ def edit_inventory(parent, current=None):
     tk.Label(form,text="STP VLAN IDs",bg="white",fg=navy).grid(row=12,column=0,sticky="w",pady=3)
     tree_input=ttk.Entry(form,textvariable=selected_trees)
     tree_input.grid(row=12,column=1,sticky="ew",pady=3)
+    arp_vpns=tk.StringVar(win)
+    tk.Label(form,text="vEdge ARP VPNs",bg="white",fg=navy).grid(row=13,column=0,sticky="w",pady=3)
+    vpn_input=ttk.Entry(form,textvariable=arp_vpns)
+    vpn_input.grid(row=13,column=1,sticky="ew",pady=3)
     tk.Label(form,text="Separate names or IDs with commas. Prerequisite lists are added.",fg=muted,
-             font=("Segoe UI",9),bg="white").grid(row=13,columnspan=2,sticky="w",pady=3)
+             font=("Segoe UI",9),bg="white").grid(row=14,columnspan=2,sticky="w",pady=3)
     account=tk.StringVar(win,DEFAULT)
     method=tk.StringVar(win,PASSWORD)
     login=tk.Frame(wrapper,bg="white")
@@ -324,6 +329,7 @@ def edit_inventory(parent, current=None):
         account.set(DEFAULT)
         method.set(PASSWORD)
         next_scopes.set("")
+        arp_vpns.set("")
         toggles["seed"][0].set(True)
         for key, flag in evidence.items():
             flag.set(key in DEFAULT_VIA)
@@ -356,6 +362,7 @@ def edit_inventory(parent, current=None):
         route_scopes.set(", ".join(name_of(k) for k in entry["datasets"] if name_of(k)))
         selected_trees.set(", ".join(tag(k) for k in selections(entry["datasets"])))
         next_scopes.set(", ".join(name_of(k,VIA_PREFIX) for k in entry.get("via",[]) if name_of(k,VIA_PREFIX)))
+        arp_vpns.set(", ".join(vedge_tables.via(k) for k in entry.get("via",[]) if vedge_tables.via(k)))
         apply_button.configure(text="Apply changes")
 
     def repaint():
@@ -393,6 +400,8 @@ def edit_inventory(parent, current=None):
             choices_via = [key for key, flag in evidence.items() if flag.get()]
             if next_scopes.get().strip():
                 choices_via.extend(VIA_PREFIX+v.strip() for v in next_scopes.get().split(","))
+            if arp_vpns.get().strip():
+                choices_via.extend(vedge_tables.VIA_PREFIX+v.strip() for v in arp_vpns.get().split(","))
             if choices_via != list(DEFAULT_VIA):
                 row["via"] = choices_via
         try:

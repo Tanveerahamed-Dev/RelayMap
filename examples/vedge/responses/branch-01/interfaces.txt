@@ -1,0 +1,8 @@
+                                        IF      IF                                                                TCP
+                AF                      ADMIN   OPER    ENCAP                                      SPEED          MSS                 RX       TX
+VPN  INTERFACE  TYPE  IP ADDRESS        STATUS  STATUS  TYPE   PORT TYPE  MTU   HWADDR             MBPS   DUPLEX  ADJUST  UPTIME      PACKETS  PACKETS
+--------------------------------------------------------------------------------------------------------------------------------------------------------
+0    ge0/0        ipv4  192.0.2.1/24      Up      Up      null   transport  1500  02:00:00:01:00:01  1000   full    1420    0:02:00:00  5021     3006
+10   ge0/1        ipv4  198.51.100.1/24   Up      Up      null   service    1500  02:00:00:01:00:02  1000   full    1420    0:02:00:00  1281     1245
+20   ge0/2        ipv4  198.51.100.1/24   Up      Up      null   service    1500  02:00:00:01:00:03  1000   full    1420    0:01:50:00  1910     1782
+512  eth0         ipv4  192.0.2.51/24     Up      Up      null   service    1500  02:00:00:01:05:12  0      full    0       0:02:10:22  2356     1131

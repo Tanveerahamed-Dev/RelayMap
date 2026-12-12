@@ -1,5 +1,7 @@
 # Run RelayMap on Windows
 
+For the SD-WAN example, open **Routing demo** and check **Explore vEdge control connections and VPNs**. Choose **Run vEdge demo** and follow the [guide](../docs/vedge.md) to inspect the records offline.
+
 Unpack the whole folder. Keep `RelayMap.exe`, `RelayMap-CLI.exe` and `_internal` together.
 
 Choose **Collection scope** to run the [filter example](../docs/collection-scope.md) offline. To prepare a new filtered inventory, clear **Use six simulated devices and example filters**, browse to your original inventory, and select **Edit filters**. Review the remaining requests and save a separate JSON file. The original list is included in that file and the resulting snapshot. Keep both private.
@@ -36,6 +38,6 @@ uv pip install --python $python pyinstaller==6.22.3
 .\dist\RelayMap\RelayMap-CLI.exe --check-desktop
 ```
 
-The spec takes public examples from `examples/demo`, `examples/lab`, `examples/controller`, `examples/dashboard`, `examples/routing`, `examples/accounts`, `examples/wireless`, `examples/identification` and `examples/switching`. Keep these folders free of private files. The unsigned executables share a runtime and 205 selected template resources. This build does not imply code signing, hardware qualification or validation on another Windows host.
+The spec takes public examples from `examples/demo`, `examples/lab`, `examples/controller`, `examples/dashboard`, `examples/routing`, `examples/accounts`, `examples/wireless`, `examples/identification`, `examples/switching` and `examples/vedge`. Keep these folders free of private files. The unsigned executables share a runtime and 209 selected template resources. This build does not imply code signing, hardware qualification or validation on another Windows host.
 
 The source launcher can also run with `uv run --locked python -m relaymap.desktop` if the selected interpreter has Tk. The CLI works without Tk.

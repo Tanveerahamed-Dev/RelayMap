@@ -37,6 +37,7 @@ IDENTITY_INPUTS = {
 # Label, administrative indication, link, protocol, addresses. Preserve the
 # reported words. In XR the NTC admin_state is captured from "line protocol is".
 INTERFACE_FIELDS = {
+    ("cisco_viptela","interfaces"):("interface","admin_status","oper_status",None,("ip_address",)),
     ("cisco_ios", "interfaces"): ("interface", None, "status", "proto", ("ip_address",)),
     ("cisco_nxos", "interfaces"): ("interface", "status", "link", "proto", ("ip_address",)),
     ("arista_eos", "interfaces"): ("interface", None, "status", "protocol", ("ip_address",)),
@@ -216,6 +217,7 @@ def interfaces(device):
                     if item:
                         addresses.append({**item, "field": key})
             yield {"device": device["name"], "dataset": result["dataset"], "row": index,
+                   **({"vpn":row["vpn"]} if device["platform"]=="cisco_viptela" else {}),
                    "sha256": result["sha256"], "name": _label(row.get(label)),
                    "admin": _label(row.get(admin)), "link": _label(row.get(link)),
                    "protocol": _label(row.get(proto)), "vrf": _label(row.get("vrf")),
@@ -226,6 +228,7 @@ def addresses(ports):
     for interface in ports:
         for item in interface["addresses"]:
             yield {**item, "device": interface["device"], "interface": interface["name"], "vrf": interface["vrf"],
+                   **({"vpn":interface["vpn"]} if "vpn" in interface else {}),
                    "dataset": interface["dataset"], "row": interface["row"], "sha256": interface["sha256"]}
 
 

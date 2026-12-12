@@ -1,0 +1,9 @@
+R -> routes received
+I -> routes installed
+S -> routes sent
+
+                         DOMAIN    SITE
+PEER             TYPE    ID        ID        STATE    UPTIME           R/I/S
+------------------------------------------------------------------------------
+203.0.113.100    vsmart  1         501       up       0:01:44:45       14/11/7
+203.0.113.101    vsmart  1         502       up       0:01:40:03       9/3/7

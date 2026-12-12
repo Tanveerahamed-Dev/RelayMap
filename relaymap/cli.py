@@ -7,7 +7,15 @@ import sys
 import warnings
 from pathlib import Path
 
-from . import __version__, collection_scope, decisions, scheduling, switching, timings
+from . import (
+    __version__,
+    collection_scope,
+    decisions,
+    scheduling,
+    switching,
+    timings,
+    vedge,
+)
 from .accounts import KEY, Login, close_logins, groups, uses_accounts
 from .analysis import compare, find, lookup
 from .catalog import COMMANDS
@@ -46,6 +54,7 @@ from .workspace import (
     build_routing_demo,
     build_scope_demo,
     build_switching_demo,
+    build_vedge_demo,
     build_wireless_demo,
     build_workspace,
 )
@@ -140,6 +149,14 @@ def _parser():
     routing = sub.add_parser("routing-demo", help="exercise two overlapping IPv4 routing scopes offline")
     routing.add_argument("--out", type=Path, required=True)
     routing.add_argument("--accounts",action="store_true",help="include example labels and login methods, still offline")
+    sub.add_parser("vedge-demo",help="inspect simulated Viptela peers and VPN-scoped neighbors").add_argument(
+        "--out",type=Path,required=True)
+    wan=sub.add_parser("vedge",help="replay vEdge interfaces, ARP, control connections and OMP peers")
+    wan.add_argument("run",type=Path)
+    wan.add_argument("--table",choices=vedge.TABLES)
+    wan.add_argument("--device",help="exact inventory name")
+    wan.add_argument("--vpn",help="one VPN ID, interface and ARP tables only")
+    wan.add_argument("--expected",help="separately retained snapshot SHA-256")
     wifi = sub.add_parser("wireless-demo", help="replay a simulated AireOS and wired campus offline")
     wifi.add_argument("--out", type=Path, required=True)
     wifi = sub.add_parser("wireless", help="inspect captured AireOS access points, WLANs and controller ports")
@@ -383,6 +400,18 @@ def _bound_source(devices,args,retained):
 
 
 def _execute(args):
+    if args.action=="vedge-demo":
+        return _summary(args.out,build_vedge_demo(args.out))
+    if args.action=="vedge":
+        if args.vpn is not None and args.table in ("control_connections","omp_peers"):
+            raise ValueError("a control table has no verified VPN key")
+        report=vedge.observations(verify(args.run,expected=args.expected),args.device,args.vpn)
+        if args.table:
+            for key in vedge.TABLES:
+                if key!=args.table:
+                    del report[key]
+        _print(report)
+        return 2 if not report["devices"] or report["counts"]["review"] else 0
     if args.action=="scope":
         if args.operation=="demo":
             return _summary(args.out,build_scope_demo(args.out))

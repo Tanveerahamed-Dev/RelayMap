@@ -1,5 +1,7 @@
 # Start a collection
 
+The [Viptela collector](vedge.md) has an explicit text profile and an offline example. For a listed non-seed, **vEdge ARP VPNs** enables ARP evidence only for the selected VPN IDs. Other checked evidence sources remain alternatives.
+
 To reduce an existing direct-device inventory, choose **Collection scope** and follow the [filter guide](collection-scope.md). The scope editor works offline and preserves your source inventory. Choose the saved JSON as the input to file import or live collection. Review the exclusions and selected command text before providing credentials.
 
 For an offline timeline, choose **Discovery history**. Start with the simulated runs or select a local folder of related snapshots. Select **Use snapshots** to reopen one verified run or compare two original captures. See [discovery history](history.md).

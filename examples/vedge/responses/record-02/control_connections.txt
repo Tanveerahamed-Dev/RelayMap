@@ -1,0 +1,7 @@
+                                                                                             PEER                                          PEER
+      PEER    PEER PEER            SITE       DOMAIN PEER                                    PRIV  PEER                                    PUB
+INDEX TYPE    PROT SYSTEM IP       ID         ID     PRIVATE IP                              PORT  PUBLIC IP                               PORT  ORGANIZATION            REMOTE COLOR     STATE UPTIME
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+0     vedge   dtls 203.0.113.11     101         1      192.0.2.11      12386  203.0.113.11     12386  Demo-Network  gold  up   0:02:01:04
+0     vedge   dtls 203.0.113.12     201         1      192.0.2.12      12386  203.0.113.12     12386  Demo-Network  silver  up   0:02:01:04
+0     vedge   dtls 203.0.113.13     301         1      192.0.2.13      12386  203.0.113.13     12386  Demo-Network  gold  up   0:02:01:04

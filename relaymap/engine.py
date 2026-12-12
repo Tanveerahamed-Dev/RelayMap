@@ -16,11 +16,13 @@ from . import (
     SWITCHING,
     TIMED,
     TREE_QUERIES,
+    VEDGE,
     __version__,
     collection_scope,
     scheduling,
     switch_tables,
     tree_scopes,
+    vedge_tables,
 )
 from .accounts import Bindings, close_logins, uses_accounts
 from .acquire import acquire, digest, status, timestamp, uncollected
@@ -574,6 +576,11 @@ def _validate_plan(plan):
             or not re.fullmatch("[0-9a-f]{32}", plan["id"])):
         raise ValueError("invalid snapshot plan")
     devices = collection_scope.bind(plan)
+    if schema!=3 or versions["relaymap"] not in VEDGE:
+        source=plan.get("collection_scope",{}).get("source",plan["inventory"])
+        if any(d["platform"]==vedge_tables.PROFILE or
+               any(vedge_tables.via(key) is not None for key in d.get("via",())) for d in source):
+            raise ValueError("vEdge observations require a compatible collector")
     if any(tree_scopes.selections(d.datasets) for d in devices):
         if schema!=3 or versions["relaymap"] not in TREE_QUERIES:
             raise ValueError("per-VLAN selections require a compatible collector")

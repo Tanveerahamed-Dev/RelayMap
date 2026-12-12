@@ -6,7 +6,7 @@ import re
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from . import tree_scopes
+from . import tree_scopes, vedge_tables
 from .accounts import DEFAULT, PASSWORD, groups
 from .catalog import COMMANDS, DEFAULT_DATASETS, command_for
 from .identification import VERSION_PROFILES, boundaries
@@ -269,10 +269,13 @@ def _rows(data) -> list[Device]:
             raise ValueError("invalid port or seed")
         via = row.get("via", [])
         if "via" in row and (seed or not isinstance(via, list) or not via or
-                             any(not isinstance(v, str) or v not in VIA and not name_of(v,VIA_PREFIX) for v in via)
+                             any(not isinstance(v, str) or v not in VIA and not name_of(v,VIA_PREFIX)
+                                 and not vedge_tables.via(v) for v in via)
                              or len(set(via)) != len(via)):
             raise ValueError("choose distinct evidence sources only for a non-seed")
         validate_scopes(via,prefix=VIA_PREFIX)
+        if sum(vedge_tables.via(k) is not None for k in via)>32:
+            raise ValueError("choose at most 32 vEdge VPN selectors")
         devices.append(Device(name,host,platform,tuple(datasets),port,seed,transport,paging,confirm,tuple(via),
                               row.get("account",DEFAULT),row.get("auth_method",PASSWORD),branches))
     groups(devices)

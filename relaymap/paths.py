@@ -98,7 +98,7 @@ def route_candidates(snapshot, source, destination, vrf=None, *, max_hops=16):
     owners = defaultdict(list)
     for device in devices.values():
         for item in addresses(interfaces(device)):
-            if item["family"] == 4:
+            if item["family"] == 4 and "vpn" not in item:
                 owners[item["address"]].append(item)
     work = deque([(source, vrf, [], ())])
     branches = []

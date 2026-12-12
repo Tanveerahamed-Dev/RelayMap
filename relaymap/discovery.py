@@ -3,6 +3,7 @@
 import ipaddress
 from collections import Counter
 
+from . import vedge_tables
 from .endpoint import _mac
 from .facts import observed, peers
 from .inventory import DEFAULT_VIA
@@ -40,7 +41,17 @@ def _evidence(device, enabled):
             rule = peer["protocol"].lower()
             if rule in enabled:
                 yield rule, peer["peer"], peer, None, None
-    if enabled & {"arp", "ipv6_neighbors"}:
+    if device.get("platform")==vedge_tables.PROFILE:
+        # An address can legitimately appear in many VPNs. An ordinary
+        # ARP selector does not establish the desired routing context.
+        if any(vedge_tables.via(key) is not None for key in enabled):
+            for row, ref in observed(device,"arp"):
+                rule=vedge_tables.VIA_PREFIX+row["vpn"]
+                mac=_mac(row["mac_address"])
+                if (rule in enabled and mac and mac!="00:00:00:00:00:00"
+                        and not int(mac[:2],16)&1):
+                    yield rule,row["ip_address"],ref,None,"ip_address"
+    elif enabled & {"arp", "ipv6_neighbors"}:
         for row, ref in observed(device, "arp", "ipv6_neighbors"):
             if ref["dataset"] not in enabled:
                 continue

@@ -1,0 +1,4 @@
+Cisco IOS Software, IOS-XE Software, Catalyst L3 Switch Software (CAT3K_CAA-UNIVERSALK9-M), Version 03.06.05E RELEASE SOFTWARE (fc1)
+floor-01 uptime is 28 weeks, 1 day, 7 hours, 54 minutes
+cisco WS-C3850-48U (MIPS) processor with 4194304K bytes of physical memory.
+Processor board ID SIMFLR00001

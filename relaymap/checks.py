@@ -8,7 +8,7 @@ from importlib.resources import files
 
 import textfsm
 
-from . import tree_scopes
+from . import tree_scopes, vedge_tables
 from .catalog import COMMANDS, template_files
 from .facts import inventory_facts, observed
 from .meraki_contract import DATASETS, FIELDS, PROFILE
@@ -40,6 +40,8 @@ def columns(platform, dataset):
     for name in template_files(platform, dataset):
         template = textfsm.TextFSM(io.StringIO((lib / name).read_text("utf-8")))
         names.extend(k.lower() for k in template.header)
+    if (platform,dataset)==(vedge_tables.PROFILE,"control_connections"):
+        names.extend(vedge_tables.EXTRA)
     return tuple(dict.fromkeys(names))
 
 

@@ -1,0 +1,8 @@
+                                                                                       PEER                                          PEER                                          CONTROLLER
+PEER    PEER PEER            SITE       DOMAIN PEER                                    PRIV  PEER                                    PUB                                           GROUP
+TYPE    PROT SYSTEM IP       ID         ID     PRIVATE IP                              PORT  PUBLIC IP                               PORT  LOCAL COLOR     PROXY STATE UPTIME      ID
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+vsmart  tls  203.0.113.100   501        1      192.0.2.100       23556  203.0.113.100     23556  mpls    No    up  0:01:45:21  0
+vsmart  tls  203.0.113.100   501        1      192.0.2.100       23556  203.0.113.100     23556  lte     Yes   up  0:01:44:55  0
+vsmart  tls  203.0.113.101   502        1      192.0.2.101       23556  203.0.113.101     23556  mpls    No    up  0:01:40:10  0
+vmanage tls  203.0.113.102   501        0      192.0.2.102       23556  203.0.113.102     23556  lte     Yes   up  0:01:41:20  0

@@ -14,6 +14,7 @@ from . import (
     scheduling,
     switching,
     timings,
+    vedge,
 )
 from .changes import changes
 from .checks import assurance, columns, evaluate, validate_rules
@@ -58,6 +59,9 @@ def _project(snapshot, checks):
     data.update(_select(snapshot, "schema original_source recovered_from"))
     if "collection_scope" in snapshot:
         data["collection_scope"]=collection_scope.decisions(snapshot)
+    wan=vedge.preview(snapshot)
+    if wan:
+        data["vedge"]=wan
     if snapshot.get("schema") == 3:
         data["discovery"] = snapshot.get("discovery", [])
     if "limits" in snapshot.get("settings",{}):
@@ -212,6 +216,22 @@ def workspace(snapshot, baseline=None, *, checks=None):
     if any("collection_scope" in item for item in payload["runs"]):
         script += "\n" + _asset("collection-scope.js")
         style += "\n" + _asset("collection-scope.css")
+    if any("vedge" in item for item in payload["runs"]):
+        # Keep VPN records visible without treating their addresses as owners
+        # of a next hop in an unrelated IPv4 routing instance.
+        for old,new in (
+            ("port:r.interface||r.port_id",
+             "vpn:d.platform==='cisco_viptela'?r.vpn:null,port:d.platform==='cisco_viptela'?r.name:r.interface||r.port_id"),
+            ("col('Routing instance','vrf'),inspectCol],arp,",
+             "col('Routing instance','vrf'),col('VPN','vpn'),inspectCol],arp,"),
+            ("for (const record of run.facts.addresses) {",
+             "for (const record of run.facts.addresses) { if (record.vpn!=null) continue;"),
+        ):
+            if script.count(old)!=1:
+                raise RuntimeError("unexpected vEdge endpoint or routing binding")
+            script=script.replace(old,new)
+        script+="\n"+_asset("vedge.js")
+        style+="\n"+_asset("vedge.css")
     if packed_size:
         initializer = "const payload = JSON.parse($('snapshot').textContent);"
         if script.count(initializer) != 1:

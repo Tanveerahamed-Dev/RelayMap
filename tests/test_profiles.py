@@ -109,9 +109,9 @@ def complete_s300(name, raw, expected):
 
 class Profiles(unittest.TestCase):
     def test_default_scope_and_no_catalog_collisions(self):
-        self.assertEqual(len(COMMANDS), 20)
-        self.assertEqual(sum(map(len, COMMANDS.values())), 200)
-        self.assertEqual(len(all_templates()), 205)
+        self.assertEqual(len(COMMANDS), 21)
+        self.assertEqual(sum(map(len, COMMANDS.values())), 204)
+        self.assertEqual(len(all_templates()), 209)
         for p, choices in COMMANDS.items():
             with self.subTest(platform=p):
                 self.assertEqual(len(choices), len(set(choices.values())))
@@ -236,7 +236,7 @@ def verify_all(repo, wire=False):
         selected.setdefault(pair, (raw, expected))
     checks.assertEqual(rejections, set(REFUSED))
     checks.assertEqual(wrapped, set(CONTINUATIONS))
-    checks.assertEqual((accepted, len(wrapped), refused, excerpts, crossed, len(selected)), (510, 2, 24, 5, 7757, 200))
+    checks.assertEqual((accepted, len(wrapped), refused, excerpts, crossed, len(selected)), (515, 2, 24, 5, 7772, 204))
     print(f"{accepted} full YAML matches, {len(wrapped)} full wrapped tables with verified suffixes, "
           f"{refused} expected refusals, {excerpts} separate excerpt checks.")
     print(f"{crossed} wrong dataset selections refused. {len(selected)} combinations. {len(all_templates())} templates.")

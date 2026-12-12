@@ -127,6 +127,24 @@ def build_identification_demo(out, *, stop=None, progress=None):
 
 
 @contextmanager
+def vedge_assets():
+    source=Path(getattr(sys,"_MEIPASS",Path(__file__).resolve().parents[1]))/"examples"/"vedge"
+    if source.is_dir():
+        yield source
+        return
+    with tempfile.TemporaryDirectory() as tmp:
+        copy_wheel_resources(Path(tmp),"relaymap_vedge",r"inventory\.json|responses/[\w-]+/[a-z_]+\.txt")
+        yield Path(tmp)
+
+
+def build_vedge_demo(out, *, stop=None, progress=None):
+    with vedge_assets() as assets:
+        devices=inventory(read_json(assets/"inventory.json"))
+        run(devices,Files(assets/"responses"),out,stop=stop,progress=progress)
+    return verify(out)
+
+
+@contextmanager
 def switching_assets():
     source = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1])) / "examples" / "switching"
     if source.is_dir():

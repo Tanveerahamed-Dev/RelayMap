@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "relaymap"
-version = "0.15.0"
+version = "0.16.0"
 description = "Evidence-backed network snapshot collection and offline replay"
 requires-python = ">=3.12"
 dependencies = ["paramiko==4.0.0", "cryptography==51.0.1", "ntc-templates==9.1.0", "textfsm==2.1.0"]
@@ -16,8 +16,8 @@ relaymap = "relaymap.cli:main"
 relaymap-desktop = "relaymap.desktop:main"
 
 [tool.setuptools]
-packages = ["relaymap", "relaymap_examples", "relaymap_lab", "relaymap_controller", "relaymap_routing", "relaymap_accounts", "relaymap_wireless", "relaymap_dashboard", "relaymap_identification", "relaymap_switching"]
-package-dir = {relaymap_examples = "examples/demo", relaymap_lab = "examples/lab", relaymap_controller = "examples/controller", relaymap_routing = "examples/routing", relaymap_accounts = "examples/accounts", relaymap_wireless = "examples/wireless", relaymap_dashboard = "examples/dashboard", relaymap_identification = "examples/identification", relaymap_switching = "examples/switching"}
+packages = ["relaymap", "relaymap_examples", "relaymap_lab", "relaymap_controller", "relaymap_routing", "relaymap_accounts", "relaymap_wireless", "relaymap_dashboard", "relaymap_identification", "relaymap_switching", "relaymap_vedge"]
+package-dir = {relaymap_examples = "examples/demo", relaymap_lab = "examples/lab", relaymap_controller = "examples/controller", relaymap_routing = "examples/routing", relaymap_accounts = "examples/accounts", relaymap_wireless = "examples/wireless", relaymap_dashboard = "examples/dashboard", relaymap_identification = "examples/identification", relaymap_switching = "examples/switching", relaymap_vedge = "examples/vedge"}
 
 [tool.setuptools.package-data]
 relaymap = ["ui/*.css", "ui/*.js", "ui/*.html"]
@@ -30,6 +30,7 @@ relaymap_wireless = ["inventory.json", "responses/*/*.txt", "*.md"]
 relaymap_dashboard = ["scope.json", "responses/*/*/*.json", "responses/*/*/*/*.json", "responses/*/stacks/*/*/*.json", "*.md"]
 relaymap_identification = ["inventory.json", "responses/*/*.txt", "*.md"]
 relaymap_switching = ["inventory.json", "responses/*/*.txt", "*.md", "per-vlan/inventory.json", "per-vlan/responses/*/*.txt", "per-vlan/*.md"]
+relaymap_vedge = ["inventory.json", "responses/*/*.txt", "*.md"]
 
 [tool.setuptools.data-files]
 "share/relaymap/ntc-templates" = ["third_party/ntc-templates/LICENSE", "third_party/ntc-templates/NOTICE"]

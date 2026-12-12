@@ -24,6 +24,7 @@ inventory*.json
 !examples/identification/inventory.json
 !examples/switching/inventory.json
 !examples/switching/per-vlan/inventory.json
+!examples/vedge/inventory.json
 *.ppk
 *.p12
 *.pfx

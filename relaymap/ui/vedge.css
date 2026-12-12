@@ -1,0 +1,33 @@
+.wanTabs,.wanTools,.wanActions,.wanOwner,.wanColors{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.wanTabs{gap:4px;padding-bottom:14px}
+.wanTab{font-size:13px;font-weight:600;color:#3b5269;padding:8px 11px;border:1px solid transparent;border-radius:8px}
+.wanTab[aria-pressed=true]{color:#07665a;background:var(--sea-bg);border-color:#b4ded5}
+.wanTab:hover{border-color:#b8d0db}
+.wanTools{margin-left:auto}
+.wanTools .field{min-width:0}
+.wanTools select{max-width:200px}
+.wanHighlight{display:grid;grid-template-columns:minmax(150px,1fr) minmax(160px,1fr) minmax(180px,1.4fr) minmax(145px,1fr);gap:14px;
+ padding:17px 22px;border-radius:12px;border:1px solid #c4e0e1;background:#f3fcfb;margin-bottom:18px;align-items:center;overflow-wrap:anywhere}
+.wanOwner>svg{color:#11785f}
+.wanOwner button,.wanPeer button,.wanHighlight .mono{font-size:15px;font-weight:650}
+.wanPeer{display:grid;gap:3px}
+.wanColors .link{color:#045e53;background:white;border:1px solid #b7ded4;border-radius:8px;padding:8px 12px;font-size:12px}
+.wanActions{gap:16px;margin-bottom:12px}
+.wanRef{display:grid;gap:7px;padding:12px 14px;background:#f0f6f9;border-radius:8px;margin:8px 0}
+.wanRef .hash{margin:0;font-size:11px;overflow-wrap:anywhere}
+[data-view=vedge] td .badge{white-space:nowrap}
+@media(max-width:1180px){
+ .wanHighlight{grid-template-columns:1fr 1fr}
+ .wanTools{margin-left:4px}
+}
+@media(max-width:620px){
+ .wanHighlight{grid-template-columns:1fr 1fr;padding:14px;gap:13px 8px}
+ .wanOwner>svg{display:none}
+ .wanColors{grid-column:1/-1}
+ .wanHighlight>.stack{grid-column:1/-1}
+ .wanTab{font-size:12px;padding:6px 8px}
+ .wanTools{width:100%;margin:7px 0 0}
+ .wanTools .field{flex:1 1 90px}
+ .wanTools select{max-width:100%;width:100%}
+ .wanOwner button,.wanPeer button{font-size:13px}
+}

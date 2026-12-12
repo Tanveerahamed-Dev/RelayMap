@@ -1,0 +1,10 @@
+R -> routes received
+I -> routes installed
+S -> routes sent
+
+                         DOMAIN    OVERLAY   SITE
+PEER             TYPE    ID        ID        ID        STATE    UPTIME           R/I/S
+------------------------------------------------------------------------------------------
+203.0.113.11     vedge   1         1         101       up       0:02:00:00       22/12/61
+203.0.113.12     vedge   1         1         202       up       0:02:00:00       4/0/68
+203.0.113.14     vedge   1         1         401       up       0:02:00:00       10/4/62

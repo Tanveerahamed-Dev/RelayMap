@@ -29,6 +29,7 @@ def check_desktop():
     from relaymap.scheduling import summary
     from relaymap.switching import Switching
     from relaymap.timings import summarize
+    from relaymap.vedge import observations as vedge_report
     from relaymap.wireless import wireless_facts
     from relaymap.workspace import (
         build_identification_demo,
@@ -36,6 +37,7 @@ def check_desktop():
         build_routing_demo,
         build_scope_demo,
         build_switching_demo,
+        build_vedge_demo,
         build_wireless_demo,
         controller_assets,
         dashboard_assets,
@@ -102,6 +104,13 @@ def check_desktop():
                     or sum(r["relation"]=="subnet_candidate" for r in tables["static_routes"])!=3):
                 raise RuntimeError("Unexpected network and stack observations")
             scoped=build_routing_demo(Path(destination)/"routing")
+            wan=build_vedge_demo(Path(destination)/"vedge")
+            observations_wan=vedge_report(wan)
+            if (observations_wan["counts"]!={"interfaces":6,"arp":6,"control_connections":7,
+                                             "omp_peers":5,"coverage":8,"review":3}
+                    or observations_wan["omp_peers"][0]["related_count"]!=2
+                    or [d["depth"] for d in wan["devices"]]!=[0,0,1,None]):
+                raise RuntimeError("Unexpected Viptela peer or neighbor decisions")
             limited=build_scope_demo(Path(destination)/"filtered")
             from relaymap.collection_scope import decisions as scope_decisions
             report=scope_decisions(limited)

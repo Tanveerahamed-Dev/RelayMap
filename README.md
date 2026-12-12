@@ -1,10 +1,12 @@
 # RelayMap
 
-Collect a network snapshot from a defined inventory, inspect the evidence behind each table, and compare two runs offline. The collector supports 200 fixed platform and dataset combinations across 20 device profiles, [named VRF routes](docs/routing-scopes.md) on three profiles and 16 [Meraki Dashboard GET operations](docs/meraki.md). Device sessions use SSH or [Nexus NX-API and Arista eAPI over HTTPS](docs/vendor-api.md).
+Collect a network snapshot from a defined inventory, inspect the evidence behind each table, and compare two runs offline. The collector supports 204 fixed platform and dataset combinations across 21 device profiles, [named VRF routes](docs/routing-scopes.md) on three profiles and 16 [Meraki Dashboard GET operations](docs/meraki.md). Device sessions use SSH or [Nexus NX-API and Arista eAPI over HTTPS](docs/vendor-api.md).
 
 **Status** — Independent implementation. Tested with local SSH and TLS simulators and pinned public parser fixtures. Physical-device compatibility, production scale and full IP Fabric parity remain unverified. The offline demo needs no appliance, credentials or production data.
 
-**New in 0.15** — [Filter an inventory](docs/collection-scope.md) before choosing credentials. Reduce the device list and selected datasets, inspect removed commands, and save a separate plan. Existing site and account limits still apply.
+**New in 0.16** — [Review Cisco vEdge observations](docs/vedge.md) for interfaces, ARP, control connections and OMP. Trace a VPN-specific discovery decision back to its original response.
+
+[Filter an inventory](docs/collection-scope.md) before choosing credentials. Reduce the device list and selected datasets, inspect removed commands, and save a separate plan. Existing site and account limits still apply.
 
 [Select individual spanning-tree VLANs](docs/vlan-queries.md) for Cisco IOS and NX-OS. Each request requires one active row in the device's VLAN list. Review the reason for every withheld query.
 
@@ -15,6 +17,20 @@ Collect a network snapshot from a defined inventory, inspect the evidence behind
 **Automatic identification** rejects known mixed or duplicated version sections before follow-up commands. Use the [identification guide](docs/sessions.md#optional-platform-identification) to review the default scope and limitations. Builds before 0.11 can accept some joined version responses.
 
 [Review history](docs/history.md) · [Refresh selected devices](docs/refresh.md) · [Assign account groups](docs/accounts.md) · [Follow discovery](docs/discovery.md) · [Recover interrupted work](docs/recovery.md) · [Inspect large tables](docs/large-tables.md)
+
+## Explore SD-WAN evidence
+
+Under **Routing demo**, enable **Explore vEdge control connections and VPNs** and run the example. Open **SD-WAN**. Follow the two transport records for one OMP peer, inspect the site conflict, then compare the two VPNs that report `198.51.100.55`.
+
+```powershell
+uv run --locked relaymap vedge-demo --out runs/vedge
+uv run --locked relaymap vedge runs/vedge --device branch-01 --vpn 10 --table arp
+Invoke-Item -LiteralPath .\runs\vedge\report.html
+```
+
+The [example](examples/vedge/README.md) contains one deliberately unobserved device. The overall demo returns 2. The filtered VPN 10 query returns 0.
+
+![SD-WAN control records, site conflict and per-peer route counts](docs/vedge.png)
 
 ## Review collection scope
 
