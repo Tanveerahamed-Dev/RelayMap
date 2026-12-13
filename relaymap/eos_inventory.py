@@ -89,6 +89,23 @@ _PORT_TYPES = (
     (*_KIND, "Cpu", "SwitchManagement"),
     ("Management", "Switched", "Unconnected", "SwitchedBootstrap"),
 )
+_PORT_LABELS = {item for group in _PORT_TYPES for item in group}
+
+
+def port_summary(row):
+    """Return a published port count, never a part number or slot identity."""
+    label, count = row.get("descr"), row.get("port")
+    if (
+        isinstance(label, str)
+        and label.strip() in _PORT_LABELS
+        and isinstance(count, str)
+        and re.fullmatch(r"[0-9]{1,5}", count)
+        and all(row.get(k) == "" for k in ("sn", "pid", "vid"))
+    ):
+        return label.strip(), int(count)
+    return None
+
+
 _TOKEN = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.+-]*")
 _POSITION = re.compile(r"[1-9][0-9]{0,4}")
 _DATE_COLUMNS = ("HW Version", "Serial Number", "Mfg Date", "Epoch")

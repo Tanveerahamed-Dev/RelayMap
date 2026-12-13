@@ -3,6 +3,7 @@
 import ipaddress
 from collections import defaultdict
 
+from .eos_inventory import port_summary
 from .meraki_contract import PROFILE
 
 # Each tuple lists the actual NTC columns for observed host name, software,
@@ -197,6 +198,9 @@ def components(device):
             yield {**ref, "label":"Member "+row["member_id"],"part":row["model"],
                    "serials":[] if "..." in serial else _serials(serial)}
     for row, ref in observed(device, "inventory", "modules", "stack", "assigned"):
+        if device["platform"]=="arista_eos" and ref["dataset"]=="inventory" and port_summary(row):
+            # Counts by type remain in the native table. They are not hardware slots.
+            continue
         if device["platform"]=="hp_comware":
             label=" ".join(_strings(row.get("slot_type"))+_strings(row.get("slot_id"))) or None
             yield {**ref,"label":label,"part":_label(row.get("device_name")),"serials":_serials(row.get("device_serial_number"))}
