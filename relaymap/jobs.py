@@ -198,6 +198,8 @@ def inspect_result(root, name, key, *, offset=0, limit=100, raw_out=None):
         routing_limit = for_result(snap, device, key)
         if "ipv4_context" in result:
             result={**result,"ipv4_context":result["ipv4_context"][offset:end]}
+        if "cdp_context" in result:
+            result = {**result, "cdp_context": result["cdp_context"][offset:end]}
         proof = result.get("forwarding_proof")
         if proof and "starred" in proof:
             from .forwarding import marked

@@ -42,6 +42,30 @@ The [pinned template](https://github.com/networktocode/ntc-templates/blob/e60dae
 
 **Replaying older evidence.** A saved report, paged route index, parser outcome or earlier discovery round may disagree with the corrected interpretation. Strict verification stops on that difference. Keep the original folder and digest. Check the original evidence with the matching collector version and import the original responses into a separate folder to review the new decisions.
 
+## Cisco IOS and IOS XE CDP addresses
+
+Open **Neighbors → Inspect** and compare **Management IPv4** with **mgmt_address (entry)**. Cisco documents the entry list as the neighbor’s network addresses in [Table 3-23](https://www.cisco.com/c/en/us/td/docs/switches/lan/catalyst4500/XE3-10-0E/command/reference/xe-310-cmd/show1.html). The [NTC IOS parser](https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/ntc_templates/templates/cisco_ios_show_cdp_neighbors_detail.textfsm#L9-L24) obtains its `mgmt_address` column from that entry list. Rows two and three of [this public sample](https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/tests/cisco_ios/show_cdp_neighbors_detail/cisco_ios_show_cdp_neighbors_detail.raw#L23-L56) contain entry IPs and empty management sections.
+
+RelayMap preserves the parser columns. It separately reads the explicit management section and checks the neighbor ID and port pair against the corresponding row. The [Cisco Genie parser](https://github.com/CiscoTestAutomation/genieparser/blob/909afaccc19c9bcfd02de49d6fafd2e831a9631f/src/genie/libs/parser/iosxe/show_cdp.py#L308-L319) also distinguishes these headings. RelayMap’s local `cdp_context` entries record the state, IPv4 observation and one-based line references. Review the saved response and its SHA-256 when these values differ.
+
+| Observation in this IOS CDP row | Effect on eligible collection |
+| --- | --- |
+| One explicit management IPv4 address in a recognized layout | Only that address can qualify a listed target, even when the entry IP differs. The normal address and name checks still apply. |
+| Entry IP alone or empty management section | The neighbor stays visible. Its entry address cannot trigger collection. A unique exact name can still explain a topology match. |
+| Multiple addresses, IPv6 management, conflicting record boundaries or an unsupported management layout | The row supplies no management candidate. A separately verified observation can still qualify a target. |
+
+Other profiles and LLDP keep their existing readers. Earlier IOS CDP recordings can replay only when their original address decisions agree with independently reconstructed evidence on every accepted row. A mismatch stops replay. Preserve the original files and import a copy with the corrected reader into a new destination. Recheck any conditional devices that are now missing.
+
+### Verify the distinction offline
+
+The [independent check](../tests/verify_ios_cdp_sources.py) reads static [NTC examples](https://github.com/networktocode/ntc-templates/tree/e60dae39a28d148253e751176bd3ff15e35bfd56/tests/cisco_ios/show_cdp_neighbors_detail) and [Genie examples](https://github.com/CiscoTestAutomation/genieparser/tree/909afaccc19c9bcfd02de49d6fafd2e831a9631f/src/genie/libs/parser/iosxe/tests/ShowCdpNeighborsDetail/cli/equal) from the linked revisions. It checks 24 Git blobs and reads expected dictionaries as literals without importing the upstream test modules. Supply the original bytes with line endings preserved. Run in a RelayMap source checkout with PyYAML available.
+
+```powershell
+uv run --locked --with PyYAML==6.0.3 python -m tests.verify_ios_cdp_sources --ntc ..\ntc-templates\tests\cisco_ios\show_cdp_neighbors_detail --genie ..\genieparser\src\genie\libs\parser\iosxe\tests\ShowCdpNeighborsDetail\cli\equal
+```
+
+Both NTC files and nine of the ten unparameterized Genie files parsed. Among 21 accepted rows, 19 had a native entry IPv4 value and 11 had explicit management IPv4 evidence. In the offline inventory trial the eight entry-only observations were withheld. The [five-neighbor example](https://github.com/CiscoTestAutomation/genieparser/blob/909afaccc19c9bcfd02de49d6fafd2e831a9631f/src/genie/libs/parser/iosxe/tests/ShowCdpNeighborsDetail/cli/equal/device_output_11_output.txt) was rejected as ambiguous. These checks use public fixtures. Physical-device behavior remains unverified.
+
 ## Reproduce offline
 
 ```powershell

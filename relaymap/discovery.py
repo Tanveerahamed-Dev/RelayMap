@@ -3,7 +3,7 @@
 import ipaddress
 from collections import Counter
 
-from . import routeros_tables, vedge_tables, xr_tables
+from . import ios_cdp, routeros_tables, vedge_tables, xr_tables
 from .endpoint import _mac
 from .facts import observed, peers
 from .inventory import DEFAULT_VIA
@@ -36,8 +36,17 @@ def _evidence(device, enabled):
             if address:
                 yield routeros_tables.VIA,address,ref,row["identity"],column
     if enabled & {"lldp", "cdp"}:
+        ios = device.get("platform") == ios_cdp.PROFILE
+        tables = [t for t in device["results"] if t["dataset"] == ios_cdp.DATASET] if ios else ()
         for row, ref in observed(device, "lldp", "cdp"):
             name = row.get("neighbor_name") or row.get("neighbor")
+            if ios and ref["dataset"] == ios_cdp.DATASET:
+                if len(tables) != 1:
+                    continue
+                address, column = ios_cdp.management(tables[0], ref["row"])
+                if address:
+                    yield ref["dataset"], address, ref, name, column
+                continue
             for column in ("mgmt_address", "management_ip", "management_ipv6"):
                 if row.get(column):
                     yield ref["dataset"], row[column], ref, name, column

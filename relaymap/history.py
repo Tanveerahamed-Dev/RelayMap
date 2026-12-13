@@ -137,6 +137,9 @@ def _table(t):
     if "ipv4_context" in t:
         from .ios_ip import annotated
         values = annotated(t)
+    if "cdp_context" in t:
+        from .ios_cdp import history_rows
+        values = history_rows(t)
     if "starred" in t.get("forwarding_proof",{}):
         from .forwarding import marked_records
         values = marked_records(t)

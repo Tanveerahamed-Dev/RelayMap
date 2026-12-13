@@ -137,6 +137,8 @@ def _project(snapshot, checks):
         if "controller" in data:
             device.update(_select(original, "networkId organizationId"))
         for raw, result in zip(original["results"], device["results"], strict=True):
+            if "cdp_context" in raw:
+                result["cdp_context"] = raw["cdp_context"]
             if "ipv4_context" in raw:
                 result["ipv4_context"]=raw["ipv4_context"]
             if "forwarding_proof" in raw:
@@ -474,6 +476,24 @@ def workspace(snapshot, baseline=None, *, checks=None, reference=None):
             script=script.replace(old,new)
         script+="\n"+_asset("ip-interfaces.js")
         style+="\n"+_asset("ip-interfaces.css")
+    if any("cdp_context" in r for s in payload["runs"] for d in s["devices"] for r in d["results"]):
+        bindings = {
+            "if (result.api) panel.append(": (
+                "const cdpRoles=result.cdp_context?cdpEvidence(panel,result):null;\n"
+                "    if (result.api) panel.append("),
+            "result.rows.filter(r=>!filter.value||Object.values(r).some(match))": (
+                "result.rows.filter(r=>!filter.value||Object.values(r).some(match)"
+                "||cdpRoles&&Object.values(cdpRoles.get(r)).some(match))"),
+            "grid(list,bar,fields.map(k=>col(k,k)),items);": (
+                "grid(list,bar,cdpRoles?cdpColumns(fields,cdpRoles):fields.map(k=>col(k,k)),items);"),
+            "body.append(inspectBoth);": (
+                "body.append(inspectBoth);\n  if(r.cdp_address_changes)cdpChange(body,r);"),
+        }
+        for old, new in bindings.items():
+            if script.count(old) != 1:
+                raise RuntimeError("unexpected IOS CDP report template")
+            script = script.replace(old, new)
+        script += "\n" + _asset("ios-cdp.js")
     if packed_size:
         initializer = "const payload = JSON.parse($('snapshot').textContent);"
         if script.count(initializer) != 1:

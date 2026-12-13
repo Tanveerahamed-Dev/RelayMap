@@ -34,6 +34,7 @@ from . import (
     activity,
     collection_scope,
     forwarding_tables,
+    ios_cdp,
     ios_ip,
     junos_tables,
     routeros_tables,
@@ -808,6 +809,8 @@ def _reconstruct(root, plan, require_all):
                 if digest(body) != result["sha256"]:
                     raise ValueError("response digest mismatch")
                 rows, error = _interpret(device, key, body)
+                if not error and device.platform == ios_cdp.PROFILE and key == ios_cdp.DATASET:
+                    rows = ios_cdp.legacy(body, rows)
                 if result["error"] != error or result["status"] != ("failed" if error else "ok"):
                     raise ValueError("parse status changed")
             else:

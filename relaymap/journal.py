@@ -6,9 +6,11 @@ from datetime import datetime
 
 from . import (
     BRANCHED,
+    CDP_ADDRESS,
     SSH_READS,
     TIMED,
     forwarding_tables,
+    ios_cdp,
     ios_ip,
     seed_history,
     ssh_response,
@@ -152,6 +154,9 @@ def reconstruct(raw, i, device, plan, record):
             fields.add("processing")
         if row["status"]=="ok" and effective==ios_ip.PROFILE and key==ios_ip.IP:
             fields.add("ipv4_context")
+        cdp = row["status"] == "ok" and effective == ios_cdp.PROFILE and key == ios_cdp.DATASET
+        if cdp and plan["versions"]["relaymap"] in CDP_ADDRESS and (not inherited or "cdp_context" in row):
+            fields.add("cdp_context")
         if row["sha256"] is not None and forwarding_tables.has(effective,key):
             fields.add("forwarding_proof")
         if row["status"] == "ok" and xr_tables.is_route(effective, key):
@@ -224,6 +229,13 @@ def reconstruct(raw, i, device, plan, record):
                 processing_us+=sum(detail[name] for name in ("capture_us","parse_us","table_us"))
             decision={}
             effective, rows, error = interpret(device, effective, key, body,decision,guard=guard)
+            if cdp and not error:
+                if "cdp_context" in row:
+                    require(json.dumps(row["cdp_context"], sort_keys=True) ==
+                            json.dumps(ios_cdp.context(body, rows), sort_keys=True),
+                            "IOS CDP management evidence differs from the response")
+                else:
+                    rows = ios_cdp.legacy(body, rows)
             if "ipv4_context" in row:
                 require(not error and row["ipv4_context"]==ios_ip.context(body),
                         "interface context differs from the response")
