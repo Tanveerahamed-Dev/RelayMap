@@ -18,6 +18,7 @@ from . import (
     batch_desktop,
     catalyst_desktop,
     collection_scope,
+    gap_desktop,
     history,
     history_dialog,
     limits_dialog,
@@ -94,6 +95,7 @@ LIMIT_DEMO = "Route limits demo"
 ACCESS_DEMO = "Cisco access demo"
 CHASSIS_DEMO = "Junos chassis demo"
 FORWARDING_DEMO = "Forwarding demo"
+GAPS=gap_desktop.NAME
 BATCH=batch_desktop.NAME
 SOURCES = "Command sources"
 WIRELESS_DEMO = "Wireless campus"
@@ -113,6 +115,7 @@ SEED_DEMO = "Historical seeds example"
 HISTORY="Discovery history"
 HISTORY_PICK="Use verified snapshots"
 MODES = {
+    GAPS:(gap_desktop.TEXT[gap_desktop.DEMO],gap_desktop.ACTION[gap_desktop.DEMO]),
     BATCH:(batch_desktop.TEXT[batch_desktop.DEMO],batch_desktop.ACTION[batch_desktop.DEMO]),
     FORWARDING_DEMO: ("Compare the routing and forwarding entries for a simulated Cisco network. One shortened table is deliberately held out.", "Run example"),
     CHASSIS_DEMO: ("Compare three simulated Junos members and six ports. Two pairs agree. Inspect the separate pair of software records in Chassis.", "Run example"),
@@ -392,6 +395,8 @@ def preview(plan):
             lines.append("    Session setup • " + plan_entry["session_setup"])
             if device.platform == "juniper_junos":
                 lines.append("    Junos also disables restart-on-upgrade for this session.")
+        if device.require_vlan_layout:
+            lines.append("    Preserve the original VLAN and applicable switchport display checks.")
         if device.confirm_platform:
             lines.append("    Stop after the first command unless the profile is confirmed.")
         conditions=plan_entry.get("requires_observed_vrf",{})
@@ -434,6 +439,9 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
         events.put(("comparison",(folder,summary["paired"],summary["inventory"],summary["review"])))
     temp = None
     try:
+        if existing is None and plan is None and request[0]==GAPS:
+            gap_desktop.process(events,stop,request[1],_output)
+            return
         if existing is None and plan is None and request[0]==BATCH:
             batch_desktop.process(events,stop,request,credentials,_output)
             return
@@ -916,7 +924,7 @@ class Desktop:
         tk.Label(rail, text="RelayMap", font=("Segoe UI", 20, "bold"), fg="white",
                  bg=NAVY, padx=9).pack(anchor="w", pady=(0, 6))
         self.tabs = {}
-        for label, actions in (("EXPLORE", (DEMO, LAB, ROUTING_DEMO, LIMIT_DEMO, ACCESS_DEMO, CHASSIS_DEMO, FORWARDING_DEMO, MERAKI_DEMO)), ("DEVICES", (BATCH,SOURCES,LIVE, RAW, TOOLKIT,SCOPE)),
+        for label, actions in (("EXPLORE", (DEMO, LAB, ROUTING_DEMO, LIMIT_DEMO, ACCESS_DEMO, CHASSIS_DEMO, FORWARDING_DEMO, MERAKI_DEMO)), ("DEVICES", (BATCH,GAPS,SOURCES,LIVE, RAW, TOOLKIT,SCOPE)),
                                ("CONTROLLERS", (MERAKI_LIVE, MERAKI_FILES,MANAGER,CATALYST,APIC)),
                                ("ANALYZE", (HISTORY, ANALYZE, RECOVER))):
             tk.Label(rail, text=label, bg=NAVY, fg="#aec7d1", padx=10,
@@ -990,7 +998,8 @@ class Desktop:
                                                          "catalyst_scope","catalyst_folder","catalyst_ca",
                                                          "apic_scope","apic_file","apic_folder","apic_ca",
                                                            "ref_inventory","ref_files","site_plan","site_returns","source_plan",
-                                                           "batch_plan","batch_folder","batch_parent","batch_previous","batch_digest","batch_approval")}
+                                                           "batch_plan","batch_folder","batch_parent","batch_previous","batch_digest","batch_approval",
+                                                           "gap_input","gap_prior","gap_original","gap_plan","gap_receipt","gap_view","gap_final","gap_new","gap_current")}
         self.values["out"].set(str(Path.home()))
         self.ref_files=()
         self.comparison_kind=tk.StringVar(root,PAIR)
@@ -1000,6 +1009,10 @@ class Desktop:
                                               values=(PAIR,REFERENCE,REFERENCE_DEMO,*SITE_VIEWS),state="readonly",width=36)
         self.comparison_picker.grid(row=3,column=1,columnspan=2,sticky="ew",pady=6)
         self.comparison_picker.bind("<<ComboboxSelected>>",lambda _:self.select(ANALYZE))
+        self.gap_kind=tk.StringVar(root,gap_desktop.DEMO)
+        self.gap_picker=ttk.Combobox(frame,textvariable=self.gap_kind,values=gap_desktop.OPTIONS,state="readonly",width=34)
+        self.gap_picker.grid(row=3,column=1,columnspan=2,sticky="ew",pady=6)
+        self.gap_picker.bind("<<ComboboxSelected>>",lambda _:self.select(GAPS))
         self.batch_kind=tk.StringVar(root,batch_desktop.DEMO)
         self.batch_picker=ttk.Combobox(frame,textvariable=self.batch_kind,values=batch_desktop.OPTIONS,state="readonly",width=34)
         self.batch_picker.grid(row=3,column=1,columnspan=2,sticky="ew",pady=6)
@@ -1434,6 +1447,17 @@ class Desktop:
             entries=batch_desktop.entries(selected)
         else:
             self.batch_picker.grid_remove()
+        if mode==GAPS:
+            self.manager_label.grid()
+            self.gap_picker.grid()
+            selected=self.gap_kind.get()
+            self.info.configure(text=gap_desktop.TEXT[selected])
+            self.action.configure(text=gap_desktop.ACTION[selected])
+            self.edit.configure(text="Choose inventory…")
+            self.tip.configure(text="Review missing tables offline. Load a verified job separately to use the device collector.")
+            entries=gap_desktop.entries(selected)
+        else:
+            self.gap_picker.grid_remove()
         if mode==SOURCES:
             entries=[("source_plan","Plan (optional)"),(None,""),(None,""),(None,""),("out","Save under")]
             self.tip.configure(text="Use an inventory, site job, batch or controller scope. Reports show selected VRF and VLAN values. Keep plan reports private.")
@@ -1449,15 +1473,21 @@ class Desktop:
             label, entry, button = widgets
             label.configure(text=title)
             entry.configure(textvariable=self.values[key],
-                            state="normal" if key in {"ca", "before", "rules", "resume", "scope","manager_ca","catalyst_ca","apic_ca","batch_digest","batch_approval"} else "readonly")
+                            state="normal" if key in {"ca", "before", "rules", "resume", "scope","manager_ca","catalyst_ca","apic_ca","batch_digest","batch_approval",*gap_desktop.DIGESTS} else "readonly")
             button.configure(text="Clear files" if key=="ref_files" and self.ref_files else "Browse…",
                              command=lambda k=key: self.pick(k))
             if key=="source_plan" and self.values[key].get():
                 button.configure(text="Clear plan")
-            if key in ("batch_digest","batch_approval"):
+            if key in ("batch_digest","batch_approval",*gap_desktop.DIGESTS):
                 button.configure(text="Clear",command=lambda k=key:self.values[k].set(""))
 
     def edit_devices(self):
+        if self.mode==GAPS:
+            self.pick("gap_input")
+            if self.values["gap_input"].get():
+                self.gap_kind.set(gap_desktop.BUILD)
+                self.select(GAPS)
+            return
         if self.mode==BATCH:
             plan=batch_desktop.build(self.root)
             if plan:
@@ -1530,12 +1560,14 @@ class Desktop:
             self.select(ANALYZE)
             return
         if key in ("inventory", LIVE, "ca", "rules", "scope","manager_scope","manager_file","manager_ca","ref_inventory","batch_plan",
-                   "catalyst_scope","catalyst_ca","apic_scope","apic_file","apic_ca"):
+                   "catalyst_scope","catalyst_ca","apic_scope","apic_file","apic_ca","gap_input"):
             path = filedialog.askopenfilename(parent=self.root)
         else:
             path = filedialog.askdirectory(parent=self.root, mustexist=True)
         if path:
             self.values[key].set(path)
+            if key in gap_desktop.CLEARS:
+                self.values[gap_desktop.CLEARS[key]].set("")
             if key=="batch_folder":
                 self.values["batch_digest"].set("")
                 self.values["batch_approval"].set("")
@@ -1662,6 +1694,12 @@ class Desktop:
         if self.mode==SCOPE and not self.scope_example.get() and existing is None and history_request is None:
             self.edit_filters()
             return
+        gap_request=None
+        if self.mode==GAPS and existing is None:
+            gap_request=gap_desktop.request(self)
+            if gap_request is None:
+                self.status.configure(text="Cancelled. No job loaded.")
+                return
         site_request=None
         if self.mode==ANALYZE and existing is None and self.comparison_kind.get() in SITE_VIEWS:
             method=self.comparison_kind.get()
@@ -1688,6 +1726,7 @@ class Desktop:
         self.apic_picker.configure(state="disabled")
         self.comparison_picker.configure(state="disabled")
         self.batch_picker.configure(state="disabled")
+        self.gap_picker.configure(state="disabled")
         self.seed_button.configure(state="disabled")
         self.ssh_button.configure(state="disabled")
         self.seed_example.configure(state="disabled")
@@ -1711,7 +1750,9 @@ class Desktop:
             request=(*request[:7],self.limits.get(self.mode),self.seeds[self.mode])
         if self.mode==LIVE and self.ssh_policy:
             request=(*request,*(None for _ in range(9-len(request))),self.ssh_policy)
-        if site_request:
+        if gap_request:
+            request=(GAPS,gap_request)
+        elif site_request:
             request=site_request
         elif seed_demo:
             request=(SEED_DEMO,"","",self.values["out"].get())
@@ -1846,6 +1887,8 @@ class Desktop:
         self.activity_tick()
         while not self.events.empty():
             kind, data = self.events.get_nowait()
+            if kind in ("gap_pick","gap_ready","gap_done"):
+                return gap_desktop.event(self,kind,data)
             if kind=="batch_progress":
                 number,stage,done,processed,accepted,frame=data
                 if frame.run:
@@ -2107,6 +2150,9 @@ class Desktop:
         self.apic_picker.configure(state="readonly")
         self.comparison_picker.configure(state="readonly")
         self.batch_picker.configure(state="readonly")
+        self.gap_picker.configure(state="readonly")
+        if self.mode==GAPS:
+            self.action.configure(text=gap_desktop.ACTION[self.gap_kind.get()])
         if self.mode==BATCH:
             self.action.configure(text=batch_desktop.ACTION[self.batch_kind.get()])
         self.seed_button.configure(state="normal")

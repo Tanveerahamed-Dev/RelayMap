@@ -65,9 +65,10 @@ def interpret(device, platform, key, body, decision=None, guard=None):
             reason=seed_history.version_error(platform,body,rows,guard)
             if reason:
                 return platform, [], reason
-        if key=="vlans" and tree_scopes.selections(device.datasets):
+        check_layout=device.require_vlan_layout or tree_scopes.selections(device.datasets)
+        if key=="vlans" and check_layout:
             tree_scopes.validate_list(body,rows)
-        if platform=="cisco_nxos" and key=="switchports" and tree_scopes.selections(device.datasets):
+        if platform=="cisco_nxos" and key=="switchports" and check_layout:
             tree_scopes.validate_nexus_ports(body,rows)
     except ValueError as exc:
         code = str(exc)

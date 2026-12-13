@@ -5,7 +5,13 @@ import io
 import json
 from pathlib import Path
 
-from . import collection_scope, route_limit_dialog, route_limits, vedge_tables
+from . import (
+    collection_scope,
+    route_limit_dialog,
+    route_limits,
+    tree_scopes,
+    vedge_tables,
+)
 from .accounts import DEFAULT, METHODS, PASSWORD
 from .catalog import COMMANDS, DEFAULT_DATASETS, profile_commands
 from .identification import VERSION_PROFILES
@@ -29,7 +35,7 @@ from .tree_scopes import selections, tag
 
 REQUIRED = {"name", "host", "platform"}
 OPTIONAL = {"transport", "port", "seed", "disable_paging", "confirm_platform", "datasets", "via",
-            "account","auth_method","branches","route_limits"}
+            "account","auth_method","branches","route_limits","require_vlan_layout"}
 
 
 def read_inventory(path, *, scope_sha256=None):
@@ -53,7 +59,7 @@ def read_inventory(path, *, scope_sha256=None):
             if None in row or None in row.values() or index > 4097:
                 raise ValueError("invalid CSV record or too many devices")
             record = {k: v.strip() for k, v in row.items() if v.strip()}
-            for key in ("seed", "disable_paging", "confirm_platform"):
+            for key in ("seed", "disable_paging", "confirm_platform","require_vlan_layout"):
                 if key in record:
                     if record[key].lower() not in {"true", "false"}:
                         raise ValueError(f"CSV row {index} needs a true or false value")
@@ -443,6 +449,9 @@ def edit_inventory(parent, current=None):
             if "routes" in budgets and route_limits.SUMMARY in row["datasets"]:
                 row["datasets"].remove(route_limits.SUMMARY)
         row.update({k: v[0].get() for k, v in toggles.items()})
+        if (selected is not None and book.rows[selected].get("require_vlan_layout")
+                and tree_scopes.layout_applies(row["platform"],row["datasets"])):
+            row["require_vlan_layout"]=True
         if not row["seed"]:
             choices_via = [key for key, flag in evidence.items() if flag.get()]
             if next_scopes.get().strip():

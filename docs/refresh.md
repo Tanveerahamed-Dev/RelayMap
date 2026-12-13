@@ -1,5 +1,7 @@
 # Refresh selected devices
 
+To recollect only the missing tables and the prerequisites they need, see [Missing tables](gaps.md). That workflow creates a separate reduced job and carries over no device results.
+
 RelayMap can start from a verified device snapshot and collect only a named subset. Each refresh produces a self-contained, new output directory. The original stays intact. The report separates transactions processed in this run from retained evidence. A retained result cannot establish current reachability, a successful fresh rule check or the absence of change.
 
 [IP Fabric's snapshot overview](https://docs.ipfabric.io/main/overview/snapshots/) describes selected-device refresh. RelayMap's handling of scope, timestamps, historical eligibility, files, recovery and checks is independent. These are local formats and options.

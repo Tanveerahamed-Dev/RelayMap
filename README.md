@@ -6,6 +6,20 @@ Collect read-only network evidence from devices and controllers. Review the exac
 
 **Status** — Independent implementation tested with public parser fixtures and local SSH and TLS simulators. Physical-device compatibility, production scale and full IP Fabric parity remain unverified.
 
+## Collect the missing tables
+
+Open **Missing tables → Three-request example**. The six-device simulation starts with two gaps in 51 tables. One shared LLDP request can qualify both target devices. Inspect the [follow-up guide](docs/gaps.md) to see what happens when that observation is missing.
+
+```powershell
+uv run --locked relaymap gaps demo --out runs/gaps
+Invoke-Item -LiteralPath .\runs\gaps\compared\report.html
+Invoke-Item -LiteralPath .\runs\gaps\withheld\report.html
+```
+
+This local example returns 2 because the second scenario deliberately leaves both gaps unresolved. The program can also generate a smaller job from your own checked snapshot. It never starts a live follow-up automatically.
+
+![The verified follow-up shows the earlier neighbor rows and two new observations, then compares the three selected tables.](docs/gap-followup.png)
+
 ## Try a mixed collection offline
 
 In Windows open `RelayMap.exe` and choose **Mixed collection → Selected-source example → Run example**. From a checkout with [uv](https://docs.astral.sh/uv/) installed, use a fresh destination.
@@ -215,6 +229,7 @@ The examples below run locally. Each link opens a worked sequence and its expect
 | --- | --- |
 | Inspect a planned request | [Trace commands, properties and parser fields](docs/command-sources.md) |
 | Run several sources | [Plan, collect, verify and recover a mixed batch](docs/batch.md) · [Sample input](examples/batch/demo.batch.json) |
+| Collect missing device tables | [Prepare and verify a smaller job](docs/gaps.md) · [Reproduce both simulations](tests/verify_gap_example.py) |
 | Collect the affected sources again | [Select whole jobs](docs/repeat.md) · [Refresh individual devices](docs/refresh.md) |
 | Compare route and forwarding evidence | [Inspect Cisco CEF, forwarding paths and module records](docs/forwarding.md) · [Sample inputs](examples/forwarding/README.md) |
 | Inspect a Junos stack | [Trace each port pair](docs/junos-chassis.md#try-it-offline) · [Separate version sections](docs/junos-chassis.md#interpreting-the-evidence) |

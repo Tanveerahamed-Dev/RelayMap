@@ -1,5 +1,7 @@
 # Collect and review separate sites
 
+A [missing-table follow-up](gaps.md) can issue a smaller assignment for an earlier site return. Keep the earlier job and its digest. The reduced assignment has a new digest and must be authorized separately.
+
 For several collectors running on the same machine, [mixed collection](batch.md) can use local inventories, issued jobs and controller scopes. The combined inventory keeps each job's label as its scope.
 
 Use site jobs to coordinate direct collectors in separate management networks. Sites can reuse an address or device name. The normal per-inventory duplicate checks still apply. A site here is an operator label. No topology, shared credentials or connectivity between sites is inferred.

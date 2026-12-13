@@ -103,6 +103,8 @@ def _parser():
     sub = parser.add_subparsers(dest="action", required=True)
     from .batch_cli import configure as configure_batch
     configure_batch(sub)
+    from .gap_cli import configure as configure_gaps
+    configure_gaps(sub)
     sources=sub.add_parser("sources",help="trace reviewed CLI and controller bindings offline")
     tasks=sources.add_subparsers(dest="operation",required=True)
     lookup=tasks.add_parser("show",help="return source definitions for a profile and optional key")
@@ -654,6 +656,9 @@ def _prompt_logins(devices,retained):
 
 
 def _execute(args):
+    if args.action=="gaps":
+        from .gap_cli import execute as execute_gaps
+        return execute_gaps(args,_print)
     if args.action=="batch":
         from .batch_cli import execute as execute_batch
         return execute_batch(args,_print,_prompt_logins)

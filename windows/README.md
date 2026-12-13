@@ -1,5 +1,7 @@
 # Run RelayMap on Windows
 
+Choose **Missing tables → Three-request example** to review a partial collection and the two different outcomes of a reduced job. Open [the guide](../docs/gaps.md) before using **Prepare a follow-up job** or **Load a verified job**. Neither action initiates collection.
+
 Choose **Mixed collection → Selected-source example** to repeat two of three jobs with [updated inputs](../docs/repeat.md). Open **Check against previous batch** to recheck both reports. **Open command sources** in a plan review ends the review and opens an offline reference without collecting.
 
 Choose **Mixed collection → Four-source example** for a local run across the device collector and three controller adapters. [The batch guide](../docs/batch.md) covers plan review, verification, credentials and recovery.

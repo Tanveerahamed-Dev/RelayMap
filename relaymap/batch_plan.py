@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from . import (
+    LAYOUT_CHECKS,
     __version__,
     apic_input,
     catalyst_input,
@@ -679,6 +680,11 @@ def validate_record(doc):
             )
             if kind in DIRECT:
                 extra, size, endpoints, listed = _review_device(job)
+                if any("require_vlan_layout" in d for d in job["targets"]):
+                    _check(
+                        doc["collector"] in LAYOUT_CHECKS,
+                        "unsupported explicit layout checks",
+                    )
                 count += listed
                 slots.append(size)
                 keys.update(extra)

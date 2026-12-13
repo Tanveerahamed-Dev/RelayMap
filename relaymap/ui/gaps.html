@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="{{POLICY}}">
+<meta name="referrer" content="no-referrer">
+<title>Collection follow-up · RelayMap</title>
+<style>{{CSS}}</style>
+</head>
+<body>
+<header><div class="bar">
+  <span class="brand"><i class="mark" aria-hidden="true"><i></i></i>RelayMap</span>
+  <span class="crumb">Collection follow-up</span><span class="local">Offline report</span>
+  <a href="tables.csv" download="tables.csv">Export CSV ↓</a>
+</div></header>
+<main>
+  <section class="intro">
+    <div><div class="kicker" id="origin"></div><h1 id="title">Collection follow-up</h1>
+      <p id="summary"></p></div>
+    <button id="showProof">Review assignment ↓</button>
+  </section>
+  <div role="status" id="notice" hidden></div>
+  <section id="metrics" aria-label="Follow-up totals"></section>
+  <section class="card" id="chain" hidden>
+    <div class="section"><div>
+      <h2>Discovery evidence</h2><p id="policy"></p>
+    </div><span class="pill" id="evidenceCount"></span></div>
+    <div id="paths"></div>
+  </section>
+  <div class="workspace">
+    <section class="card" id="list">
+      <div class="section"><h2>Table review</h2><span id="range" aria-live="polite"></span></div>
+      <div class="controls">
+        <input id="query" type="search" placeholder="Find a device, table or reason" aria-label="Search tables" autocomplete="off">
+        <select id="filter" aria-label="Filter by role"><option value="">All tables</option><option value="gap">Selected gaps</option><option value="support">Prerequisites</option><option value="held">Held out</option></select>
+        <button id="reset">Reset</button>
+      </div>
+      <div class="grid labels"><span>Device / table</span><span>Role</span><span>Previous</span><span id="right">Selection</span></div>
+      <div id="rows"></div>
+      <div class="pager"><button id="prev">← Previous</button><span id="page"></span><button id="next">Next →</button></div>
+      <p class="note" id="explain"></p>
+    </section>
+    <article class="card" id="detail" tabindex="-1" aria-label="Selected table"></article>
+  </div>
+  <details class="card" id="proof">
+    <summary>Assignment and verification</summary>
+    <p id="limits"></p><div id="hashes"></div>
+    <p>These local digests can check a file against a trusted copy. Keep the separate receipt outside this folder. Use the original snapshots for replay. No contacts or packet tests are made by this report.</p>
+  </details>
+  <footer><span>RelayMap · Collection evidence</span><span>Keep device details and assignments private.</span></footer>
+</main>
+<noscript>Open tables.csv to inspect the local decisions without JavaScript.</noscript>
+<script type="application/json" id="data">{{DATA}}</script>
+<script>{{SCRIPT}}</script>
+</body></html>

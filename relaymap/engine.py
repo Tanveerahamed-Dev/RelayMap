@@ -18,6 +18,7 @@ from . import (
     FORWARDING,
     HISTORY_SEEDS,
     JUNOS_CHASSIS,
+    LAYOUT_CHECKS,
     ROUTE_LIMITS,
     ROUTEROS,
     SITE_JOBS,
@@ -681,6 +682,10 @@ def _validate_plan(plan):
     seed_history.validate(plan,devices)
     site_jobs.validate(plan,devices)
     original_devices = plan.get("collection_scope", {}).get("source", plan["inventory"])
+    if (any("require_vlan_layout" in row for row in original_devices) or
+            any(d.require_vlan_layout for d in devices)) and (
+            schema!=3 or versions["relaymap"] not in LAYOUT_CHECKS):
+        raise ValueError("explicit layout checks require a compatible collector")
     if (any(forwarding_tables.requested(row) for row in original_devices) or
             any(forwarding_tables.requested(d.record()) for d in devices)):
         if schema!=3 or versions["relaymap"] not in FORWARDING:

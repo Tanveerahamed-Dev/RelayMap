@@ -103,6 +103,8 @@ def _device(device):
         summaries = {r.summary: r for r in device.route_limits}
         for key, literal in preview["commands"].items():
             checks = []
+            if device.require_vlan_layout and tree_scopes.layout_applies(p, [key]):
+                checks.append("Require the original VLAN display checks")
             if device.confirm_platform and key != "version":
                 checks.append("Confirm " + p)
             if name := preview.get("requires_observed_vrf", {}).get(key):

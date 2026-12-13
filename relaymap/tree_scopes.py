@@ -34,6 +34,13 @@ def selections(keys):
     return tuple(key for key in keys if tag(key))
 
 
+def layout_applies(platform, keys):
+    """Native tables that get additional checks in a per-VLAN collection."""
+    return platform in PROFILES and (
+        "vlans" in keys or platform == "cisco_nxos" and "switchports" in keys
+    )
+
+
 def validate(keys, platform):
     chosen = selections(keys)
     if not chosen:

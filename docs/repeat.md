@@ -4,7 +4,7 @@ Use this when several collectors ran together and you only need fresh results fr
 
 Each selection creates a separate batch. The new inventory contains just the verified returns from this run. A skipped source is outside the comparison. A previously accepted table is never counted as a new response.
 
-[IP Fabric describes refreshing selected devices](https://docs.ipfabric.io/main/overview/snapshots/). For individual devices in a RelayMap inventory, use [selective refresh](refresh.md). The workflow here selects entire jobs in a [mixed collection](batch.md). The batch documents, commands for the local application and result fields are specific to RelayMap.
+[IP Fabric describes refreshing selected devices](https://docs.ipfabric.io/main/overview/snapshots/). For individual devices in a RelayMap inventory, use [selective refresh](refresh.md). For specific device and table pairs, see [Missing tables](gaps.md). The workflow here selects entire jobs in a [mixed collection](batch.md). The batch documents, commands for the local application and result fields are specific to RelayMap.
 
 ## Inspect the example first
 

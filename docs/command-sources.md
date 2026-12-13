@@ -6,6 +6,8 @@ Choose **Command sources** in the Windows launcher, leave **Plan** empty and sel
 
 ## Review a plan before providing credentials
 
+Choose a [follow-up assignment](gaps.md) named `followup.site.json` to inspect the reduced operations, including any required discovery evidence. The plan digest displayed in that view is the job digest. It is separate from the digest of the follow-up report.
+
 From the **Mixed collection** review dialog, **Open command sources** writes the references for the jobs on screen and leaves every job unstarted. A [selected repeat](repeat.md) includes only those jobs in **My plan**. The numbered source picker uses their new positions. Other tabs still show the full catalog.
 
 To recheck this selection later, choose the saved `batch-plan.json` in the result folder. RelayMap reconstructs its command and field references offline using the recorded scope and current supported definitions. It will reject an inconsistent operation projection. Compare the new report's plan digest to the independently retained reviewed digest. This view cannot verify the captured responses, supply credentials or authorize the archived record for another collection.

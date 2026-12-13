@@ -271,6 +271,8 @@ def _apply(device, included, excluded, rules, counters):
         adjusted = replace(
             device,
             datasets=base,
+            require_vlan_layout=device.require_vlan_layout
+            and tree_scopes.layout_applies(device.platform, base),
             route_limits=tuple(
                 rule for rule in device.route_limits if rule.target in base
             ),

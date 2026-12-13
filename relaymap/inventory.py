@@ -89,6 +89,7 @@ class Device:
     auth_method: str = PASSWORD
     branches: tuple[tuple[str,tuple[str,...]],...] = ()
     route_limits: tuple[Limit, ...] = ()
+    require_vlan_layout: bool = False
 
     @property
     def candidates(self):
@@ -116,6 +117,8 @@ class Device:
 
     def record(self):
         record = {**asdict(self), "datasets": list(self.datasets)}
+        if not self.require_vlan_layout:
+            del record["require_vlan_layout"]
         if self.route_limits:
             record["route_limits"] = route_limits.record(self.route_limits)
         else:
@@ -240,7 +243,7 @@ def _rows(data) -> list[Device]:
         if (not isinstance(row, dict) or not required <= row.keys()
                 or row.keys() - required - {"port", "datasets", "seed", "transport",
                                              "disable_paging", "confirm_platform", "via", "account", "auth_method",
-                                             "branches", "route_limits"}):
+                                             "branches", "route_limits", "require_vlan_layout"}):
             raise ValueError("invalid device fields")
         name, platform = row["name"], row["platform"]
         if (not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,95}", name)
@@ -283,6 +286,9 @@ def _rows(data) -> list[Device]:
         junos_tables.validate(platform,datasets)
         validate_scopes(datasets,platform)
         tree_scopes.validate(datasets,platform)
+        strict=row.get("require_vlan_layout", False)
+        if type(strict) is not bool or strict and not tree_scopes.layout_applies(platform,datasets):
+            raise ValueError("strict VLAN layout checks need a supported VLAN or Nexus switchport selection")
         if (platform == "auto" or confirm) and datasets[0] != "version":
             raise ValueError("platform identification requires version first")
         port, seed = row.get("port", 22 if transport == "ssh" else 443), row.get("seed", True)
@@ -300,7 +306,7 @@ def _rows(data) -> list[Device]:
         if sum(vedge_tables.via(k) is not None for k in via)>32:
             raise ValueError("choose at most 32 vEdge VPN selectors")
         devices.append(Device(name,host,platform,tuple(datasets),port,seed,transport,paging,confirm,tuple(via),
-                              row.get("account",DEFAULT),row.get("auth_method",PASSWORD),branches,bounds))
+                              row.get("account",DEFAULT),row.get("auth_method",PASSWORD),branches,bounds,strict))
     groups(devices)
     return devices
 

@@ -10,6 +10,8 @@ RelayMap starts with a reviewed list of literal IP addresses. A seed can supply 
 
 The [IP Fabric discovery overview](https://docs.ipfabric.io/main/overview/How_Discovery_Works/CLI_discovery/) describes a broader scope, including discovery beyond a seed and per-device failures. The reference software separates scheduling, worker execution and platform-specific parsing. RelayMap implements those responsibilities independently using a bounded local thread pool, pinned SSH, a sourced command catalog and pinned public TextFSM templates. Its JSON fields, storage and CLI are local designs. There is no compatibility claim for an IP Fabric endpoint, database or payload.
 
+[Missing tables](gaps.md) traces selected gaps to earlier observations, adds the necessary command prerequisites and prepares a new, reduced assignment. Discovery eligibility is recomputed from fresh responses on the next collection. An excluded inventory name can still contradict an identity claim.
+
 ## Inside a run
 
 The [Junos chassis reader](junos-chassis.md) checks reported port pairs against the member list and, when selected, observer-specific topology records. Every observation stays within one device transaction. No member, interface or system ID activates a new session.

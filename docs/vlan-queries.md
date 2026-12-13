@@ -2,6 +2,8 @@
 
 Use this option to collect a short, explicit list of VLANs on Cisco IOS or NX-OS. RelayMap first reads the VLAN list. It sends a query only for a selected ID with one matching active record in the same transaction. A returned value can block work but cannot define a new request. No additional address is authorized.
 
+A [follow-up](gaps.md) can request a single VLAN list or a Nexus switchport display even when it omits the per-VLAN request. RelayMap preserves the stricter layout checks using its local `require_vlan_layout` boolean. It accepts this option on explicit IOS and NX-OS inventories with a VLAN list or on NX-OS with the switchport table. The flag changes no command and permits no additional query.
+
 ## Try the two-switch example
 
 In **Campus demo**, select **Review individual VLAN queries on IOS and NX-OS**, then **Run query demo**. Open **VLAN queries**. Select **Withheld** to inspect the two different reasons. Open a successful record for leaf-02 and use its link to **VLAN paths**. VLAN 10 uses the first link and VLAN 20 uses the second. No live traffic is generated.
