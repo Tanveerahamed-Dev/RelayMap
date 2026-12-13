@@ -32,6 +32,24 @@ def kind_rows(rows, key):
 
 
 class APICContract(unittest.TestCase):
+    def test_legacy_batch_view_preserves_the_original_data_and_content_policy(self):
+        from relaymap.batch_view import render
+
+        # The two complete HTML digests were recorded independently with 0.29.0.
+        for jobs, expected in (
+            ([], "f55c15901dfcadaa7570468d0e1b8031b3ab8dd968b7d3df06d54b189d3839a7"),
+            (
+                [{"type": "manager_export"}, {"type": "dashboard"}],
+                "6508e15107ac55a83c7cd748c2b3bfdf23f5e0af079aca18445674699d3a45d6",
+            ),
+        ):
+            original = render({"collector": "0.29.0", "jobs": jobs})
+            self.assertEqual(digest(original), expected)
+            self.assertNotIn(b'"apic_export"', original)
+            self.assertIn(
+                b'"apic_export"', render({"collector": "0.30.0", "jobs": jobs})
+            )
+
     def test_frozen_requests_and_dependency_order(self):
         plan = api.review(scope())
         self.assertEqual(plan["method"], "GET")

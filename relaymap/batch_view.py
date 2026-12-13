@@ -44,9 +44,22 @@ def export(data):
     return file.getvalue().encode("utf-8-sig")
 
 
+# The receipt covers the label map, including sources absent from the job.
+# Adding a source must leave previously sealed HTML byte-identical.
+_LABELS_029 = {
+    "devices": "Devices",
+    "toolkit": "Cisco toolkit",
+    "dashboard": "Dashboard",
+    "manager": "SD-WAN Manager",
+    "manager_export": "Manager export",
+    "catalyst": "Catalyst Center",
+}
+
+
 def render(data):
+    labels = _LABELS_029 if data.get("collector") == "0.29.0" else LABELS
     raw = json.dumps(
-        {**data, "labels": LABELS},
+        {**data, "labels": labels},
         sort_keys=True,
         ensure_ascii=True,
         separators=(",", ":"),
