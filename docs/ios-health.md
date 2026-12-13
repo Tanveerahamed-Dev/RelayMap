@@ -45,6 +45,8 @@ The reader follows the [named capture groups in Cisco Genie](https://github.com/
 
 The same symbol can carry different meanings. For example, `+` means candidate in the [system-peer legend](https://github.com/CiscoTestAutomation/genieparser/blob/909afaccc19c9bcfd02de49d6fafd2e831a9631f/src/genie/libs/parser/ios/tests/ShowNtpAssociations/cli/equal/golden_output_1_output.txt) and selected in the [older master legend](https://github.com/CiscoTestAutomation/genieparser/blob/909afaccc19c9bcfd02de49d6fafd2e831a9631f/src/genie/libs/parser/ios/tests/ShowNtpAssociations/cli/equal/golden_output_3_output.txt). The local `legend` and `role` observations preserve this distinction. [Repeated peers](https://github.com/CiscoTestAutomation/genieparser/blob/909afaccc19c9bcfd02de49d6fafd2e831a9631f/src/genie/libs/parser/iosxe/tests/ShowNtpAssociations/cli/equal/golden_output_1_output.txt) retain separate row positions.
 
+RelayMap withholds a display that marks two different peer addresses with `*`. Repeated rows for the same peer keep their original positions. As a local parsing limit, a delay, offset or dispersion token longer than 16 characters is unsupported. The clock reader requires hours from 00 to 23 and never moves a displayed date forward to accommodate 24:00.
+
 ## Reproduce the checks
 
 The [unit tests](../tests/test_ios_health.py) use synthetic responses. The [optional public source verifier](../tests/verify_ios_health_sources.py) reads pinned Git objects from existing NTC Templates and Cisco Genie parser checkouts. It needs PyYAML and performs no fetch, login or device query. With both revisions already present, run from the RelayMap checkout.

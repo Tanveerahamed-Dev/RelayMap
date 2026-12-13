@@ -204,6 +204,25 @@ class HealthReader(unittest.TestCase):
         self.assertEqual(older_notes[0]["role"], "selected")
         self.declined("ntp", [PEERS, ACTIVE.replace("*~", "x~"), MASTER])
 
+    def test_end_of_day_is_not_silently_reinterpreted_as_midnight(self):
+        self.declined("clock", [CLOCK.replace("15:04:05.006", "24:00:00.000")])
+
+    def test_two_marked_addresses_are_ambiguous_in_both_legends(self):
+        for legend in (SYS, MASTER):
+            self.declined(
+                "ntp", [PEERS, ACTIVE, ACTIVE.replace(".11 ", ".12 "), legend]
+            )
+            rows, _ = self.accepted("ntp", [PEERS, ACTIVE, ACTIVE, legend])
+            self.assertEqual(len(rows), 2)
+            self.assertEqual(rows[0], rows[1])
+
+    def test_oversized_decimal_cells_withhold_the_entire_peer_table(self):
+        for value in ("4.2", "-8.59", "1.6"):
+            for length in (17, 3000):
+                self.declined(
+                    "ntp", [PEERS, WAIT, ACTIVE.replace(value, "4" * length), SYS]
+                )
+
     def test_ntp_needs_body_and_both_boundaries(self):
         for lines in (
             [PEERS, SYS],

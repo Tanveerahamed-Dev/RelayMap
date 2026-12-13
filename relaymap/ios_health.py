@@ -114,6 +114,8 @@ def _clock(lines):
     stamp, _, weekday, month, day, year = fields
     # Avoid a locale-dependent parser or interpreting a zone abbreviation as
     # a UTC offset. Validate the displayed calendar and clock independently.
+    # Some ISO parsers normalize 24:00:00 to the next day's midnight.
+    _need(int(stamp[:2]) < 24, "invalid_value")
     try:
         date = datetime.date(int(year), _MONTH.index(month) + 1, int(day))
         datetime.time.fromisoformat(stamp)
@@ -131,6 +133,7 @@ def _ntp(lines):
     _need(len(lines) >= 3 and lines[-1] in _LEGENDS)
     roles = dict(item.split(" ", 1) for item in lines[-1].split(", "))
     rows, notes = [], []
+    starred = set()
     for line in lines[1:-1]:
         fields = line.split()
         _need(len(fields) == 9)
@@ -138,7 +141,12 @@ def _ntp(lines):
         _need(marker, "invalid_value")
         mode, configured, remote = marker.groups()
         _need(not mode or mode in roles, "invalid_value")
+        if mode == "*":
+            starred.add(remote)
+            _need(len(starred) == 1, "ambiguous_output")
         refid, stratum, when, poll, reach, delay, offset, disp = fields[1:]
+        # Local representation bound. No vendor-specific maximum is assumed.
+        _need(max(len(delay), len(offset), len(disp)) <= 16, "invalid_value")
         try:
             ipaddress.IPv4Address(remote)
             if refid not in _REFERENCE:
