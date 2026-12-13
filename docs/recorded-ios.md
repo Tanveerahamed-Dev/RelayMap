@@ -34,6 +34,12 @@ The ARP reader accepts only a dash or a canonical nonnegative age in minutes and
 
 The [route layout](https://www.cisco.com/c/en/us/td/docs/ios-xml/ios/iproute_pi/command/iri-cr-book/iri-cr-s1.html) must have a recognizable code legend without embedded routing-instance headings. Each counted prefix must belong to the displayed major network. A uniform subnet heading supplies the child mask. A second full prefix heading cannot stand in for a continuation path.
 
+### Multiword VLAN names
+
+The [upstream NTC VLAN template](https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/ntc_templates/templates/cisco_ios_show_vlan.textfsm#L1-L4) captures a single name token. A further word can occupy the status cell and displace the status into the port list. This archive reader checks the exact four headings at zero-based offsets 0, 5, 38 and 48. It allows one to three name tokens, checks the printed status and handles a wrapped list only when the following ports start in the original port column. A correction requires every original token to reconcile with its new role, in order. Earlier token assignments no longer pass validation.
+
+The [Genie sample](https://github.com/CiscoTestAutomation/genieparser/blob/909afaccc19c9bcfd02de49d6fafd2e831a9631f/src/genie/libs/parser/iosxe/tests/ShowVlan/cli/equal/golden_output_vlan_4_output.txt#L2-L8) contains four multiword names. The public check compares just that table with the [published expectations](https://github.com/CiscoTestAutomation/genieparser/blob/909afaccc19c9bcfd02de49d6fafd2e831a9631f/src/genie/libs/parser/iosxe/tests/ShowVlan/cli/equal/golden_output_vlan_4_expected.py), including the wrapped port list. The complete multi-table display remains outside this binding. The live reader is unchanged.
+
 ## Reproduce with public files
 
 Use the exact [NTC Templates](https://github.com/networktocode/ntc-templates/tree/e60dae39a28d148253e751176bd3ff15e35bfd56) and [Genie parser test directories](https://github.com/CiscoTestAutomation/genieparser/tree/909afaccc19c9bcfd02de49d6fafd2e831a9631f/src/genie/libs/parser/iosxe/tests) at the linked commits. The NTC checkout needs the pinned Git objects. Supply the Genie IOS XE tests directory with original bytes. No Python from either test directory is executed.
@@ -43,4 +49,4 @@ uv run --locked python -m unittest tests.test_recorded_ios
 uv run --locked --with PyYAML==6.0.3 python -m tests.test_recorded_ios --ntc ..\ntc-templates --genie ..\genieparser\src\genie\libs\parser\iosxe\tests
 ```
 
-The [public fixture check](../tests/test_recorded_ios.py) accepts 15 of 27 NTC inputs and 8 of 26 Genie inputs as complete bodies under these narrow rules. It also checks one separate 17-row route body after removing the public example’s prompt and command echo. That separation is confined to the test. All 378 checks using other datasets are refused. These results test response interpretation. They do not reproduce private request fingerprints or verify live hardware compatibility.
+The [public fixture check](../tests/test_recorded_ios.py) accepts 15 of 27 NTC inputs and 8 of 26 Genie inputs as complete bodies under these narrow rules. It also checks the VLAN excerpt above and one separate 17-row route body after removing the public example’s prompt and command echo. These separations are confined to the test. All 385 checks using other datasets are refused. These results test response interpretation. They do not reproduce private request fingerprints or verify live hardware compatibility.

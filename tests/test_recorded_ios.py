@@ -1,6 +1,7 @@
 """Exercise exact archive roles. Extra pinned public-body checks run as a module."""
 
 import argparse
+import ast
 import hashlib
 import unittest
 from collections import Counter
@@ -24,6 +25,7 @@ def captured(path):
 
 def verify(key, body):
     rows = parse(IOS, key, body)
+    rows = recorded_ios.resolve(IOS, key, ROLES[key], body, rows)
     recorded_ios.validate(IOS, key, ROLES[key], body, rows)
     return rows
 
@@ -193,6 +195,22 @@ class Recorded(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "recorded_route_count_mismatch"):
                 verify("routes", damaged)
 
+    def test_alignment_cannot_bypass_lost_boundaries_or_wrong_input_rows(self):
+        raw = captured("demo/responses/floor-01/vlans.txt")
+        original = parse(IOS, "vlans", raw)
+        self.assertEqual(
+            recorded_ios.resolve(IOS, "vlans", ALIAS, raw, original), original
+        )
+        with self.assertRaises(ValueError):
+            recorded_ios.resolve(IOS, "vlans", ALIAS, raw, original[:-1])
+        for value in (
+            raw.replace(b"Name ", b"Name"),
+            raw.replace(b"Office ", b" Office"),
+            raw.replace(b"Gi1/0/2", b" Gi1/0/2"),
+        ):
+            with self.assertRaises(ValueError):
+                verify("vlans", value)
+
     def test_missing_body_and_rows_do_not_claim_a_table(self):
         for key, form in ROLES.items():
             for body, rows in ((b"", []), (None, None), (b"", [{}])):
@@ -252,6 +270,55 @@ def check_other_roles(key, raw):
         except ValueError:
             continue
         raise AssertionError((key, other))
+
+
+def check_vlan_excerpt(genie):
+    def pinned(name, digest):
+        path = genie / "ShowVlan/cli/equal" / name
+        assert path.is_file() and not path.is_symlink() and path.stat().st_size <= 65536
+        raw = path.read_bytes()
+        blob = b"blob " + str(len(raw)).encode("ascii") + b"\0" + raw
+        assert hashlib.sha1(blob, usedforsecurity=False).hexdigest() == digest
+        return raw
+
+    original = pinned(
+        "golden_output_vlan_4_output.txt", "7ce69039e7c1cbdde1c31166daf0d6b0a8444972"
+    )
+    source = pinned(
+        "golden_output_vlan_4_expected.py", "238a0c0645b55d7d3c2d7dea083c5b9468f7d368"
+    )
+    (item,) = ast.parse(source).body
+    assert isinstance(item, ast.Assign)
+    expected = ast.literal_eval(item.value)["vlans"]
+    # The complete ShowVlan file contains additional tables. Test only the
+    # first table as a separate reference for cells and wrapped ports.
+    excerpt = b"".join(original.splitlines(keepends=True)[1:8])
+    assert (
+        hashlib.sha256(excerpt).hexdigest()
+        == "9738c47113b185f5c61c2910828ac2b732dca905a1997cad66f30c14cbd81627"
+    )
+    with unittest.TestCase().assertRaises(ValueError):
+        verify("vlans", original)
+    native = parse(IOS, "vlans", excerpt)
+    corrected = verify("vlans", excerpt)
+    assert len(corrected) == len(expected) == 4 and all(
+        r != v for r, v in zip(native, corrected, strict=True)
+    )
+    with unittest.TestCase().assertRaises(ValueError):
+        recorded_ios.validate(IOS, "vlans", ALIAS, excerpt, native)
+    for row in corrected:
+        ref = expected[row["vlan_id"]]
+        assert row["vlan_name"] == ref["name"] and row["status"] == ref["state"]
+        # This public expected file spells out the Gi prefix. Retain the
+        # displayed short spelling in the actual archive result.
+        assert [
+            "GigabitEthernet" + p[2:] for p in row["interfaces"] if p.startswith("Gi")
+        ] == ref.get("interfaces", [])
+        assert len(row["interfaces"]) == len(ref.get("interfaces", []))
+    check_other_roles("vlans", excerpt)
+    print(
+        "Independent VLAN excerpt matched all four multiword names, statuses and port lists."
+    )
 
 
 def check_public(ntc, genie):
@@ -323,8 +390,9 @@ def check_public(ntc, genie):
         GENIE,
         "8 complete inputs accepted of 26, 16 rows. One separate 17-row route excerpt.",
     )
+    check_vlan_excerpt(genie)
     print(
-        (totals["genie"] + totals["ntc"] + totals["excerpt"]) * (len(ROLES) - 1),
+        (totals["genie"] + totals["ntc"] + totals["excerpt"] + 1) * (len(ROLES) - 1),
         "other dataset selections refused.",
     )
 

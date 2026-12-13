@@ -109,31 +109,85 @@ _STATES = {
 }
 
 
-def _vlans(lines, rows):
-    _need(lines[0].split() == ["VLAN", "Name", "Status", "Ports"])
-    _need(len(lines) >= 3 and re.fullmatch(r"-+(?: +-+){3}", lines[1]))
-    tree_scopes.validate_list("\n".join(lines).encode("utf8"), rows)
+def _ports(text):
+    ports = [p.strip(" ") for p in text.split(",")] if text else []
+    _need(
+        all(
+            re.fullmatch(r"[A-Za-z][A-Za-z._-]*[0-9]+(?:[./-][0-9]+)*", p)
+            for p in ports
+        ),
+        "unconfirmed_vlan_layout",
+    )
+    return ports
+
+
+def _vlans(lines, native):
+    # The printed gaps after the four heading fields are material. Never
+    # locate a status by searching for a familiar word inside the VLAN name.
+    _need(len(lines) >= 3 and lines[0] == f"{'VLAN':<5}{'Name':<33}{'Status':<10}Ports")
+    _need(lines[1] == " ".join("-" * n for n in (4, 32, 9, 31)))
     records = []
     for line in lines[2:]:
-        if line[0].isspace():
-            _need(records)
-            records[-1] += " " + line.strip()
-        else:
-            records.append(line)
-    _need(len(records) == len(rows) == len({r["vlan_id"] for r in rows}))
-    for text, row in zip(records, rows, strict=True):
+        _need("\t" not in line, "unconfirmed_vlan_layout")
+        if line.startswith(" "):
+            _need(
+                records
+                and len(line) > 48
+                and line[:48] == " " * 48
+                and line[48] != " "
+                and records[-1]["interfaces"],
+                "unconfirmed_vlan_layout",
+            )
+            records[-1]["interfaces"].extend(_ports(line[48:]))
+            continue
         _need(
-            not row["vlan_id"].startswith("0") and row["status"] in _STATES,
+            len(line) > 38
+            and line[4] == line[37] == " "
+            and line[5] != " "
+            and line[38] != " "
+            and (
+                len(line) <= 47
+                or (len(line) > 48 and line[47] == " " and line[48] != " ")
+            ),
+            "unconfirmed_vlan_layout",
+        )
+        vid = line[:5].rstrip()
+        name = line[5:38].rstrip()
+        status = line[38:48].rstrip()
+        _need(not vid.startswith("0") and status in _STATES, "recorded_cell_mismatch")
+        _need(
+            re.fullmatch(r"[A-Za-z0-9.+_/-]+(?: [A-Za-z0-9.+_/-]+){0,2}", name),
+            "unconfirmed_vlan_layout",
+        )
+        records.append(
+            {
+                "vlan_id": vid,
+                "vlan_name": name,
+                "status": status,
+                "interfaces": _ports(line[48:]),
+            }
+        )
+    _need(len(records) == len(native) == len({r["vlan_id"] for r in records}))
+    tree_scopes.validate_list("\n".join(lines).encode("utf8"), records)
+    for row, parsed in zip(records, native, strict=True):
+        ports = row["interfaces"]
+        _need(
+            len(ports) == len({p.casefold() for p in ports}), "recorded_cell_mismatch"
+        )
+        # Require a lossless projection. The only tolerated displacement is
+        # the exact token shift caused by the pinned single-word name pattern.
+        tokens = [*row["vlan_name"].split(), row["status"], *ports]
+        _need(
+            parsed
+            == {
+                "vlan_id": row["vlan_id"],
+                "vlan_name": tokens[0],
+                "status": tokens[1],
+                "interfaces": tokens[2:],
+            },
             "recorded_cell_mismatch",
         )
-        fields = text.split(None, 3)
-        _need(fields[:3] == [row[k] for k in ("vlan_id", "vlan_name", "status")])
-        ports = re.split(r"[\s,]+", fields[3]) if len(fields) == 4 else []
-        _need(ports == row["interfaces"], "recorded_cell_mismatch")
-        _need(
-            len(ports) == len({value.casefold() for value in ports}),
-            "recorded_cell_mismatch",
-        )
+    return records
 
 
 def _cdp(lines, rows, body):
@@ -407,7 +461,7 @@ def _routes(lines, rows):
     _need(index == len(rows) and not pending and not remaining, _COUNT)
 
 
-def validate(profile, dataset, form, body, rows):
+def _gate(profile, dataset, form, body, rows, *, allow_alignment):
     """Recheck canonical rows and independently confirm this exact response role."""
     _need(
         profile == _PROFILE and (dataset, form) in _BINDINGS.values(),
@@ -420,25 +474,42 @@ def validate(profile, dataset, form, body, rows):
         and rows
     )
     # Regeneration protects callers which pass a stale row set for a new body.
-    _need(rows == parse(profile, dataset, body), "recorded_cell_mismatch")
+    native = parse(profile, dataset, body)
     text = body.decode("utf-8").replace("\r\r\n", "\n").replace("\r\n", "\n")
     lines = [line.rstrip() for line in text.split("\n") if line.strip()]
     _need(lines)
+    if dataset == "vlans":
+        corrected = _vlans(lines, native)
+        _need(
+            rows == (native if allow_alignment else corrected), "recorded_cell_mismatch"
+        )
+        return corrected
+    _need(rows == native, "recorded_cell_mismatch")
     if dataset == "cdp":
         _cdp(lines, rows, body)
-        return
+        return rows
     if dataset == "routes":
         try:
             _routes(lines, rows)
         except ipaddress.AddressValueError:
             raise ValueError("recorded_cell_mismatch") from None
-        return
+        return rows
     checks = {
         "arp": _arp,
-        "vlans": _vlans,
         "route_summary": _summary,
         "interface_detail": _interfaces,
         "switchports": _switchports,
         "disabled_ports": _disabled,
     }
     checks[dataset](lines, rows)
+    return rows
+
+
+def validate(profile, dataset, form, body, rows):
+    """Require the supplied rows to equal the confirmed projection."""
+    _gate(profile, dataset, form, body, rows, allow_alignment=False)
+
+
+def resolve(profile, dataset, form, body, rows):
+    """Check the original parse and return the columns justified by the body."""
+    return _gate(profile, dataset, form, body, rows, allow_alignment=True)
