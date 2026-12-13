@@ -17,6 +17,7 @@ from . import (
     FILTERED,
     FORWARDING,
     HISTORY_SEEDS,
+    IOS_ADDRESS,
     JUNOS_CHASSIS,
     LAYOUT_CHECKS,
     ROUTE_LIMITS,
@@ -33,6 +34,7 @@ from . import (
     activity,
     collection_scope,
     forwarding_tables,
+    ios_ip,
     junos_tables,
     routeros_tables,
     scheduling,
@@ -682,6 +684,10 @@ def _validate_plan(plan):
     seed_history.validate(plan,devices)
     site_jobs.validate(plan,devices)
     original_devices = plan.get("collection_scope", {}).get("source", plan["inventory"])
+    if (any(ios_ip.requested(row) for row in original_devices) or
+            any(ios_ip.requested(d.record()) for d in devices)) and (
+            schema!=3 or versions["relaymap"] not in IOS_ADDRESS):
+        raise ValueError("IOS IP interface selections require a compatible collector")
     if (any("require_vlan_layout" in row for row in original_devices) or
             any(d.require_vlan_layout for d in devices)) and (
             schema!=3 or versions["relaymap"] not in LAYOUT_CHECKS):

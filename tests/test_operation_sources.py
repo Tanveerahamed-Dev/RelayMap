@@ -36,20 +36,20 @@ class CommandEvidence(Offline):
 
     def test_reference_coverage_and_separate_family_matches(self):
         fixed = self.data["fixed"]
-        self.assertEqual(len(self.records), 321)
+        self.assertEqual(len(self.records), 323)
         self.assertEqual(len(self.data["native"]), 4)
         self.assertTrue(
             all(r["matrix"] and not r["default"] for r in self.data["native"])
         )
         self.assertEqual(sum(len(r["fields"]) for r in self.data["native"]), 35)
-        self.assertEqual(len(fixed), 243)
+        self.assertEqual(len(fixed), 245)
         self.assertEqual(
             sum(i["default"] for i in fixed), sum(map(len, DEFAULT_DATASETS.values()))
         )
-        self.assertEqual(sum(len(i["fields"]) for i in fixed), 2546)
-        self.assertEqual(len({t["name"] for i in fixed for t in i["templates"]}), 248)
+        self.assertEqual(sum(len(i["fields"]) for i in fixed), 2560)
+        self.assertEqual(len({t["name"] for i in fixed for t in i["templates"]}), 250)
         self.assertEqual(sum(len(i["templates"]) > 1 for i in fixed), 3)
-        self.assertEqual(sum(bool(i["matrix"]) for i in fixed), 188)
+        self.assertEqual(sum(bool(i["matrix"]) for i in fixed), 189)
         self.assertEqual(len(self.data["families"]), 23)
         self.assertEqual(sum(v["rows"] for v in self.data["families"].values()), 2875)
         self.assertEqual(sum(len(i["extra_fields"]) for i in fixed), 3)
@@ -83,15 +83,15 @@ class CommandEvidence(Offline):
         ios = [r for r in fixed if r["profile"] == "cisco_ios"]
         self.assertEqual(
             Counter(m["family"] for r in ios for m in r["matrix"]),
-            {"cisco@ios": 22, "cisco@ios-xe": 23},
+            {"cisco@ios": 23, "cisco@ios-xe": 24},
         )
 
     def test_original_refusals_separate_from_checked_excerpts(self):
         cases = [f for i in self.data["fixed"] for f in i["fixtures"]]
-        self.assertEqual(len({f["input"] for f in cases}), 626)
+        self.assertEqual(len({f["input"] for f in cases}), 636)
         self.assertEqual(
             Counter(f["outcome"] for f in cases),
-            {"exact": 588, "refused": 35, "restored": 1, "wrapped": 2},
+            {"exact": 594, "refused": 39, "restored": 1, "wrapped": 2},
         )
         self.assertEqual(sum("excerpt" in f for f in cases), 5)
         for f in cases:
@@ -448,11 +448,22 @@ class ReportVerification(Offline):
     def test_csv_binding_order_and_strict_inline_content_policy(self):
         material, stats = sources._bundle(None)
         self.assertIsNone(stats["plan_sha256"])
-        self.assertEqual(len(material), 5)
+        self.assertEqual(
+            set(material),
+            {
+                "source-receipt.json",
+                "sources.sha256",
+                "report.html",
+                "fields.csv",
+                "sources.json",
+                "coverage.html",
+                "coverage.csv",
+            },
+        )
         rows = list(
             csv.DictReader(io.StringIO(material["fields.csv"].decode("utf-8-sig")))
         )
-        self.assertEqual(sum(r["section"] == "fixed" for r in rows), 2546)
+        self.assertEqual(sum(r["section"] == "fixed" for r in rows), 2560)
         self.assertTrue(
             all(isinstance(json.loads(r["field_parts"]), list) for r in rows)
         )

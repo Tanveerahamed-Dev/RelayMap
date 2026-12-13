@@ -14,6 +14,7 @@ from . import (
     collection_scope,
     decisions,
     forwarding,
+    ip_observations,
     junos_chassis,
     legacy_report,
     route_limit_view,
@@ -74,6 +75,8 @@ def _project(snapshot, checks):
         data["xr"] = xr.observations(snapshot, compact=True)
     if route_limit_view.available(snapshot):
         data["route_limits"]=route_limit_view.evidence(snapshot)
+    if ip_observations.available(snapshot):
+        data["ipv4"]=ip_observations.observations(snapshot)
     if forwarding.available(snapshot):
         data["forwarding"] = forwarding.summary(snapshot)
     if junos_chassis.available(snapshot):
@@ -134,6 +137,8 @@ def _project(snapshot, checks):
         if "controller" in data:
             device.update(_select(original, "networkId organizationId"))
         for raw, result in zip(original["results"], device["results"], strict=True):
+            if "ipv4_context" in raw:
+                result["ipv4_context"]=raw["ipv4_context"]
             if "forwarding_proof" in raw:
                 result["forwarding_proof"]=raw["forwarding_proof"]
             if "backup_rows" in raw:
@@ -451,6 +456,24 @@ def workspace(snapshot, baseline=None, *, checks=None, reference=None):
             script=script.replace(old,new)
         script+="\n"+_asset("forwarding.js")
         style+="\n"+_asset("forwarding.css")
+    if any("ipv4" in item for item in payload["runs"]):
+        bindings={
+            "if (result.api) panel.append(": (
+                "const ipaBox=result.ipv4_context?element('div',null,'ipaContext'):null;\n"
+                "    if(ipaBox)panel.append(ipaBox);\n"
+                "    if (result.api) panel.append("),
+            "grid(list,bar,fields.map(k=>col(k,k)),items);": (
+                "if(ipaBox){ipaBox.replaceChildren();ipContextMessage(ipaBox,result,focusRow);}\n"
+                "      grid(list,bar,fields.map(k=>col(k,k)),items);"),
+            "body.append(inspectBoth);": (
+                "body.append(inspectBoth);\n  if(r.address_context_changes)ipContextChange(body,r);"),
+        }
+        for old,new in bindings.items():
+            if script.count(old)!=1:
+                raise RuntimeError("unexpected IP interface report template")
+            script=script.replace(old,new)
+        script+="\n"+_asset("ip-interfaces.js")
+        style+="\n"+_asset("ip-interfaces.css")
     if packed_size:
         initializer = "const payload = JSON.parse($('snapshot').textContent);"
         if script.count(initializer) != 1:

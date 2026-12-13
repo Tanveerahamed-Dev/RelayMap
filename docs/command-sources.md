@@ -43,7 +43,7 @@ For the portable Windows build, run these commands from the extracted RelayMap d
 
 | View | Evidence | Limits |
 | --- | --- | --- |
-| CLI | 243 fixed platform and command choices, 248 [NTC Templates](https://github.com/networktocode/ntc-templates/tree/e60dae39a28d148253e751176bd3ff15e35bfd56) and 2,546 table-specific field bindings. Select a field to open its original declaration. | The lowercase keys come from TextFSM. Three [vEdge printed headings](vedge.md) retain their displayed names. Joined templates can repeat a field. |
+| CLI | 245 fixed platform and command choices, 250 [NTC Templates](https://github.com/networktocode/ntc-templates/tree/e60dae39a28d148253e751176bd3ff15e35bfd56) and 2,560 table-specific field bindings. Select a field to open its original declaration. | The lowercase keys come from TextFSM. Three [vEdge printed headings](vedge.md) retain their displayed names. Joined templates can repeat a field. |
 | [Junos chassis](junos-chassis.md) | Four choices with 35 RelayMap columns. All four spellings have a corresponding matrix row. Three add new operations. | The version selection reuses a command. It separates numbered sections before applying the pinned template. The other three use local text readers. |
 | Controllers | 37 bodyless GET patterns covering 16 Dashboard, five Manager, five Catalyst Center and 11 APIC reads. Native property names are shown in order through nested objects. | No credentials, live IDs or payloads. Manager history and 19 nested APIC classes are export-only. Path placeholders are those in the published specification. Optional fields may be absent. |
 | Scoped requests | Four [VRF](routing-scopes.md), two [VLAN](vlan-queries.md) and five [summary](route-limits.md) forms. Examples use reviewed local selectors. | The forms overlap the fixed catalog. Never substitute an example value for an inventory value. A reused parser proves a field binding only. |
@@ -53,9 +53,11 @@ RelayMap keys, profile names, group numbers, evidence identifiers, file names an
 
 ### Matrix comparison
 
+Open **Family coverage** for the [comparison in the other direction](family-coverage.md). Of 1,719 distinct family and CLI text pairs, 214 have an exact match. Select a published row to see its other occurrences. Use a matching command link to return to the catalog. No unsupported string can start a session.
+
 The [23 family links](reference.md) cover 22 CLI profiles, with separate IOS and IOS XE tables. For each choice the verifier compares the exact command text to rows with a CLI transport badge in the corresponding IP Fabric 8.2.0 family. It trims outer whitespace only. Row numbers start at one after the header. Repeated rows and multiple matching families count once per local choice.
 
-Of the 243 template choices, 188 have an exact CLI string on at least one associated family page. Each of the other 55 links to another published command source. A missing exact row does not establish incompatibility. These counts measure spelling, without evaluating aliases, variables, notes, firmware restrictions or actual appliance behavior.
+Of the 245 template choices, 189 have an exact CLI string on at least one associated family page. Each of the other 56 links to another published command source. A missing exact row does not establish incompatibility. These counts measure spelling, without evaluating aliases, variables, notes, firmware restrictions or actual appliance behavior.
 
 The NTC parser index is a different comparison. Its regular expressions can select a parser after matching only a prefix. The **Index prefix only** filter identifies four choices, IOS and NX-OS VLANs, the IOS MAC table and Junos inventory. The CSV records this distinction and the index line. The literal commands and the raw samples are independently referenced. RelayMap chooses each template by reviewed filename. It never expands an index expression into a device request.
 
@@ -63,11 +65,11 @@ The [Cisco access guide](campus-access.md) explains a compact AP summary in the 
 
 ### Sample outcomes
 
-The verifier compares all accepted rows and fields to the checked-in expected data in NTC Templates. Of 626 full inputs, 588 matched their YAML exactly. Two [S300 samples](profiles.md) had wrapped values completed from the original display. One [RouterOS sample](routeros.md) retained a displayed interface missing from the expected file. Thirty-five full inputs were refused. Five excerpts were tested separately, leaving their original refusal status intact. Public sample links open the pinned upstream revision.
+The verifier compares all accepted rows and fields to the checked-in expected data in NTC Templates. Of 636 full inputs, 594 matched their YAML exactly. Two [S300 samples](profiles.md) had wrapped values completed from the original display. One [RouterOS sample](routeros.md) retained a displayed interface missing from the expected file. Thirty-nine full inputs were refused. Five excerpts were tested separately, leaving their original refusal status intact. Public sample links open the pinned upstream revision.
 
 ## Files and verification
 
-The folder contains `report.html`, `sources.json`, `fields.csv`, `source-receipt.json` and `sources.sha256`. The CSV covers the full reference catalog and stores component names as JSON arrays. The JSON includes any optional plan. The receipt records content hashes and lengths. Keep its SHA-256 separately. Verification reconstructs every file with the same app version and plan and rejects unexpected files. The plan digest covers validated configuration or the original site job. Formatting changes to a standalone JSON file need not alter its digest. An adjacent checksum alone provides no independent proof of origin.
+The folder contains `report.html`, `sources.json`, `fields.csv`, `coverage.html`, `coverage.csv`, `source-receipt.json` and `sources.sha256`. The coverage files map the 23 published family pages and their row counts. The fields CSV covers the full reference catalog and stores component names as JSON arrays. The JSON includes any optional plan. The receipt records content hashes and lengths. Keep its SHA-256 separately. Verification reconstructs every file with the same app version and plan and rejects unexpected files. The plan digest covers validated configuration or the original site job. Formatting changes to a standalone JSON file need not alter its digest. An adjacent checksum alone provides no independent proof of origin.
 
 ## Rebuild the index offline
 

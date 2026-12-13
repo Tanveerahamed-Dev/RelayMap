@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="{{CSP}}">
+<meta name="referrer" content="no-referrer">
+<title>Family coverage · RelayMap</title>
+<style>{{CSS}}</style>
+</head>
+<body>
+<header><div class="bar"><span class="brand"><i aria-hidden="true"><b></b><b></b><b></b></i>RelayMap</span>
+  <span class="crumb">Command sources</span><a href="report.html" class="back">← Catalog</a>
+  <a href="coverage.csv" download="coverage.csv">Export CSV ↓</a></div></header>
+<main>
+  <div class="heading">
+    <div><div id="sourceLabel" class="kicker"></div>
+    <h1>Family coverage</h1>
+    <p>Compare the exact text of reviewed CLI commands with each published family table.</p></div>
+    <button id="method">How this is counted ↓</button>
+  </div>
+  <section id="totals" aria-label="Coverage totals"></section>
+  <div class="panel">
+    <section id="picker" aria-label="Browse device families">
+      <div class="tools"><div class="line"><h2>Families</h2><small id="found" role="status"></small></div>
+        <input type="search" id="search" aria-label="Find a family" autocomplete="off" placeholder="Search family or profile">
+        <div class="line"><select id="order" aria-label="Sort families"><option value="rows">Most distinct texts</option><option value="gaps">Most unmatched</option><option value="count">Most matches</option><option value="ratio">Highest match rate</option><option value="name">Alphabetical</option></select><button id="reset">Reset</button></div>
+      </div>
+      <div id="families"></div>
+    </section>
+    <article id="review" tabindex="-1" aria-label="Selected family"></article>
+  </div>
+  <details id="methodology"><summary>Counting rules and limits</summary>
+    <div id="why"></div>
+    <p>Each family is counted separately. Within one family the same text counts once, even if several published tasks list it. A CLI and API row counts once in the CLI set. API-only rows are never treated as commands.</p>
+    <p>The comparison trims surrounding whitespace only. Internal spaces, spelling and case must agree. Angle or square brackets flag notation. Their meaning is not inferred and no placeholder is expanded. Session setup, HTTPS transports, controller operations and scoped examples are outside the fixed CLI comparison.</p>
+    <p>Row numbers start at one below the published table heading. Repeated text points to every occurrence. The local index retains hashes and positions for unmatched text. Open the family reference to inspect the original. External links are optional.</p>
+    <p>A match does not establish firmware support, permission, response completeness or appliance behavior. A missing match cannot establish incompatibility. The comparison covers these public pages only.</p>
+    <h3>Source index SHA-256</h3><code id="index"></code>
+  </details>
+  <footer>Offline comparison · No commands are sent by this report.</footer>
+</main>
+<noscript>Open coverage.csv to inspect each family without JavaScript.</noscript>
+<script id="matrixData" type="application/json">{{DATA}}</script>
+<script>{{JS}}</script>
+</body>
+</html>

@@ -175,6 +175,42 @@ def families(directory):
     return sources, by_profile
 
 
+def group_positions(view):
+    """Bind row numbers, equality and notation without copying unmatched source text."""
+    groups = {}
+    for profile in sorted(view):
+        for family, rows in view[profile]:
+            by_text = defaultdict(list)
+            api_only = []
+            dual = []
+            for position, (literal, kinds) in enumerate(rows, 1):
+                assert literal and kinds in (["CLI"], ["API"], ["CLI", "API"])
+                if "CLI" in kinds:
+                    by_text[literal].append(position)
+                    if "API" in kinds:
+                        dual.append(position)
+                else:
+                    api_only.append(position)
+            groups[family] = {
+                "api_only": api_only,
+                "dual": dual,
+                "cli": [
+                    {
+                        "rows": matches,
+                        "sha256": sha(literal.encode("utf8")),
+                        "angle": bool(re.search(r"<[^<>]+>", literal)),
+                        "square": bool(re.search(r"\[[^]]+\]", literal)),
+                    }
+                    for literal, matches in by_text.items()
+                ],
+            }
+    assert len(groups) == 23
+    assert sum(len(g["cli"]) for g in groups.values()) == 1719
+    assert sum(len(g["dual"]) for g in groups.values()) == 36
+    assert sum(len(g["api_only"]) for g in groups.values()) == 178
+    return groups
+
+
 def fixed_references():
     """The original guide has two profiles on each row. Check each link's owner."""
     base = guide("catalog")
@@ -350,8 +386,8 @@ def attach_cases(repository, entries):
         groups[example["outcome"]] += 1
         entries[pair]["fixtures"].append(example)
     assert groups == {
-        "exact": 588,
-        "refused": 35,
+        "exact": 594,
+        "refused": 39,
         "excerpts": 5,
         "restored": 1,
         "wrapped": 2,
@@ -719,14 +755,15 @@ def make(repo, directory):
     assert set(access_tables.COMPACT) <= set(
         entries[access_tables.IOS, access_tables.APS]["fields"]
     )
-    assert sum(bool(x["matrix"]) for x in items) == 188
-    assert len({t["name"] for x in items for t in x["templates"]}) == 248
-    assert len({f["input"] for x in items for f in x["fixtures"]}) == 626
-    assert sum(len(x["fields"]) for x in items) == 2546
+    assert sum(bool(x["matrix"]) for x in items) == 189
+    assert len({t["name"] for x in items for t in x["templates"]}) == 250
+    assert len({f["input"] for x in items for f in x["fixtures"]}) == 636
+    assert sum(len(x["fields"]) for x in items) == 2560
     index = {
         "ntc": COMMIT,
         "index_sha256": sha(source),
         "families": sources,
+        "family_positions": group_positions(views),
         "fixtures": groups,
         "fixed": items,
         "native": native_readers(views),
@@ -794,12 +831,12 @@ def main():
 
         assert catalog() == json.loads(raw)
         print("Packaged index and every source binding match.")
-    print("243 fixed CLI bindings, 248 NTC templates, 2546 field bindings, 626 inputs.")
+    print("245 fixed CLI bindings, 250 NTC templates, 2560 field bindings, 636 inputs.")
     print(
         "4 optional Junos readers with 35 output columns. Three additional literal operations and one alternate version reader."
     )
     print(
-        "188 exact CLI matches in the corresponding 8.2.0 family pages. 55 without an exact match."
+        "189 exact CLI matches in the corresponding 8.2.0 family pages. 56 without an exact match."
     )
     print(
         "37 GETs, 20 export-only selections, two POST transports, four session settings and eleven selector examples."

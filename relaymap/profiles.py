@@ -12,6 +12,7 @@ from . import (
     access_tables,
     expanded,
     forwarding_tables,
+    ios_ip,
     routeros_tables,
     s300,
     switch_tables,
@@ -296,6 +297,10 @@ for _profile,_additions in forwarding_tables.COMMANDS.items():
     SIGNATURES[_profile].update(forwarding_tables.GATES[_profile])
 
 
+EXTENDED[ios_ip.PROFILE].update(ios_ip.COMMANDS)
+SIGNATURES[ios_ip.PROFILE].update(ios_ip.GATES)
+
+
 def resources(platform, key):
     stems = SPECIAL.get((platform, key), (EXTENDED[platform][key].replace(" ", "_"),))
     return tuple(f"{platform}_{stem}.textfsm" for stem in stems)
@@ -380,7 +385,8 @@ def parse_table(platform, key, text):
         # The table class joins multi-template datasets through their declared keys.
         # Always specify exact resources, never an external index or a user path.
         rows=[]
-        for block in switch_tables.blocks(platform,key,text):
+        source = ios_ip.template_input(text) if (platform,key)==(ios_ip.PROFILE,ios_ip.IP) else text
+        for block in switch_tables.blocks(platform,key,source):
             parser = clitable.CliTable(template_dir=str(files("ntc_templates") / "templates"))
             parser.ParseCmd(block, templates=":".join(resources(platform, key)))
             rows.extend({col.lower(): value for col, value in zip(parser.header, row, strict=True)}
@@ -409,6 +415,8 @@ def parse_table(platform, key, text):
         xr_tables.validate(key, text, rows)
     if forwarding_tables.has(platform,key):
         forwarding_tables.validate(platform,key,text,rows)
+    if platform==ios_ip.PROFILE and (key==ios_ip.GENERAL or key in ios_ip.COMMANDS):
+        ios_ip.validate(key,text,rows)
     if access is not None:
         access_tables.validate(platform,key,access,rows)
     if (platform, key) == ("cisco_nxos", "ospf"):

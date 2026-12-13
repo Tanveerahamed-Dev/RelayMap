@@ -1,0 +1,4 @@
+Interface              IP-Address      VRF                              Protocol
+Vlan20                 198.51.100.1    BLUE                             up
+Vlan21                 203.0.113.2     RED                              down
+Vl22                   unassigned      RED                              down

@@ -1,5 +1,7 @@
 # Start a collection
 
+To compare Cisco interface addresses with routing-instance membership, see the [IPv4 interface guide](ip-interfaces.md). Use **Family coverage** in **Command sources** to review [the exact published row matches](family-coverage.md) for your platform.
+
 For an earlier direct collection with missing results, start with [Missing tables](gaps.md). Choose the original inventory and a verified device snapshot. Generating the assignment and loading it into the collector are offline steps.
 
 For multiple sources choose **Mixed collection**. The [four-source example and batch builder](batch.md) demonstrate separate approvals, parallel work, partial returns and recovery. Choose [Repeat selected sources](repeat.md) to run whole jobs again without opening unrelated inputs or reusing old returns.

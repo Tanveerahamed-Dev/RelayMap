@@ -9,6 +9,7 @@ from . import (
     SSH_READS,
     TIMED,
     forwarding_tables,
+    ios_ip,
     seed_history,
     ssh_response,
     tree_scopes,
@@ -149,6 +150,8 @@ def reconstruct(raw, i, device, plan, record):
                 "delivery", "phase", "api", "http_status", "elapsed_ms"}
         if measured and row["sha256"] is not None and (not inherited or "processing" in row):
             fields.add("processing")
+        if row["status"]=="ok" and effective==ios_ip.PROFILE and key==ios_ip.IP:
+            fields.add("ipv4_context")
         if row["sha256"] is not None and forwarding_tables.has(effective,key):
             fields.add("forwarding_proof")
         if row["status"] == "ok" and xr_tables.is_route(effective, key):
@@ -221,6 +224,9 @@ def reconstruct(raw, i, device, plan, record):
                 processing_us+=sum(detail[name] for name in ("capture_us","parse_us","table_us"))
             decision={}
             effective, rows, error = interpret(device, effective, key, body,decision,guard=guard)
+            if "ipv4_context" in row:
+                require(not error and row["ipv4_context"]==ios_ip.context(body),
+                        "interface context differs from the response")
             if "forwarding_proof" in row:
                 expected=forwarding_tables.proof(effective,key,body,not error)
                 require(json.dumps(row["forwarding_proof"],sort_keys=True)==json.dumps(expected,sort_keys=True),

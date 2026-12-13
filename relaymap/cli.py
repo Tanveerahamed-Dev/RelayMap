@@ -58,6 +58,7 @@ from .workspace import (
     build_chassis_demo,
     build_forwarding_demo,
     build_identification_demo,
+    build_ip_demo,
     build_lab,
     build_limit_demo,
     build_manager_demo,
@@ -110,6 +111,9 @@ def _parser():
     lookup=tasks.add_parser("show",help="return source definitions for a profile and optional key")
     lookup.add_argument("profile")
     lookup.add_argument("dataset",nargs="?")
+    matrix=tasks.add_parser("coverage",help="compare exact CLI text to the pinned public family pages")
+    matrix.add_argument("--family",help="family label listed by sources coverage")
+    matrix.add_argument("--row",type=int,help="one-based row in that family table")
     for operation in ("build","verify"):
         action=tasks.add_parser(operation)
         action.add_argument("--plan",type=Path,help="optional inventory, site job or controller scope")
@@ -158,6 +162,12 @@ def _parser():
     decisions=limit_ops.add_parser("evidence")
     decisions.add_argument("run",type=Path)
     decisions.add_argument("--expected",help="separately retained snapshot SHA-256")
+    ipv4=sub.add_parser("ipv4",help="compare recorded Cisco interface and VRF observations offline")
+    ip_ops=ipv4.add_subparsers(dest="operation",required=True)
+    ip_ops.add_parser("demo").add_argument("--out",type=Path,required=True)
+    evidence_ip=ip_ops.add_parser("evidence")
+    evidence_ip.add_argument("run",type=Path)
+    evidence_ip.add_argument("--expected",help="separately retained snapshot SHA-256")
     fwd=sub.add_parser("forwarding",help="inspect captured Cisco forwarding tables and compare one destination offline")
     cases=fwd.add_subparsers(dest="operation",required=True)
     cases.add_parser("demo").add_argument("--out",type=Path,required=True)
@@ -461,7 +471,10 @@ def _summary(path, snapshot):
         info.update(collection_scope.summary(collection_scope.bind(snapshot)))
     if "site_job" in snapshot:
         info["site_job"]=snapshot["site_job"]
-    from . import forwarding, junos_chassis, route_limit_view
+    from . import forwarding, ip_observations, junos_chassis, route_limit_view
+    if ip_observations.available(snapshot):
+        ipv4=ip_observations.observations(snapshot)
+        info["ipv4"]={key:ipv4[key] for key in ("counts","limited","review")}
     if forwarding.available(snapshot):
         details=forwarding.summary(snapshot)
         info["forwarding"]={k:details[k] for k in ("requested","accepted","incomplete")}
@@ -666,6 +679,9 @@ def _execute(args):
         from . import operation_sources
         if args.operation=="show":
             _print(operation_sources.lookup(args.profile,args.dataset))
+        elif args.operation=="coverage":
+            from .matrix_coverage import lookup as coverage_lookup
+            _print(coverage_lookup(operation_sources.catalog(),family=args.family,position=args.row))
         elif args.operation=="verify":
             _print(operation_sources.verify(args.out,args.plan,expected=args.expected))
         else:
@@ -701,6 +717,13 @@ def _execute(args):
         details=evidence(verify(args.run,expected=args.expected))
         _print(details)
         return 2 if details["incomplete"] else 0
+    if args.action=="ipv4":
+        from . import ip_observations
+        if args.operation=="demo":
+            return _summary(args.out,build_ip_demo(args.out))
+        result=ip_observations.observations(verify(args.run,expected=args.expected))
+        _print(result)
+        return 2 if result["review"] else 0
     if args.action=="forwarding":
         from . import forwarding
         if args.operation=="demo":

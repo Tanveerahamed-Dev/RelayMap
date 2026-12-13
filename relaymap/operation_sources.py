@@ -7,7 +7,7 @@ import io
 import json
 from importlib.resources import files
 
-from . import __version__, junos_tables, route_limits, source_plan
+from . import __version__, junos_tables, matrix_coverage, route_limits, source_plan
 from . import apic_contract as apic
 from . import catalyst_contract as center
 from . import manager_contract as manager
@@ -19,7 +19,7 @@ from .inventory import API_PROFILES, PAGING
 from .storage import create_local_folder, local_folder, local_read
 from .vendor_api import ENDPOINTS
 
-INDEX_SHA256 = "8e75d07bb8c891ddffb785485dd25799e979ea69000a6f01b4b05b701ff194fb"
+INDEX_SHA256 = "fa0519746a707229f5caf9c3fba912876209f7936e7ab03f35472deb8428524a"
 SECTIONS = ("fixed", "native", "controller", "transport", "selection")
 RECEIPT = "source-receipt.json"
 
@@ -175,6 +175,16 @@ def catalog():
         == API_PROFILES
     )
     _controllers(data)
+    fixtures = [f for row in data["fixed"] for f in row["fixtures"]]
+    counts = {
+        key: sum(f["outcome"] == key for f in fixtures)
+        for key in ("exact", "refused", "restored", "wrapped")
+    }
+    counts["excerpts"] = sum("excerpt" in f for f in fixtures)
+    _require(
+        counts == data["fixtures"]
+        and sum(counts.values()) - counts["excerpts"] == len(fixtures)
+    )
     return data
 
 
@@ -306,8 +316,16 @@ def _bundle(plan):
         "plan_sha256": selection["sha256"] if selection else None,
         "groups": len(selection["groups"]) if selection else 0,
     }
+    coverage = matrix_coverage.audit(data)
+    overview["coverage"] = coverage["summary"]
     raw = encode({"overview": overview, "catalog": data, "plan": selection})
-    result = {"sources.json": raw, "fields.csv": _csv(data), "report.html": _html(raw)}
+    result = {
+        "sources.json": raw,
+        "fields.csv": _csv(data),
+        "report.html": _html(raw),
+        "coverage.html": matrix_coverage.render(coverage, INDEX_SHA256),
+        "coverage.csv": matrix_coverage.export(coverage),
+    }
     receipt = encode(
         {
             "overview": overview,

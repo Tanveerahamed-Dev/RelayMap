@@ -134,6 +134,9 @@ def _table(t):
     values = t["rows"]
     if backups:
         values = ((n in backups, row) for n, row in enumerate(t["rows"], 1))
+    if "ipv4_context" in t:
+        from .ios_ip import annotated
+        values = annotated(t)
     if "starred" in t.get("forwarding_proof",{}):
         from .forwarding import marked_records
         values = marked_records(t)

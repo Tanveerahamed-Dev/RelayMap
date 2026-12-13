@@ -14,11 +14,13 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from . import (
+    IOS_ADDRESS,
     LAYOUT_CHECKS,
     __version__,
     apic_input,
     catalyst_input,
     collection_scope,
+    ios_ip,
     manager_input,
     meraki_capture,
     meraki_input,
@@ -680,6 +682,8 @@ def validate_record(doc):
             )
             if kind in DIRECT:
                 extra, size, endpoints, listed = _review_device(job)
+                if any(ios_ip.requested(d) for d in job["targets"]):
+                    _check(doc["collector"] in IOS_ADDRESS,"unsupported IP interface selection")
                 if any("require_vlan_layout" in d for d in job["targets"]):
                     _check(
                         doc["collector"] in LAYOUT_CHECKS,

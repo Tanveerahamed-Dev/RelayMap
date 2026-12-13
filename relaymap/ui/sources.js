@@ -442,5 +442,12 @@
     if(r.fixtures) fixtures(view,r);
     view.scrollTop=0;
   }
+  const sample=db.fixtures;
+  const total=db.fixed.reduce((n,value)=>n+value.fixtures.length,0);
+  el("caseCounts").textContent=total+" public inputs · "+sample.exact+" exact YAML matches · "+
+    sample.wrapped+" wrapped tables · "+sample.restored+" restored interface · "+sample.refused+" full inputs refused. "+
+    sample.excerpts+" short excerpts were checked separately.";
   switchTo(mode);
+  const initial=location.hash.slice(1);
+  if(source.has(initial))showSource(initial);
 })();

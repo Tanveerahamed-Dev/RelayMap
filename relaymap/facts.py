@@ -61,6 +61,8 @@ INTERFACE_FIELDS = {
     ("paloalto_panos", "management"): ("name", None, None, None, ("ipv4_address", "ipv6_address")),
     ("aruba_aoscx", "interfaces"): ("interface", "link_admin", "link_status", None,
                                       ("ip_address", "secondary_ip_address")),
+    ("cisco_ios", "ip_interfaces"): ("interface", None, "link_status", "protocol_status", ()),
+    ("cisco_ios", "vrf_interfaces"): ("interface", None, None, "proto_state", ("ip_address",)),
     ("cisco_ios", "interface_detail"): ("interface", None, "link_status", "protocol_status", ("ip_address",)),
     ("arista_eos", "interface_detail"): ("interface", None, "link_status", "protocol_status", ("ip_address",)),
     ("cisco_nxos", "interface_detail"): ("interface", "admin_state", "link_status", None, ("ip_address",)),
@@ -266,6 +268,15 @@ def interfaces(device):
                         item = _address(text, row) if key == "ip_address" else _address(text, {})
                     if item:
                         addresses.append({**item, "field": key})
+            vrf = _label(row.get("vrf"))
+            if (device["platform"],result["dataset"])==("cisco_ios","ip_interfaces"):
+                labels=result.get("ipv4_context",())
+                if index>len(labels) or labels[index-1]["scope_label"]!="interface":
+                    vrf=None
+                for ip,mask in zip(row["ip_address"],row["prefix_length"],strict=True):
+                    item=_address(ip+"/"+mask,{})
+                    if item:
+                        addresses.append({**item,"field":"ip_address"})
             if (device["platform"], result["dataset"]) == ("cisco_xr", "ipv4_details"):
                 for ip, mask in zip(row["sec_ip_address"], row["sec_prefix_length"], strict=True):
                     item = _address(ip + "/" + mask, {})
@@ -276,7 +287,7 @@ def interfaces(device):
                    **({"vpn":row["vpn-id"]} if device["platform"]=="cisco_sdwan_manager" else {}),
                    "sha256": result["sha256"], "name": _label(row.get(label)),
                    "admin": _label(row.get(admin)), "link": _label(row.get(link)),
-                   "protocol": _label(row.get(proto)), "vrf": _label(row.get("vrf")),
+                   "protocol": _label(row.get(proto)), "vrf": vrf,
                    **({"flags":row["flags"]} if device["platform"]=="mikrotik_routeros" and result["dataset"]=="ip_interfaces" else {}),
                    "mtu": _label(row.get("mtu")), "addresses": addresses}
 

@@ -1,6 +1,6 @@
 # Extended CLI coverage
 
-The [original four profiles](catalog.md) keep their previous defaults. This catalog adds 205 fixed selections, including 18 more families. The table below is an explicit allowlist for SSH or offline import. The [named VRF operation](routing-scopes.md) has a separate grammar and prerequisite. An inventory can also select NX-OS and EOS commands through the [documented HTTPS transports](vendor-api.md). Device release, model, enabled features and account privileges determine actual availability. The live compatibility of these selections remains unverified.
+The [original four profiles](catalog.md) keep their previous defaults. This catalog adds 207 fixed selections, including 18 more families. The table below is an explicit allowlist for SSH or offline import. The [named VRF operation](routing-scopes.md) has a separate grammar and prerequisite. An inventory can also select NX-OS and EOS commands through the [documented HTTPS transports](vendor-api.md). Device release, model, enabled features and account privileges determine actual availability. The live compatibility of these selections remains unverified.
 
 Review [Cisco forwarding collection](forwarding.md) before selecting a forwarding or adjacency table. Full displays can be large. Select only the evidence you need. Existing routing-table count checks do not bound these separate requests.
 
@@ -45,6 +45,8 @@ Additional families require an explicit platform or inclusion in a [supported co
 | `ap_cdp` | `show ap cdp neighbors` | [Cisco Catalyst 9800 collected displays](https://www.cisco.com/c/en/us/td/docs/wireless/controller/9800/command-reference/b_wireless_cr/show-commands.html) |
 | `snooping` | `show ip dhcp snooping binding` | [Cisco Catalyst 9000 DHCP snooping](https://www.cisco.com/c/en/us/support/docs/ip/dynamic-host-configuration-protocol-dhcp-dhcpv6/217055-operate-and-troubleshoot-dhcp-snooping.html) |
 | `fib` | `show ip cef` | [Cisco Express Forwarding example](https://www.cisco.com/c/en/us/td/docs/ios/ipswitch/configuration/guide/convert/ips_cef/cef_basic_config.html) |
+| `ip_interfaces` | `show ip interface` | [Cisco IOS IP Addressing Services](https://www.cisco.com/c/en/us/td/docs/ios-xml/ios/ipaddr/command/ipaddr-cr-book/ipaddr-r1.html) |
+| `vrf_interfaces` | `show ip vrf interfaces` | [Cisco IOS VRF interfaces example](https://www.cisco.com/c/en/us/td/docs/ios-xml/ios/qos/command/qos-cr-book/qos-s3.html) |
 | `cef_detail` | `show ip cef detail` | [Cisco IOS IP Switching reference](https://www.cisco.com/c/en/us/td/docs/ios/ipswitch/command/reference/isw_book/isw_s1.html) |
 | `disabled_ports` | `show interfaces status err-disabled` | [Cisco Catalyst 9600 IOS XE 17.15](https://www.cisco.com/c/en/us/td/docs/switches/lan/catalyst9600/software/release/17-15/command_reference/b_1715_9600_cr/interface_and_hardware_commands.html) |
 | `vrfs` | `show vrf detail` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121752) |
@@ -349,6 +351,8 @@ Each fixed display uses a published [RouterOS command path](https://manual.mikro
 | `ospf` | `/routing ospf neighbor print` | [MikroTik](https://manual.mikrotik.com/docs/cli-reference/routing/ospf/neighbor/) · [NTC index 881](https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/ntc_templates/templates/index#L881) |
 
 ## What was checked
+
+The [Cisco IPv4 interface study](ip-interfaces.md) covers the additional IOS IP and VRF tables, the strengthened general display check and the remaining Nexus ambiguity. [Family coverage](family-coverage.md) distinguishes literal matches, repeated rows and bracketed text.
 
 [IOS XR route and peer evidence](ios-xr.md) covers fifteen additional selections. The 25 accepted transcripts produced 228 rows across 120 table-specific fields. The audit verifies each catalog spelling against the index options. The linked Cisco and matrix references provide the syntax evidence.
 

@@ -1,0 +1,24 @@
+.ipaBody{margin-bottom:15px;min-width:0}
+.ipaBody[hidden]{display:none}
+.ipaFocus{background:#fff;border:1px solid var(--line);border-radius:13px;padding:17px 20px}
+.ipaLine,.ipaTabs,.ipaFoot{display:flex;align-items:center;gap:9px 13px;flex-wrap:wrap}
+.ipaLine h3{font-size:15px;margin:0 auto 0 0}
+.ipaLine select{max-width:min(390px,100%);font-size:13px}
+.ipaCards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:15px 0 12px}
+.ipaCell{display:grid;align-content:start;justify-items:start;min-width:0;overflow-wrap:anywhere;border-radius:9px;padding:13px 14px;border:1px solid #dbe6ed;background:#f4f8fa;gap:5px}
+.ipaCell:nth-child(-n+2){background:#f0f8f6;border-color:#cde4e0}
+.ipaCell small{font-size:11px;font-weight:650;text-transform:uppercase;letter-spacing:.04em;color:#506b7d}
+.ipaCell strong{font-size:14px;font-weight:650;line-height:1.35;color:#123347}
+.ipaCell span{font-size:12px;color:#425f75}
+.ipaFoot{border-radius:7px;font-size:13px;color:#794513;background:#fff1dd;padding:10px 13px;overflow-wrap:anywhere}
+.ipaFoot[data-state=agrees]{color:#116558;background:#e3f4ef}
+.ipaFoot span{margin-right:auto}
+.ipaTabs{margin-top:13px;gap:7px}
+.ipaTab{font-size:12px;padding:8px 12px;border:1px solid var(--line);border-radius:7px;background:white;color:#345367;font-weight:600}
+.ipaTab[aria-pressed=true]{color:white;background:#143849;border-color:#143849}
+.ipaTab:disabled{opacity:.6;cursor:default}
+.ipaTab:hover:enabled,.ipaProof:hover{border-color:#529a90}
+.ipaProof{display:grid;width:100%;min-width:0;text-align:left;gap:5px;background:#f6f9fa;color:#00675d;border:1px solid var(--line);padding:11px 13px;border-radius:7px;overflow-wrap:anywhere;margin-bottom:8px}
+.ipaProof code{font-size:11px;color:var(--dim);white-space:normal}
+@media(max-width:1160px){.ipaCards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:610px){.ipaFocus{padding:13px}.ipaLine h3{width:100%}.ipaLine select{width:100%}.ipaCards{gap:8px}.ipaCell{padding:9px}.ipaCell strong,.ipaFoot{font-size:12px}.ipaTab{font-size:12px;padding:7px 9px}}

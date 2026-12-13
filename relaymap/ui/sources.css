@@ -24,6 +24,9 @@ header{background:#102d40;color:white}
 .local i{width:7px;height:7px;border-radius:50%;background:#7ce0bb}
 .bar button{border:1px solid #577382;border-radius:6px;padding:6px 11px;margin-left:8px}
 .bar button:hover{background:#23465a}
+#matrixLink{color:#bcf1e4;font-size:13px;text-decoration-color:#87b7b2}
+@media(max-width:760px){#matrixLink{margin-left:auto;font-size:12px}.bar{gap:8px}}
+@media(max-width:510px){.bar{height:auto!important;min-height:61px;flex-wrap:wrap;padding-block:9px}.bar #explain{margin-left:0;padding:5px 7px}.brand{font-size:17px}}
 .intro{padding:22px 1px;justify-content:space-between}
 h1{font-size:clamp(27px,2.5vw,35px);line-height:1.18;letter-spacing:-1.2px}
 .intro p,footer{color:var(--muted);font-size:14px;margin-top:6px}

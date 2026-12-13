@@ -6,7 +6,14 @@ import time
 from dataclasses import replace
 from datetime import UTC, datetime
 
-from . import forwarding_tables, route_limits, seed_history, tree_scopes, xr_tables
+from . import (
+    forwarding_tables,
+    ios_ip,
+    route_limits,
+    seed_history,
+    tree_scopes,
+    xr_tables,
+)
 from .catalog import command_for, parse
 from .inventory import PAGING, classify, version_command
 from .scopes import name_of, withheld
@@ -311,6 +318,8 @@ def acquire(device, source, depth, limit, stop, save, checkpoint=None, store_row
                                 "phase": phase, "api": meta, "http_status": http_status, "rows": rows})
                 if decision:
                     results[-1]["identification"]=decision
+                if state=="ok" and platform==ios_ip.PROFILE and key==ios_ip.IP:
+                    results[-1]["ipv4_context"]=ios_ip.context(response)
                 if sha is not None and forwarding_tables.has(platform,key):
                     results[-1]["forwarding_proof"]=forwarding_tables.proof(platform,key,response,state=="ok")
                 if state == "ok" and xr_tables.is_route(platform, key):

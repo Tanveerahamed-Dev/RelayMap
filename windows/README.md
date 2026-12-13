@@ -1,5 +1,7 @@
 # Run RelayMap on Windows
 
+Choose **IP interface demo** to [inspect source rows and routing context](../docs/ip-interfaces.md). Open **Command sources** and select **Family coverage** for the [published CLI comparison](../docs/family-coverage.md). Both examples are offline.
+
 Choose **Missing tables → Three-request example** to review a partial collection and the two different outcomes of a reduced job. Open [the guide](../docs/gaps.md) before using **Prepare a follow-up job** or **Load a verified job**. Neither action initiates collection.
 
 Choose **Mixed collection → Selected-source example** to repeat two of three jobs with [updated inputs](../docs/repeat.md). Open **Check against previous batch** to recheck both reports. **Open command sources** in a plan review ends the review and opens an offline reference without collecting.
@@ -74,6 +76,6 @@ uv pip install --python $python pyinstaller==6.22.3
 .\dist\RelayMap\RelayMap-CLI.exe --check-desktop
 ```
 
-The spec takes public examples from `examples/demo`, `examples/lab`, `examples/controller`, `examples/dashboard`, `examples/routing`, `examples/accounts`, `examples/wireless`, `examples/identification`, `examples/switching`, `examples/vedge`, `examples/manager`, `examples/routeros`, `examples/catalyst`, `examples/xr`, `examples/route-limits`, `examples/campus-access`, `examples/batch`, `examples/apic`, `examples/junos-chassis` and `examples/forwarding`. Keep these folders free of private files. The unsigned executables share a runtime and 248 selected template resources. This build does not imply code signing, hardware qualification or validation on another Windows host.
+The spec takes public examples from `examples/demo`, `examples/lab`, `examples/controller`, `examples/dashboard`, `examples/routing`, `examples/accounts`, `examples/wireless`, `examples/identification`, `examples/switching`, `examples/vedge`, `examples/manager`, `examples/routeros`, `examples/catalyst`, `examples/xr`, `examples/route-limits`, `examples/campus-access`, `examples/batch`, `examples/apic`, `examples/junos-chassis`, `examples/forwarding` and `examples/ip-interfaces`. Keep these folders free of private files. The unsigned executables share a runtime and 250 selected template resources. This build does not imply code signing, hardware qualification or validation on another Windows host.
 
 The source launcher can also run with `uv run --locked python -m relaymap.desktop` if the selected interpreter has Tk. The CLI works without Tk.

@@ -1,10 +1,11 @@
 """RelayMap network snapshot collector."""
 
-__version__ = "0.34.0"
+__version__ = "0.35.0"
 
 # Explicit tested recording generations. Never accept unknown versions based
 # only on a numeric comparison.
-LAYOUT_CHECKS = (__version__,)
+IOS_ADDRESS = (__version__,)
+LAYOUT_CHECKS = ("0.34.0", *IOS_ADDRESS)
 SELECTED_BATCHES = ("0.33.0", *LAYOUT_CHECKS)
 FORWARDING = ("0.32.0", *SELECTED_BATCHES)
 EXACT_RECEIPTS = ("0.31.0", *FORWARDING)

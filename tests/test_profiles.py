@@ -43,6 +43,12 @@ from tests.test_vendor_api import (
 ROOT = Path(__file__).resolve().parents[1]
 REFUSED = {
     **_REFUSALS,
+    # A header without a confirmed IP layout or a standalone VRF title
+    # cannot establish the contents of a complete table.
+    "cisco_ios_show_ip_interface2.raw":"interface_layout_unconfirmed",
+    "cisco_ios_show_ip_interface4.raw":"interface_layout_unconfirmed",
+    "cisco_ios_show_ip_interface8.raw":"interface_layout_unconfirmed",
+    "cisco_ios_show_ip_vrf_interfaces_empty.raw":"unrecognized_output",
     # Disabled CEF, inconsistent advertised totals, noncanonical prefixes
     # and two empty trailing slot sections all withhold the entire table.
     "show_ip_cef_disabled.raw": "command_rejected",
@@ -125,8 +131,8 @@ def complete_s300(name, raw, expected):
 class Profiles(unittest.TestCase):
     def test_default_scope_and_no_catalog_collisions(self):
         self.assertEqual(len(COMMANDS), 22)
-        self.assertEqual(sum(map(len, COMMANDS.values())), 243)
-        self.assertEqual(len(all_templates()), 248)
+        self.assertEqual(sum(map(len, COMMANDS.values())), 245)
+        self.assertEqual(len(all_templates()), 250)
         for p, choices in COMMANDS.items():
             with self.subTest(platform=p):
                 self.assertEqual(len(choices), len(set(choices.values())))
@@ -266,7 +272,7 @@ def verify_all(repo, wire=False):
         selected.setdefault(pair, (raw, expected))
     checks.assertEqual(rejections, set(REFUSED))
     checks.assertEqual(wrapped, set(CONTINUATIONS))
-    checks.assertEqual((accepted, len(wrapped), restored, refused, excerpts, crossed, len(selected)), (588, 2, 1, 35, 5, 10732, 243))
+    checks.assertEqual((accepted, len(wrapped), restored, refused, excerpts, crossed, len(selected)), (594, 2, 1, 39, 5, 11304, 245))
     print(f"{accepted} full YAML matches, {len(wrapped)} full wrapped tables with verified suffixes, "
           f"{restored} independently restored interface case, {refused} expected refusals, {excerpts} separate excerpt checks.")
     print(f"{crossed} wrong dataset selections refused. {len(selected)} combinations. {len(all_templates())} templates.")

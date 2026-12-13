@@ -1,0 +1,21 @@
+{
+  "devices": [
+    {
+      "name": "gateway",
+      "host": "192.0.2.61",
+      "platform": "cisco_ios",
+      "datasets": [
+        "ip_interfaces",
+        "vrf_interfaces"
+      ]
+    },
+    {
+      "name": "blue-gw",
+      "host": "192.0.2.2",
+      "platform": "cisco_nxos",
+      "datasets": [
+        "ip_interfaces"
+      ]
+    }
+  ]
+}

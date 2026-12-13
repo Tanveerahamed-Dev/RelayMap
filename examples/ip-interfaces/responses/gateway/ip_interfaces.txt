@@ -1,0 +1,41 @@
+Vlan20 is up, line protocol is up
+  Internet address is 198.51.100.1/24
+  MTU is 1500 bytes
+  Helper addresses are 203.0.113.70
+                       203.0.113.71
+  Directed broadcast forwarding is disabled
+  Secondary address 192.0.2.1/24
+  Outgoing Common access list is not set
+  Outgoing access list is ACL-OUT
+  Inbound Common access list is not set
+  Inbound  access list is ACL-IN
+  IP fast switching is enabled
+  VPN Routing/Forwarding "BLUE"
+Vlan21 is up, line protocol is up
+  Internet address is 203.0.113.1/24
+  MTU is 1500 bytes
+  Helper address is not set
+  Directed broadcast forwarding is disabled
+  Outgoing access list is not set
+  Inbound  access list is not set
+  IP fast switching is enabled
+  VPN Routing/Forwarding "GREEN"
+Tunnel5001 is up, line protocol is up
+  Internet address is 192.0.2.100/31
+  MTU is 1472 bytes
+  Helper address is not set
+  Directed broadcast forwarding is disabled
+  Outgoing access list is not set
+  Inbound  access list is not set
+  IP fast switching is enabled
+  Tunnel VPN Routing/Forwarding "BLUE"
+Tunnel0 is up, line protocol is up
+  Interface is unnumbered. Using address of Loopback0 (192.0.2.10)
+  MTU is 1486 bytes
+  Helper address is not set
+  Directed broadcast forwarding is disabled
+  Outgoing access list is not set
+  Inbound  access list is not set
+  IP fast switching is enabled
+GigabitEthernet0/0/0 is administratively down, line protocol is down
+  Internet protocol processing disabled

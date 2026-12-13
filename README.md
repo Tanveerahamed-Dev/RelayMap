@@ -6,6 +6,12 @@ Collect read-only network evidence from devices and controllers. Review the exac
 
 **Status** — Independent implementation tested with public parser fixtures and local SSH and TLS simulators. Physical-device compatibility, production scale and full IP Fabric parity remain unverified.
 
+## Check the command coverage
+
+Choose **Command sources → Family coverage** in the offline source browser. Across 23 public IP Fabric 8.2.0 family pages, 214 of 1,719 distinct family and CLI text pairs match a fixed RelayMap operation. This measures literal overlap. The [family report](docs/family-coverage.md) explains both sides of the comparison and links to each source.
+
+Choose **IP interface demo** to [compare two Cisco interface displays](docs/ip-interfaces.md). The example shows a VRF, primary address and protocol disagreement. Read the [import limitations](docs/ip-interfaces.md#review-before-collection) before interpreting file-based records.
+
 ## Collect the missing tables
 
 Open **Missing tables → Three-request example**. The six-device simulation starts with two gaps in 51 tables. One shared LLDP request can qualify both target devices. Inspect the [follow-up guide](docs/gaps.md) to see what happens when that observation is missing.
@@ -75,7 +81,7 @@ In this example, replay and both lookups return 2. The IP lookup finds one ARP o
 | Saved responses | [Import indexed Cisco toolkit captures](docs/toolkit.md), read local response files or [compare IP Fabric exports](docs/reference.md). |
 | Independent sites | [Issue a site plan](docs/sites.md) or combine named snapshots. Reused addresses stay separate. |
 
-The template catalog has 243 fixed platform and dataset combinations across 22 device profiles. An additional four Junos selections provide three further operations and an alternative reader for the existing version request. RelayMap also supports [named VRF routes](docs/routing-scopes.md) on four profiles, 16 [Meraki Dashboard GET operations](docs/meraki.md), five [Cisco SD-WAN Manager GET operations](docs/manager.md), five [Cisco Catalyst Center GET operations](docs/catalyst-center.md) and 11 [Cisco APIC GET operations](docs/apic.md).
+The template catalog has 245 fixed platform and dataset combinations across 22 device profiles. An additional four Junos selections provide three further operations and an alternative reader for the existing version request. RelayMap also supports [named VRF routes](docs/routing-scopes.md) on four profiles, 16 [Meraki Dashboard GET operations](docs/meraki.md), five [Cisco SD-WAN Manager GET operations](docs/manager.md), five [Cisco Catalyst Center GET operations](docs/catalyst-center.md) and 11 [Cisco APIC GET operations](docs/apic.md).
 
 [Review history](docs/history.md) · [Refresh selected devices](docs/refresh.md) · [Assign account groups](docs/accounts.md) · [Follow discovery](docs/discovery.md) · [Recover interrupted work](docs/recovery.md) · [Inspect large tables](docs/large-tables.md)
 
@@ -112,11 +118,11 @@ The SSH session expects a stable ASCII prompt or a [supported profile-specific p
 
 ## Choose a collection profile
 
-The table counts template catalog selections. The [four explicit Junos readers](docs/junos-chassis.md) bring the Junos profile to 18 choices. Across all profiles, the 247 fixed choices include the two mutually exclusive interpretations of the Junos version request.
+The table counts template catalog selections. The [four explicit Junos readers](docs/junos-chassis.md) bring the Junos profile to 18 choices. Across all profiles, the 249 fixed choices include the two mutually exclusive interpretations of the Junos version request.
 
 | Family | Platform value | Template catalog selections |
 | --- | --- | ---: |
-| Cisco IOS and IOS XE | `cisco_ios` | 33 |
+| Cisco IOS and IOS XE | `cisco_ios` | 35 |
 | Cisco NX-OS | `cisco_nxos` | 29 |
 | Arista EOS | `arista_eos` | 16 |
 | Juniper Junos | `juniper_junos` | 14 |
@@ -227,6 +233,8 @@ The examples below run locally. Each link opens a worked sequence and its expect
 
 | Goal | Walkthroughs |
 | --- | --- |
+| Compare the catalog with published family pages | [Count row positions and exact texts](docs/family-coverage.md) |
+| Review IPv4 interfaces | [Compare address and VRF observations](docs/ip-interfaces.md) · [Sample inputs](examples/ip-interfaces/README.md) |
 | Inspect a planned request | [Trace commands, properties and parser fields](docs/command-sources.md) |
 | Run several sources | [Plan, collect, verify and recover a mixed batch](docs/batch.md) · [Sample input](examples/batch/demo.batch.json) |
 | Collect missing device tables | [Prepare and verify a smaller job](docs/gaps.md) · [Reproduce both simulations](tests/verify_gap_example.py) |
