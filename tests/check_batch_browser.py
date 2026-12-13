@@ -31,7 +31,7 @@ def scenario(browser, opts, w, h):
         open_url(folder / "report.html")
         value = json.loads(p.locator("#data").text_content())
         actual = json.loads((folder / "batch-result.json").read_bytes())
-        assert value.pop("labels") == {
+        expected_labels = {
             "devices": "Devices",
             "toolkit": "Cisco toolkit",
             "dashboard": "Dashboard",
@@ -39,6 +39,16 @@ def scenario(browser, opts, w, h):
             "manager_export": "Manager export",
             "catalyst": "Catalyst Center",
         }
+        # The HTML contains the full source list for the recorded release, even
+        # if a particular job does not use one of the adapters.
+        assert value["collector"] == actual["collector"]
+        if actual["collector"] == "0.29.0":
+            assert not {"apic", "apic_export"}.intersection(
+                job["type"] for job in actual["jobs"]
+            )
+        else:
+            expected_labels.update(apic="Cisco APIC", apic_export="APIC export")
+        assert value.pop("labels") == expected_labels
         digests = {
             n: hashlib.sha256((folder / n).read_bytes()).hexdigest()
             for n in ("jobs.csv", "report.html")
