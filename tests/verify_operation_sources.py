@@ -350,8 +350,8 @@ def attach_cases(repository, entries):
         groups[example["outcome"]] += 1
         entries[pair]["fixtures"].append(example)
     assert groups == {
-        "exact": 578,
-        "refused": 27,
+        "exact": 588,
+        "refused": 35,
         "excerpts": 5,
         "restored": 1,
         "wrapped": 2,
@@ -719,10 +719,10 @@ def make(repo, directory):
     assert set(access_tables.COMPACT) <= set(
         entries[access_tables.IOS, access_tables.APS]["fields"]
     )
-    assert sum(bool(x["matrix"]) for x in items) == 187
-    assert len({t["name"] for x in items for t in x["templates"]}) == 244
-    assert len({f["input"] for x in items for f in x["fixtures"]}) == 608
-    assert sum(len(x["fields"]) for x in items) == 2527
+    assert sum(bool(x["matrix"]) for x in items) == 188
+    assert len({t["name"] for x in items for t in x["templates"]}) == 248
+    assert len({f["input"] for x in items for f in x["fixtures"]}) == 626
+    assert sum(len(x["fields"]) for x in items) == 2546
     index = {
         "ntc": COMMIT,
         "index_sha256": sha(source),
@@ -794,12 +794,12 @@ def main():
 
         assert catalog() == json.loads(raw)
         print("Packaged index and every source binding match.")
-    print("239 fixed CLI bindings, 244 NTC templates, 2527 field bindings, 608 inputs.")
+    print("243 fixed CLI bindings, 248 NTC templates, 2546 field bindings, 626 inputs.")
     print(
         "4 optional Junos readers with 35 output columns. Three additional literal operations and one alternate version reader."
     )
     print(
-        "187 exact CLI matches in the corresponding 8.2.0 family pages. 52 without an exact match."
+        "188 exact CLI matches in the corresponding 8.2.0 family pages. 55 without an exact match."
     )
     print(
         "37 GETs, 20 export-only selections, two POST transports, four session settings and eleven selector examples."

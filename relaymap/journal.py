@@ -8,6 +8,7 @@ from . import (
     BRANCHED,
     SSH_READS,
     TIMED,
+    forwarding_tables,
     seed_history,
     ssh_response,
     tree_scopes,
@@ -148,6 +149,8 @@ def reconstruct(raw, i, device, plan, record):
                 "delivery", "phase", "api", "http_status", "elapsed_ms"}
         if measured and row["sha256"] is not None and (not inherited or "processing" in row):
             fields.add("processing")
+        if row["sha256"] is not None and forwarding_tables.has(effective,key):
+            fields.add("forwarding_proof")
         if row["status"] == "ok" and xr_tables.is_route(effective, key):
             fields.add("backup_rows")
         if stream and ("ssh_read" in row or not inherited and
@@ -218,6 +221,10 @@ def reconstruct(raw, i, device, plan, record):
                 processing_us+=sum(detail[name] for name in ("capture_us","parse_us","table_us"))
             decision={}
             effective, rows, error = interpret(device, effective, key, body,decision,guard=guard)
+            if "forwarding_proof" in row:
+                expected=forwarding_tables.proof(effective,key,body,not error)
+                require(json.dumps(row["forwarding_proof"],sort_keys=True)==json.dumps(expected,sort_keys=True),
+                        "forwarding proof differs from the response")
             if "backup_rows" in row:
                 require(not error and isinstance(row["backup_rows"], list)
                         and all(type(n) is int for n in row["backup_rows"])

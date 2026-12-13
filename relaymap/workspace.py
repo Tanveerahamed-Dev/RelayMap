@@ -213,6 +213,24 @@ def build_limit_demo(out, *, stop=None, progress=None):
 
 
 @contextmanager
+def forwarding_assets():
+    folder=Path(getattr(sys,"_MEIPASS",Path(__file__).resolve().parents[1]))/"examples"/"forwarding"
+    if folder.is_dir():
+        yield folder
+        return
+    with tempfile.TemporaryDirectory() as tmp:
+        copy_wheel_resources(Path(tmp),"relaymap_forwarding",r"inventory\.json|responses/[\w-]+/[a-z_]+\.txt")
+        yield Path(tmp)
+
+
+def build_forwarding_demo(out, *, stop=None, progress=None):
+    with forwarding_assets() as assets:
+        devices=inventory(read_json(assets/"inventory.json"))
+        run(devices,Files(assets/"responses"),out,stop=stop,progress=progress)
+    return verify(out)
+
+
+@contextmanager
 def chassis_assets():
     folder=Path(getattr(sys,"_MEIPASS",Path(__file__).resolve().parents[1]))/"examples"/"junos-chassis"
     if folder.is_dir():

@@ -18,6 +18,8 @@ To start a listed device from [prior evidence](history-seeds.md), choose **Histo
 
 To check a collection against IP Fabric, open **Compare snapshots** and select **IP Fabric export**. Choose one verified local run, an inventory CSV or JSON and optional individual device JSON files. The [comparison guide](reference.md) lists the exact source fields. No connections are made.
 
+For [Cisco forwarding evidence](forwarding.md), select `fib` on IOS or NX-OS, `cef_detail` on IOS, or `forwarding_adjacency` on NX-OS. Select `routes` separately for the routing comparison. Check authorization and expected size before collecting full displays.
+
 For [Junos chassis](junos-chassis.md) evidence, choose the explicit Junos profile in **Build inventory**. Select membership and port records for reciprocal checks, plus topology when available. Choose the numbered version reader only if you do not require the standard version reader or automatic platform confirmation.
 
 Use **Cisco APIC → Cisco DevNet example** for a [local ACI export](apic.md). **Build APIC plan** saves a reviewed list of object classes. Use **Saved class responses** for archived replies. For live use, review the entire controller selection before entering an existing APIC session cookie value. The example address cannot be used for a live connection.

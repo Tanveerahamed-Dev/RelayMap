@@ -1,6 +1,8 @@
 # Extended CLI coverage
 
-The [original four profiles](catalog.md) keep their previous defaults. This catalog adds 201 fixed selections, including 18 more families. The table below is an explicit allowlist for SSH or offline import. The [named VRF operation](routing-scopes.md) has a separate grammar and prerequisite. An inventory can also select NX-OS and EOS commands through the [documented HTTPS transports](vendor-api.md). Device release, model, enabled features and account privileges determine actual availability. The live compatibility of these selections remains unverified.
+The [original four profiles](catalog.md) keep their previous defaults. This catalog adds 205 fixed selections, including 18 more families. The table below is an explicit allowlist for SSH or offline import. The [named VRF operation](routing-scopes.md) has a separate grammar and prerequisite. An inventory can also select NX-OS and EOS commands through the [documented HTTPS transports](vendor-api.md). Device release, model, enabled features and account privileges determine actual availability. The live compatibility of these selections remains unverified.
+
+Review [Cisco forwarding collection](forwarding.md) before selecting a forwarding or adjacency table. Full displays can be large. Select only the evidence you need. Existing routing-table count checks do not bound these separate requests.
 
 Use `relaymap catalog` for the whole command set and `relaymap plan INVENTORY` for the actual choices. The left column contains RelayMap dataset names. Specify them in the device's `datasets` list. Omission selects these defaults on new profiles.
 
@@ -42,6 +44,8 @@ Additional families require an explicit platform or inclusion in a [supported co
 | `ap_summary` | `show ap summary` | [Cisco Catalyst 9800 AP summary](https://www.cisco.com/c/en/us/td/docs/wireless/controller/9800/command-reference/b_wireless_cr/show-commands.html) |
 | `ap_cdp` | `show ap cdp neighbors` | [Cisco Catalyst 9800 collected displays](https://www.cisco.com/c/en/us/td/docs/wireless/controller/9800/command-reference/b_wireless_cr/show-commands.html) |
 | `snooping` | `show ip dhcp snooping binding` | [Cisco Catalyst 9000 DHCP snooping](https://www.cisco.com/c/en/us/support/docs/ip/dynamic-host-configuration-protocol-dhcp-dhcpv6/217055-operate-and-troubleshoot-dhcp-snooping.html) |
+| `fib` | `show ip cef` | [Cisco Express Forwarding example](https://www.cisco.com/c/en/us/td/docs/ios/ipswitch/configuration/guide/convert/ips_cef/cef_basic_config.html) |
+| `cef_detail` | `show ip cef detail` | [Cisco IOS IP Switching reference](https://www.cisco.com/c/en/us/td/docs/ios/ipswitch/command/reference/isw_book/isw_s1.html) |
 | `disabled_ports` | `show interfaces status err-disabled` | [Cisco Catalyst 9600 IOS XE 17.15](https://www.cisco.com/c/en/us/td/docs/switches/lan/catalyst9600/software/release/17-15/command_reference/b_1715_9600_cr/interface_and_hardware_commands.html) |
 | `vrfs` | `show vrf detail` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121752) |
 | `stack` | `show switch detail` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121752) |
@@ -69,6 +73,8 @@ Additional families require an explicit platform or inclusion in a [supported co
 | `interface_detail` | `show interface` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121758) |
 | `switchports` | `show interface switchport` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121758) |
 | `stp_roots` | `show spanning-tree root` | [Cisco NX-OS command reference](https://www.cisco.com/en/US/docs/switches/datacenter/nexus6000/sw/command/reference/layer2/7x/n6k-l2_cmds_show.pdf#page=122) |
+| `fib` | `show forwarding ipv4 route` | [Nexus 3000 IPv4 FIB](https://www.cisco.com/c/en/us/td/docs/switches/datacenter/nexus3000/sw/unicast/7x/b_Cisco_Nexus_3000_Series_NX-OS_Unicast_Routing_Configuration_Guide_Release_7_x/b_Cisco_Nexus_3000_Series_NX-OS_Unicast_Routing_Configuration_Guide_Release_7_x_chapter_010001.html) · [Nexus 3600 route example](https://www.cisco.com/c/en/us/td/docs/dcn/nx-os/nexus3600/105x/configuration/unicast/cisco-nexus-3600-switch-nx-os-unicast-routing-configuration-guide/m-configuring-unicast-rib-and-fib.html) |
+| `forwarding_adjacency` | `show forwarding adjacency` | [Nexus 9000 FIB and adjacency verification](https://www.cisco.com/c/en/us/td/docs/switches/datacenter/nexus9000/sw/93x/unicast/configuration/guide/b-cisco-nexus-9000-series-nx-os-unicast-routing-configuration-guide-93x/b-cisco-nexus-9000-series-nx-os-unicast-routing-configuration-guide-93x_chapter_01111.html) · [Nexus 9000 command reference](https://www.cisco.com/c/en/us/td/docs/dcn/nx-os/nexus9000/106x/command-reference/show/b_n9k_show_commands_1063/m_f_showcmds.html) |
 | `disabled_ports` | `show interface status err-disabled` | [Cisco Nexus 9000 interface guide](https://www.cisco.com/c/en/us/td/docs/switches/datacenter/nexus9000/sw/7-x/interfaces/configuration/guide/b_Cisco_Nexus_9000_Series_NX-OS_Interfaces_Configuration_Guide_7x/configuring_basic_interface_parameters.html) |
 | `environment` | `show environment` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121758) |
 | `nve_peers` | `show nve peers` | [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121758) |

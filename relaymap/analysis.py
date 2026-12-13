@@ -5,7 +5,7 @@ import json
 import re
 from collections import Counter
 
-from . import collection_scope, xr_tables
+from . import collection_scope, forwarding, xr_tables
 from .accounts import assignment
 from .endpoint import _mac
 from .meraki_shared import shared_pairs, shared_tables
@@ -101,7 +101,7 @@ def compare(before, after):
                 gaps.append({**item, "before": _state(a), "after": _state(b)})
                 continue
             x, y = _rows(a), _rows(b)
-            roles = xr_tables.role_change(a, b)
+            roles = {**xr_tables.role_change(a, b), **forwarding.marker_change(a,b)}
             if x == y and not roles:
                 same += 1
             else:

@@ -7239,6 +7239,224 @@
       ]
     },
     {
+      "command": "show ip cef",
+      "dataset": "fib",
+      "default": false,
+      "extra_fields": [],
+      "fields": [
+        "ip_address",
+        "prefix_length",
+        "nexthop",
+        "interface"
+      ],
+      "fixtures": [
+        {
+          "input": "tests/cisco_ios/show_ip_cef/show_ip_cef_c2800_v1.raw",
+          "outcome": "exact",
+          "raw_sha256": "51cd6d847731330ddc85fde4f725cf446de6c615fc5b747bd0ede13dda61f6db",
+          "rows": 12,
+          "yaml_sha256": "7b98bffa5ef796746e1729560ccfbe5d5fb4514ba331993c9240b697683d184f"
+        },
+        {
+          "input": "tests/cisco_ios/show_ip_cef/show_ip_cef_c2800_v2.raw",
+          "outcome": "exact",
+          "raw_sha256": "6e634009159e48be5291b8d13a3f7cdde72ee24046efdfffdd6efa973d53474f",
+          "rows": 13,
+          "yaml_sha256": "47ebcc1499d5bd9f3048ac46356d78a98ebc24004f01ead9b8c702ff7db014ab"
+        },
+        {
+          "input": "tests/cisco_ios/show_ip_cef/show_ip_cef_c2900_v1.raw",
+          "outcome": "exact",
+          "raw_sha256": "46af3bdc794a5259c1a1ae6fa9a45e02473f63d96c460cf7af5414eac5b288ea",
+          "rows": 12,
+          "yaml_sha256": "f3946d8e11a3d6969550b7a454c648d24b7bb547259fdb96dad28277892a1c99"
+        },
+        {
+          "input": "tests/cisco_ios/show_ip_cef/show_ip_cef_c3750.raw",
+          "outcome": "exact",
+          "raw_sha256": "57b61a49b808c546ca8d0a65ddf7123dfa52432b980de10315e3cb9aa436b246",
+          "rows": 5,
+          "yaml_sha256": "3a0c94b9980bfd9b9812fb4bed62ca155d8bcfcf0362945fc12005163c160958"
+        },
+        {
+          "input": "tests/cisco_ios/show_ip_cef/show_ip_cef_c3850_v1.raw",
+          "outcome": "exact",
+          "raw_sha256": "1751372bfa0285753cb80f3ebe46f8ef0f26263664a75e545c196eaee7ccd1e0",
+          "rows": 13,
+          "yaml_sha256": "ae372b9e32481bf31a99b5a3bf48f52e902223c70c4e88c4e0ccd6152a480cc3"
+        },
+        {
+          "input": "tests/cisco_ios/show_ip_cef/show_ip_cef_c3850_v2.raw",
+          "outcome": "exact",
+          "raw_sha256": "a1a390498b656f9298fedfb25e86951f5aef4150428e63176c12add182bb7b42",
+          "rows": 8,
+          "yaml_sha256": "8d37325474914513fc1e0844c3ae0eb4c3f644a059b3a47c1edaadf04168b12e"
+        },
+        {
+          "input": "tests/cisco_ios/show_ip_cef/show_ip_cef_disabled.raw",
+          "outcome": "refused",
+          "raw_sha256": "90fbd3d3d2abf2589805f6a4b980ccb45dd69b8254d40fa37e18ddc4ce0df002",
+          "reason": "command_rejected",
+          "rows": null,
+          "yaml_sha256": "42100bac33e7b459aca9235a03c24f603142c5e0bd897ba900fd093014711347"
+        }
+      ],
+      "index_full_match": true,
+      "index_line": 382,
+      "matrix": [],
+      "profile": "cisco_ios",
+      "references": [
+        {
+          "label": "Cisco Express Forwarding example",
+          "url": "https://www.cisco.com/c/en/us/td/docs/ios/ipswitch/configuration/guide/convert/ips_cef/cef_basic_config.html"
+        }
+      ],
+      "templates": [
+        {
+          "declarations": [
+            {
+              "line": 7,
+              "name": "IP_ADDRESS"
+            },
+            {
+              "line": 8,
+              "name": "PREFIX_LENGTH"
+            },
+            {
+              "line": 13,
+              "name": "NEXTHOP"
+            },
+            {
+              "line": 14,
+              "name": "INTERFACE"
+            }
+          ],
+          "fields": [
+            "ip_address",
+            "prefix_length",
+            "nexthop",
+            "interface"
+          ],
+          "name": "cisco_ios_show_ip_cef.textfsm",
+          "sha256": "2b76a7ab02a866e87356b0c40322017f418947ab73bf922f9ba1e7ceeec9b21d"
+        }
+      ]
+    },
+    {
+      "command": "show ip cef detail",
+      "dataset": "cef_detail",
+      "default": false,
+      "extra_fields": [],
+      "fields": [
+        "ip_address",
+        "prefix_length",
+        "nexthop",
+        "interface"
+      ],
+      "fixtures": [
+        {
+          "input": "tests/cisco_ios/show_ip_cef_detail/show_ip_cef_detail_c2800_v1.raw",
+          "outcome": "refused",
+          "raw_sha256": "eeb3000c6448451cc1b7f5c3462085b32df8cca9918e6385a7d0ab648a99dbc9",
+          "reason": "incomplete_output",
+          "rows": null,
+          "yaml_sha256": "8502feb4b957d56ad952d399e38c4a55dc70901848e1e42ac19ca060e4e8223f"
+        },
+        {
+          "input": "tests/cisco_ios/show_ip_cef_detail/show_ip_cef_detail_c2800_v2.raw",
+          "outcome": "refused",
+          "raw_sha256": "92a7ec9d9b51dc7c10efee965628d5aa3386891208a43d19d0e2aa1831bc7962",
+          "reason": "incomplete_output",
+          "rows": null,
+          "yaml_sha256": "a8f0830cd18230c4ffc6ffd43ac7df9d7a05f1a90bb84e3cb2404e381379511b"
+        },
+        {
+          "input": "tests/cisco_ios/show_ip_cef_detail/show_ip_cef_detail_c2900_v1.raw",
+          "outcome": "refused",
+          "raw_sha256": "7996cdd74be39135b5f2e2bb9e525bcb47a9950a07249422971837d75730308b",
+          "reason": "incomplete_output",
+          "rows": null,
+          "yaml_sha256": "88243fa45c0400ccbd0c2d92f0c368abc3bf3fcceb5af89d0226555f5f8f644d"
+        },
+        {
+          "input": "tests/cisco_ios/show_ip_cef_detail/show_ip_cef_detail_c3750.raw",
+          "outcome": "refused",
+          "raw_sha256": "8037072956b64bcf19c360a0c804fa83ea3f7f0614878b709fb32bdc89a61af2",
+          "reason": "incomplete_output",
+          "rows": null,
+          "yaml_sha256": "6e24901a84de514b8f3daa2313744d15eaf09880cfbba2e1000f5b985505e06c"
+        },
+        {
+          "input": "tests/cisco_ios/show_ip_cef_detail/show_ip_cef_detail_c3850_v1.raw",
+          "outcome": "refused",
+          "raw_sha256": "5b5393b1aec3b6d91095ce2716c3c070067499199b9158095a577aca269906d2",
+          "reason": "incomplete_output",
+          "rows": null,
+          "yaml_sha256": "aa4ed6ae2117d7816e2be12b964e91ea125517382276c01b9ec08693428391bf"
+        },
+        {
+          "input": "tests/cisco_ios/show_ip_cef_detail/show_ip_cef_detail_c3850_v2.raw",
+          "outcome": "exact",
+          "raw_sha256": "9080e84f38be692c8d8e6f7e11e31404a13b056c038ae528e9a2f2c7b7ec66f7",
+          "rows": 8,
+          "yaml_sha256": "8d37325474914513fc1e0844c3ae0eb4c3f644a059b3a47c1edaadf04168b12e"
+        }
+      ],
+      "index_full_match": true,
+      "index_line": 336,
+      "matrix": [
+        {
+          "family": "cisco@ios",
+          "rows": [
+            185
+          ]
+        },
+        {
+          "family": "cisco@ios-xe",
+          "rows": [
+            202
+          ]
+        }
+      ],
+      "profile": "cisco_ios",
+      "references": [
+        {
+          "label": "Cisco IOS IP Switching reference",
+          "url": "https://www.cisco.com/c/en/us/td/docs/ios/ipswitch/command/reference/isw_book/isw_s1.html"
+        }
+      ],
+      "templates": [
+        {
+          "declarations": [
+            {
+              "line": 13,
+              "name": "IP_ADDRESS"
+            },
+            {
+              "line": 14,
+              "name": "PREFIX_LENGTH"
+            },
+            {
+              "line": 19,
+              "name": "NEXTHOP"
+            },
+            {
+              "line": 20,
+              "name": "INTERFACE"
+            }
+          ],
+          "fields": [
+            "ip_address",
+            "prefix_length",
+            "nexthop",
+            "interface"
+          ],
+          "name": "cisco_ios_show_ip_cef_detail.textfsm",
+          "sha256": "4c5f6c141ec5ca26c642855b44b30cb7786d4162e5258a87a60b084736998ab9"
+        }
+      ]
+    },
+    {
       "command": "show version",
       "dataset": "version",
       "default": true,
@@ -10262,6 +10480,177 @@
           ],
           "name": "cisco_nxos_show_interface_status_err-disabled.textfsm",
           "sha256": "e6c88f94ed66029a8411a4ab0af3d57c3726be0c2f2a2e8721325687d746abee"
+        }
+      ]
+    },
+    {
+      "command": "show forwarding ipv4 route",
+      "dataset": "fib",
+      "default": false,
+      "extra_fields": [],
+      "fields": [
+        "ip_address",
+        "prefix_length",
+        "nexthop",
+        "interface"
+      ],
+      "fixtures": [
+        {
+          "input": "tests/cisco_nxos/show_forwarding_ipv4_route/cisco_nxos_show_forwarding_ipv4_route.raw",
+          "outcome": "refused",
+          "raw_sha256": "68b6f7352616d2a88d98ded5cffc73507035cf19516035f3e8b8f31527b2de0d",
+          "reason": "invalid_value",
+          "rows": null,
+          "yaml_sha256": "7fd455ee1d7028c30b807b8a4b672e1bc3c4bfb4fafa60e739efeb89139351dd"
+        },
+        {
+          "input": "tests/cisco_nxos/show_forwarding_ipv4_route/cisco_nxos_show_forwarding_ipv4_route_n5596.raw",
+          "outcome": "exact",
+          "raw_sha256": "e728a104e22f7ebcc06838aedfcaf75910766023dbf9e13aa804bca71daebe21",
+          "rows": 121,
+          "yaml_sha256": "32297dccee93e883d574d9650abdd55c51038418b2ec73d8ae495c0cc7ee84ec"
+        }
+      ],
+      "index_full_match": true,
+      "index_line": 425,
+      "matrix": [],
+      "profile": "cisco_nxos",
+      "references": [
+        {
+          "label": "Nexus 3000 IPv4 FIB",
+          "url": "https://www.cisco.com/c/en/us/td/docs/switches/datacenter/nexus3000/sw/unicast/7x/b_Cisco_Nexus_3000_Series_NX-OS_Unicast_Routing_Configuration_Guide_Release_7_x/b_Cisco_Nexus_3000_Series_NX-OS_Unicast_Routing_Configuration_Guide_Release_7_x_chapter_010001.html"
+        },
+        {
+          "label": "Nexus 3600 route example",
+          "url": "https://www.cisco.com/c/en/us/td/docs/dcn/nx-os/nexus3600/105x/configuration/unicast/cisco-nexus-3600-switch-nx-os-unicast-routing-configuration-guide/m-configuring-unicast-rib-and-fib.html"
+        }
+      ],
+      "templates": [
+        {
+          "declarations": [
+            {
+              "line": 1,
+              "name": "IP_ADDRESS"
+            },
+            {
+              "line": 2,
+              "name": "PREFIX_LENGTH"
+            },
+            {
+              "line": 3,
+              "name": "NEXTHOP"
+            },
+            {
+              "line": 4,
+              "name": "INTERFACE"
+            }
+          ],
+          "fields": [
+            "ip_address",
+            "prefix_length",
+            "nexthop",
+            "interface"
+          ],
+          "name": "cisco_nxos_show_forwarding_ipv4_route.textfsm",
+          "sha256": "22ad1025a48f3df5683e7c822eb62ba0bf6a1d5ebbdb6417229c4b772a0146a3"
+        }
+      ]
+    },
+    {
+      "command": "show forwarding adjacency",
+      "dataset": "forwarding_adjacency",
+      "default": false,
+      "extra_fields": [],
+      "fields": [
+        "slot",
+        "nexthop",
+        "rewrite",
+        "interface",
+        "origin_as",
+        "peer_as",
+        "neighbor"
+      ],
+      "fixtures": [
+        {
+          "input": "tests/cisco_nxos/show_forwarding_adjacency/cisco_nxos_show_forwarding_adjacency_1.raw",
+          "outcome": "exact",
+          "raw_sha256": "ba8b3d46802ff2ce14a574860f4e93a09027a8ce788e047d227f3fd53c3d858a",
+          "rows": 9,
+          "yaml_sha256": "03ad5771cf1472dfc161f865584c0822802d0a541a9e9fdfc8bf33db685cb609"
+        },
+        {
+          "input": "tests/cisco_nxos/show_forwarding_adjacency/cisco_nxos_show_forwarding_adjacency_2.raw",
+          "outcome": "exact",
+          "raw_sha256": "8eeea33b3be6ba7cd9776cc6169753db0e3c7349f206a5a885d342f0d62963c0",
+          "rows": 9,
+          "yaml_sha256": "03ad5771cf1472dfc161f865584c0822802d0a541a9e9fdfc8bf33db685cb609"
+        },
+        {
+          "input": "tests/cisco_nxos/show_forwarding_adjacency/cisco_nxos_show_forwarding_adjacency_3.raw",
+          "outcome": "refused",
+          "raw_sha256": "8f8d739b36bcda17b325a8a6875aea37978c653a76ed531e290db0d9f699f08d",
+          "reason": "incomplete_output",
+          "rows": null,
+          "yaml_sha256": "aeb43fea978d550236a9d13cb03746cb066813636c1c6cc0bad7c60cb775cdf6"
+        }
+      ],
+      "index_full_match": true,
+      "index_line": 432,
+      "matrix": [],
+      "profile": "cisco_nxos",
+      "references": [
+        {
+          "label": "Nexus 9000 FIB and adjacency verification",
+          "url": "https://www.cisco.com/c/en/us/td/docs/switches/datacenter/nexus9000/sw/93x/unicast/configuration/guide/b-cisco-nexus-9000-series-nx-os-unicast-routing-configuration-guide-93x/b-cisco-nexus-9000-series-nx-os-unicast-routing-configuration-guide-93x_chapter_01111.html"
+        },
+        {
+          "label": "Nexus 9000 command reference",
+          "url": "https://www.cisco.com/c/en/us/td/docs/dcn/nx-os/nexus9000/106x/command-reference/show/b_n9k_show_commands_1063/m_f_showcmds.html"
+        }
+      ],
+      "templates": [
+        {
+          "declarations": [
+            {
+              "line": 2,
+              "name": "SLOT"
+            },
+            {
+              "line": 3,
+              "name": "NEXTHOP"
+            },
+            {
+              "line": 4,
+              "name": "REWRITE"
+            },
+            {
+              "line": 5,
+              "name": "INTERFACE"
+            },
+            {
+              "line": 6,
+              "name": "ORIGIN_AS"
+            },
+            {
+              "line": 7,
+              "name": "PEER_AS"
+            },
+            {
+              "line": 8,
+              "name": "NEIGHBOR"
+            }
+          ],
+          "fields": [
+            "slot",
+            "nexthop",
+            "rewrite",
+            "interface",
+            "origin_as",
+            "peer_as",
+            "neighbor"
+          ],
+          "name": "cisco_nxos_show_forwarding_adjacency.textfsm",
+          "sha256": "c9d5624332128b1b58dd5171748d0082363f0f3a78487e59ef3a0c295b78e56b"
         }
       ]
     },
@@ -31898,9 +32287,9 @@
     }
   ],
   "fixtures": {
-    "exact": 578,
+    "exact": 588,
     "excerpts": 5,
-    "refused": 27,
+    "refused": 35,
     "restored": 1,
     "wrapped": 2
   },

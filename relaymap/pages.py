@@ -21,7 +21,8 @@ from .inventory import read_file
 from .routing import prefix, selectors, terminal_route
 from .scopes import name_of
 
-PAGED = frozenset({"arp", "mac", "routes", "route_detail", "ipv6_neighbors"})
+PAGED = frozenset({"arp", "mac", "routes", "route_detail", "ipv6_neighbors",
+                   "fib", "cef_detail", "forwarding_adjacency"})
 INLINE_ROWS = 512
 PAGE_ROWS = 1024
 MAX_PAGE = 8 << 20

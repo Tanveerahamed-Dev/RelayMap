@@ -134,6 +134,9 @@ def _table(t):
     values = t["rows"]
     if backups:
         values = ((n in backups, row) for n, row in enumerate(t["rows"], 1))
+    if "starred" in t.get("forwarding_proof",{}):
+        from .forwarding import marked_records
+        values = marked_records(t)
     return {
         **({"backup_rows":len(backups)} if "backup_rows" in t else {}),
         **({"digest_kind": t["digest_kind"]} if "digest_kind" in t else {}),

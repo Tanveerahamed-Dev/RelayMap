@@ -15,6 +15,7 @@ from . import (
     CAMPUS_ACCESS,
     EXACT_RECEIPTS,
     FILTERED,
+    FORWARDING,
     HISTORY_SEEDS,
     JUNOS_CHASSIS,
     ROUTE_LIMITS,
@@ -30,6 +31,7 @@ from . import (
     access_tables,
     activity,
     collection_scope,
+    forwarding_tables,
     junos_tables,
     routeros_tables,
     scheduling,
@@ -679,6 +681,12 @@ def _validate_plan(plan):
     seed_history.validate(plan,devices)
     site_jobs.validate(plan,devices)
     original_devices = plan.get("collection_scope", {}).get("source", plan["inventory"])
+    if (any(forwarding_tables.requested(row) for row in original_devices) or
+            any(forwarding_tables.requested(d.record()) for d in devices)):
+        if schema!=3 or versions["relaymap"] not in FORWARDING:
+            raise ValueError("forwarding selections require a compatible collector")
+        if plan.get("original_source",plan["source"])=="toolkit":
+            raise ValueError("forwarding tables require individual files or reviewed sessions")
     if (any(junos_tables.requested(row) for row in original_devices) or
             any(junos_tables.requested(d.record()) for d in devices)):
         if schema!=3 or versions["relaymap"] not in JUNOS_CHASSIS:

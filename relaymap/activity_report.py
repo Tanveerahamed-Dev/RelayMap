@@ -91,6 +91,7 @@ def execute(args, command):
         "route-limits",
         "access",
         "chassis",
+        "forwarding",
         "xr",
         "routeros",
     }

@@ -11,6 +11,7 @@ from textfsm import clitable
 from . import (
     access_tables,
     expanded,
+    forwarding_tables,
     routeros_tables,
     s300,
     switch_tables,
@@ -290,6 +291,11 @@ for _profile,_additions in access_tables.COMMANDS.items():
     SIGNATURES[_profile].update(access_tables.GATES[_profile])
 
 
+for _profile,_additions in forwarding_tables.COMMANDS.items():
+    EXTENDED[_profile].update(_additions)
+    SIGNATURES[_profile].update(forwarding_tables.GATES[_profile])
+
+
 def resources(platform, key):
     stems = SPECIAL.get((platform, key), (EXTENDED[platform][key].replace(" ", "_"),))
     return tuple(f"{platform}_{stem}.textfsm" for stem in stems)
@@ -349,6 +355,8 @@ def parse_table(platform, key, text):
         raise ValueError("unrecognized_output")
     cells=None
     access=None
+    if forwarding_tables.has(platform,key):
+        forwarding_tables.before(platform,key,text)
     if key in access_tables.COMMANDS.get(platform,{}):
         if key==access_tables.APS:
             compact=access_tables.compact_summary(text)
@@ -399,6 +407,8 @@ def parse_table(platform, key, text):
         switch_tables.validate(platform,key,text,rows)
     if platform == xr_tables.PROFILE and key in xr_tables.COMMANDS:
         xr_tables.validate(key, text, rows)
+    if forwarding_tables.has(platform,key):
+        forwarding_tables.validate(platform,key,text,rows)
     if access is not None:
         access_tables.validate(platform,key,access,rows)
     if (platform, key) == ("cisco_nxos", "ospf"):

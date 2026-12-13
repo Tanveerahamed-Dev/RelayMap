@@ -1,0 +1,5 @@
+Prefix               Next Hop             Interface
+0.0.0.0/0            192.0.2.1            GigabitEthernet1/0/1
+198.51.100.0/24      192.0.2.2            GigabitEthernet1/0/2
+203.0.113.0/24       192.0.2.4            GigabitEthernet1/0/3
+203.0.113.64/26      drop

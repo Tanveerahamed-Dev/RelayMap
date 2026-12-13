@@ -19,7 +19,7 @@ from .inventory import API_PROFILES, PAGING
 from .storage import create_local_folder, local_folder, local_read
 from .vendor_api import ENDPOINTS
 
-INDEX_SHA256 = "479a3a9ad9a333c818052eda1a488612313715e8e8bc3f159751411a35cdd0ad"
+INDEX_SHA256 = "8e75d07bb8c891ddffb785485dd25799e979ea69000a6f01b4b05b701ff194fb"
 SECTIONS = ("fixed", "native", "controller", "transport", "selection")
 RECEIPT = "source-receipt.json"
 

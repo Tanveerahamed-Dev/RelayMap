@@ -22,6 +22,8 @@ Under **Compare snapshots**, choose **IP Fabric comparison example** or **IP Fab
 
 Under **Routing demo**, choose **Explore IOS XR routing and scoped discovery**. In [the XR example](../examples/xr/README.md) inspect the deferred device, route backups and separate routing tables. The [XR guide](../docs/ios-xr.md) covers the fifteen optional requests.
 
+Choose **Forwarding demo** for an [offline Cisco comparison](../docs/forwarding.md). Select an address under the query controls or enter a numeric IPv4 destination. Choose **Save lookup JSON** to retain that one result. **Export coverage CSV** saves the displayed selection list.
+
 Choose **Junos chassis demo** to open [the Junos example](../docs/junos-chassis.md). Inspect a line or select the amber port conflict. Use the device selector to review two numbered software versions on the second input.
 
 Choose **Cisco APIC** to open the [pinned local export](../examples/apic/README.md), import a file or review one class selection. Open **ACI fabric → Coverage** to tell an empty reply from an unrequested class. The [APIC guide](../docs/apic.md) describes the per-class files and the limits of live reads.
@@ -68,6 +70,6 @@ uv pip install --python $python pyinstaller==6.22.3
 .\dist\RelayMap\RelayMap-CLI.exe --check-desktop
 ```
 
-The spec takes public examples from `examples/demo`, `examples/lab`, `examples/controller`, `examples/dashboard`, `examples/routing`, `examples/accounts`, `examples/wireless`, `examples/identification`, `examples/switching`, `examples/vedge`, `examples/manager`, `examples/routeros`, `examples/catalyst`, `examples/xr`, `examples/route-limits`, `examples/campus-access`, `examples/batch`, `examples/apic` and `examples/junos-chassis`. Keep these folders free of private files. The unsigned executables share a runtime and 244 selected template resources. This build does not imply code signing, hardware qualification or validation on another Windows host.
+The spec takes public examples from `examples/demo`, `examples/lab`, `examples/controller`, `examples/dashboard`, `examples/routing`, `examples/accounts`, `examples/wireless`, `examples/identification`, `examples/switching`, `examples/vedge`, `examples/manager`, `examples/routeros`, `examples/catalyst`, `examples/xr`, `examples/route-limits`, `examples/campus-access`, `examples/batch`, `examples/apic`, `examples/junos-chassis` and `examples/forwarding`. Keep these folders free of private files. The unsigned executables share a runtime and 248 selected template resources. This build does not imply code signing, hardware qualification or validation on another Windows host.
 
 The source launcher can also run with `uv run --locked python -m relaymap.desktop` if the selected interpreter has Tk. The CLI works without Tk.

@@ -13,6 +13,7 @@ from . import (
     campus_access,
     collection_scope,
     decisions,
+    forwarding,
     junos_chassis,
     legacy_report,
     route_limit_view,
@@ -73,6 +74,8 @@ def _project(snapshot, checks):
         data["xr"] = xr.observations(snapshot, compact=True)
     if route_limit_view.available(snapshot):
         data["route_limits"]=route_limit_view.evidence(snapshot)
+    if forwarding.available(snapshot):
+        data["forwarding"] = forwarding.summary(snapshot)
     if junos_chassis.available(snapshot):
         data["chassis"]=junos_chassis.observations(snapshot,compact=True)
     if campus_access.available(snapshot):
@@ -131,6 +134,8 @@ def _project(snapshot, checks):
         if "controller" in data:
             device.update(_select(original, "networkId organizationId"))
         for raw, result in zip(original["results"], device["results"], strict=True):
+            if "forwarding_proof" in raw:
+                result["forwarding_proof"]=raw["forwarding_proof"]
             if "backup_rows" in raw:
                 result["backup_rows"] = raw["backup_rows"]
             result.update(_select(raw, "captured phase delivery elapsed_ms http_status processing"))
@@ -428,6 +433,24 @@ def workspace(snapshot, baseline=None, *, checks=None, reference=None):
     if any("chassis" in item for item in payload["runs"]):
         script+="\n"+_asset("junos-chassis.js")
         style+="\n"+_asset("junos-chassis.css")
+    if any("forwarding" in item for item in payload["runs"]):
+        bindings = {
+            "if (result.api) panel.append(": (
+                "const ffMarkers=result.forwarding_proof?element('div'):null;\n"
+                "    if(ffMarkers){panel.append(ffMarkers);ffInspectMarkers(ffMarkers,result,[]);}\n"
+                "    if (result.api) panel.append("),
+            "grid(list,bar,fields.map(k=>col(k,k)),items);": (
+                "if(ffMarkers)ffInspectMarkers(ffMarkers,result,items);\n"
+                "      grid(list,bar,fields.map(k=>col(k,k)),items);"),
+            "body.append(inspectBoth);": (
+                "body.append(inspectBoth);\n  if(r.forwarding_markers)ffChange(body,r);"),
+        }
+        for old,new in bindings.items():
+            if script.count(old)!=1:
+                raise RuntimeError("unexpected forwarding report template")
+            script=script.replace(old,new)
+        script+="\n"+_asset("forwarding.js")
+        style+="\n"+_asset("forwarding.css")
     if packed_size:
         initializer = "const payload = JSON.parse($('snapshot').textContent);"
         if script.count(initializer) != 1:

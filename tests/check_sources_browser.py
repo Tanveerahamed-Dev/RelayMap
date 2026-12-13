@@ -39,7 +39,7 @@ def exercise(browser, options, width, height):
         visible()
 
     def count(n):
-        expect(page.locator("#found")).to_have_text(f"{n} of 239 records")
+        expect(page.locator("#found")).to_have_text(f"{n} of 243 records")
 
     def select(label):
         filter_box.select_option(label=label)
@@ -48,7 +48,7 @@ def exercise(browser, options, width, height):
     base = open_local(options.folder)
     assert not base["plan"]
     db = base["catalog"]
-    assert len(db["fixed"]) == 239
+    assert len(db["fixed"]) == 243
     expect(matches).to_have_count(65)
     page.locator("#explain").click()
     expect(page.locator("#about")).to_be_visible()
@@ -59,11 +59,11 @@ def exercise(browser, options, width, height):
     expect(page.locator("#found")).to_contain_text("66–130")
     page.locator(".pager").get_by_text("Previous", exact=False).click()
     select("No exact row")
-    count(52)
+    count(55)
     expect(chosen).to_contain_text("No identical CLI string")
     assert all("No exact row" in text for text in matches.all_inner_texts())
     select("Exact matrix row")
-    expect(page.locator("#found")).to_have_text("1–65 of 187 records")
+    expect(page.locator("#found")).to_have_text("1–65 of 188 records")
     select("Index prefix only")
     count(4)
     expect(chosen).to_contain_text("matches a prefix only")
@@ -223,7 +223,7 @@ def exhaustive(page, db):
         for group in ["fixed", "native", "controller", "selection", "transport"]
         for r in db[group]
     ]
-    assert len(rows) == len(records) == 317
+    assert len(rows) == len(records) == 321
     base = "https://github.com/networktocode/ntc-templates/blob/" + db["ntc"] + "/"
     bindings = fixtures = links = 0
     for (title, fields, urls), record in zip(rows, records, strict=True):
@@ -278,7 +278,7 @@ def exhaustive(page, db):
                 " › ".join(p) if isinstance(p, list) else p
                 for p in record.get("fields", [])
             )
-    assert (bindings, fixtures) == (2527, 608)
+    assert (bindings, fixtures) == (2546, 626)
     print(
         f"Verified all {len(rows)} catalog rows, {bindings} fixed CLI field bindings, {fixtures} sample pairs and {links} rendered link targets."
     )

@@ -56,6 +56,7 @@ from .wireless import wireless_facts
 from .workspace import (
     build_access_demo,
     build_chassis_demo,
+    build_forwarding_demo,
     build_identification_demo,
     build_lab,
     build_limit_demo,
@@ -155,6 +156,17 @@ def _parser():
     decisions=limit_ops.add_parser("evidence")
     decisions.add_argument("run",type=Path)
     decisions.add_argument("--expected",help="separately retained snapshot SHA-256")
+    fwd=sub.add_parser("forwarding",help="inspect captured Cisco forwarding tables and compare one destination offline")
+    cases=fwd.add_subparsers(dest="operation",required=True)
+    cases.add_parser("demo").add_argument("--out",type=Path,required=True)
+    for action in ("coverage","lookup"):
+        cmd=cases.add_parser(action)
+        cmd.add_argument("run",type=Path)
+        cmd.add_argument("--expected",help="separately retained snapshot digest")
+        if action=="lookup":
+            cmd.add_argument("device")
+            cmd.add_argument("address")
+            cmd.add_argument("--table",choices=("fib","cef_detail"))
     from .junos_chassis import TABLES as CHASSIS_TABLES
     chassis = sub.add_parser("chassis", help="review Junos members, ports, device tables and numbered versions")
     tasks = chassis.add_subparsers(dest="operation", required=True)
@@ -447,7 +459,10 @@ def _summary(path, snapshot):
         info.update(collection_scope.summary(collection_scope.bind(snapshot)))
     if "site_job" in snapshot:
         info["site_job"]=snapshot["site_job"]
-    from . import junos_chassis, route_limit_view
+    from . import forwarding, junos_chassis, route_limit_view
+    if forwarding.available(snapshot):
+        details=forwarding.summary(snapshot)
+        info["forwarding"]={k:details[k] for k in ("requested","accepted","incomplete")}
     if junos_chassis.available(snapshot):
         detail=junos_chassis.observations(snapshot,compact=True)
         info["chassis"]={key:detail[key] for key in ("counts","incomplete","review_needed")}
@@ -681,6 +696,18 @@ def _execute(args):
         details=evidence(verify(args.run,expected=args.expected))
         _print(details)
         return 2 if details["incomplete"] else 0
+    if args.action=="forwarding":
+        from . import forwarding
+        if args.operation=="demo":
+            return _summary(args.out,build_forwarding_demo(args.out))
+        snapshot=verify(args.run,expected=args.expected)
+        if args.operation=="coverage":
+            result=forwarding.summary(snapshot)
+            _print(result)
+            return 2 if result["incomplete"] else 0
+        result=forwarding.lookup(snapshot,args.device,args.address,args.table)
+        _print(result)
+        return 2 if result["review"] else 0
     if args.action=="chassis":
         from . import junos_chassis
         if args.operation=="demo":

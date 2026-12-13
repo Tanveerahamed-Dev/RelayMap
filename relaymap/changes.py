@@ -3,7 +3,7 @@
 import json
 from collections import Counter
 
-from . import collection_scope, route_limit_view, xr_tables
+from . import collection_scope, forwarding, route_limit_view, xr_tables
 from .accounts import assignment
 from .analysis import _state, comparison_boundary
 from .facts import identity
@@ -136,7 +136,7 @@ def changes(before, after):
                     result["kind"] = "unknown"
             else:
                 earlier, later = _multiset(left, ()), _multiset(right, ())
-                roles = xr_tables.role_change(left, right)
+                roles = {**xr_tables.role_change(left,right), **forwarding.marker_change(left,right)}
                 result.update(roles)
                 kind = "unchanged" if earlier == later and not roles else "rows_changed"
                 ignore = TIMERS.get(key)

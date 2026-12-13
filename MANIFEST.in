@@ -23,5 +23,6 @@ recursive-include examples/campus-access *.json *.md *.txt
 recursive-include examples/batch *.json *.md
 recursive-include examples/apic *.json *.md
 recursive-include examples/junos-chassis *.json *.txt *.md
+recursive-include examples/forwarding *.json *.txt *.md
 recursive-include third_party/network-sketcher-cisco-extension LICENSE NOTICE
 recursive-include third_party/ntc-templates LICENSE NOTICE

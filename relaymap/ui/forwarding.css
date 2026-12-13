@@ -1,0 +1,50 @@
+.ffPane{min-width:0;margin-bottom:20px}
+.ffBox{background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 2px 5px #10293408;padding:21px 23px;min-width:0}
+.ffForm{display:grid;grid-template-columns:minmax(130px,.8fr) minmax(200px,1.25fr) minmax(145px,1fr) auto;gap:14px;align-items:end}
+.ffForm .field :is(input,select){max-width:100%;width:100%;height:40px}
+.ffForm .field span{font-weight:650;color:#39566b;font-size:13px}
+.ffApply{min-height:40px;text-align:center;font-size:14px;padding:9px 22px;background:#0a7169;color:white;border-radius:8px}
+.ffApply:hover{background:#09554f}
+.ffQuick{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:12px;color:var(--dim);margin:13px 0 10px}
+.ffQuick:empty{display:none}
+.ffPick,.ffMac,.ffCmd{color:#145877;font-weight:550;font-size:12px;font-family:var(--mono);padding:5px 9px;border-radius:6px;background:#f1f6fa;border:1px solid #deebf4;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.ffPick:hover,.ffMac:hover,.ffCmd:hover{background:#dff5ef;border-color:#9ccfc4;color:#06514b}
+.ffStatus{display:flex;gap:12px;align-items:center;flex-wrap:wrap;color:#506a7a;font-size:13px;margin:17px 0 14px}
+#ffSave{margin-left:auto}
+.ffCards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
+.ffCard{min-width:0;border:1px solid #dde8f1;border-top:3px solid #5677bd;border-radius:10px;padding:15px 17px 12px}
+.ffCard.fib{border-top-color:#19887c}
+.ffHead{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap;margin-bottom:5px}
+.ffHead h3{font-size:15px}
+.ffPrefix{font:600 21px/1.4 var(--mono);margin:14px 0 8px;letter-spacing:-.03em;color:#19374d}
+.ffPaths{max-height:288px;overflow:auto}
+.ffPath{display:flex;width:100%;align-items:center;gap:10px;padding:10px 5px;border-top:1px solid #e9eef2}
+.ffPath .stack{flex:1;min-width:0}
+.ffPath small{font-weight:500;color:#586f85}
+.ffPath strong{font-size:12px;font-weight:650;color:#116b72;white-space:nowrap}
+.ffPath:hover{background:#f3f9fa}
+.ffLimit,.ffIntro{font-size:13px;line-height:1.6;color:var(--dim);margin-top:12px}
+.ffAdj{padding:15px 0 0}
+.ffAdj h3{font-size:15px;margin-bottom:4px}
+.ffGroup{margin-top:10px;border-top:1px solid var(--line);display:grid;grid-template-columns:160px minmax(100px,155px) minmax(0,1fr);gap:12px;align-items:center;padding-top:10px}
+.ffGroup .badge{justify-self:start}
+.ffMatches{display:flex;gap:9px;flex-wrap:wrap;min-width:0}
+.ffBody .notice{margin:12px 0 0}
+.ffPane .ffTableReview{margin-top:10px}
+table[data-view=forwarding] :is(th,td){padding-inline:10px}
+table[data-view=forwarding] :is(th,td):first-child{padding-left:21px}
+table[data-view=forwarding] :is(th,td):last-child{padding-right:21px}
+@media(max-width:980px){
+ .ffForm{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .ffGroup{grid-template-columns:minmax(0,.9fr) minmax(0,1fr)}
+ .ffMatches{grid-column:1/-1}
+}
+@media(max-width:690px){
+ .ffBox{padding:15px}
+ .ffForm,.ffCards{grid-template-columns:minmax(0,1fr)}
+ .ffPath{flex-wrap:wrap}
+ .ffPrefix{font-size:19px}
+ .ffStatus{gap:9px}
+ #ffSave{margin-left:0}
+ .ffHead .muted{font-size:12px}
+}

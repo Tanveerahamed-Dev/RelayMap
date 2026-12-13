@@ -30,6 +30,7 @@ inventory*.json
 !examples/route-limits/inventory.json
 !examples/campus-access/inventory.json
 !examples/junos-chassis/inventory.json
+!examples/forwarding/inventory.json
 *.ppk
 *.p12
 *.pfx

@@ -196,6 +196,11 @@ def inspect_result(root, name, key, *, offset=0, limit=100, raw_out=None):
         tree_scope = tree_scopes.decision(device["platform"],key,device["results"])
         from .route_limit_view import for_result
         routing_limit = for_result(snap, device, key)
+        proof = result.get("forwarding_proof")
+        if proof and "starred" in proof:
+            from .forwarding import marked
+            result={**result,"forwarding_proof":{**{k:v for k,v in proof.items() if k!="starred"},
+                    "marked_rows":list(marked(result,offset,end))}}
         return {"snapshot": snap["id"], "device": name,
                 **({"route_limit":routing_limit} if routing_limit else {}),
                 **({"source_rows": result["source_rows"][offset:end]} if ("catalyst" in snap or "apic" in snap) else {}),

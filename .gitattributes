@@ -1,3 +1,5 @@
 * text=auto eol=lf
 *.txt text eol=lf
 *.png binary
+# This switch display uses seven equals signs to separate slot sections.
+examples/forwarding/responses/distribution/forwarding_adjacency.txt conflict-marker-size=32

@@ -1,0 +1,32 @@
+{
+  "devices": [
+    {
+      "name": "distribution",
+      "host": "192.0.2.51",
+      "platform": "cisco_nxos",
+      "datasets": [
+        "routes",
+        "fib",
+        "forwarding_adjacency"
+      ]
+    },
+    {
+      "name": "edge",
+      "host": "192.0.2.52",
+      "platform": "cisco_ios",
+      "datasets": [
+        "routes",
+        "fib",
+        "cef_detail"
+      ]
+    },
+    {
+      "name": "branch",
+      "host": "192.0.2.53",
+      "platform": "cisco_ios",
+      "datasets": [
+        "cef_detail"
+      ]
+    }
+  ]
+}
