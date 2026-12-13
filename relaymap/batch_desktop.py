@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 
-from . import batch, batch_plan
+from . import batch, batch_plan, batch_repeat
 from .accounts import close_logins
 from .storage import local_folder
 
@@ -12,29 +12,51 @@ NAME = "Mixed collection"
 DEMO = "Four-source example"
 RUN = "Review a saved plan"
 VERIFY = "Verify a batch"
+VERIFY_PAIR = "Check against previous batch"
+PAIR_INPUTS = "Verify pair with original folders"
 RECOVER = "Recover an interrupted batch"
 CHECK_COPY = "Verify a recovered view"
-OPTIONS = (DEMO, RUN, VERIFY, RECOVER, CHECK_COPY)
+SELECT = "Repeat selected sources"
+REPEAT_DEMO = "Selected-source example"
+PICK = "Choose previous positions"
+REVIEW_REPEAT = "Review selected positions"
+OPTIONS = (DEMO, RUN, SELECT, REPEAT_DEMO, VERIFY, VERIFY_PAIR, RECOVER, CHECK_COPY)
 ACTION = {
     DEMO: "Run example",
+    SELECT: "Choose sources",
+    REPEAT_DEMO: "Run example",
     RUN: "Review plan",
     VERIFY: "Verify reports",
+    VERIFY_PAIR: "Check both batches",
     RECOVER: "Recover offline",
     CHECK_COPY: "Check recovery",
 }
 TEXT = {
+    SELECT: "Use the original batch JSON and a checked earlier batch. Choose specific sources and review only those operations before collecting.",
+    REPEAT_DEMO: "Recover two missing inputs in a three-source simulation, then repeat only Chassis and Forwarding. No controller access.",
     DEMO: "Run the local access, Dashboard, Manager and Catalyst Center examples in pairs. Review the four reports together. No network access.",
     RUN: "Choose a batch JSON file. Check the complete source list and the maximum parallel work before approving a collection.",
+    VERIFY_PAIR: "Check both reports and match each repeated source to its previous result. Use the separately retained digest of the new batch.",
     VERIFY: "Rebuild the combined report from its original child snapshots. Use the separately retained result digest if available.",
     RECOVER: "After collection has stopped, select the original folder and its reviewed plan digest. Only sealed returns can enter the new view.",
     CHECK_COPY: "Select the recovered view and original batch folder. The recovered view can be checked only against the original inputs.",
 }
 PROCEED = "run reviewed batch"
+CHECK_LIVE = "recheck before credentials"
+EXPLAIN = "inspect this selection offline"
 
 
 def entries(mode):
     fields = [(None, "") for _ in range(5)]
-    if mode == RUN:
+    if mode == SELECT:
+        fields[1] = ("batch_plan", "Original batch JSON")
+        fields[2] = ("batch_folder", "Previous batch")
+        fields[3] = ("batch_digest", "Result SHA-256")
+    elif mode == VERIFY_PAIR:
+        fields[1] = ("batch_folder", "Repeated batch")
+        fields[2] = ("batch_previous", "Previous batch")
+        fields[3] = ("batch_digest", "New result SHA-256")
+    elif mode == RUN:
         fields[1] = ("batch_plan", "Batch JSON")
     elif mode in (VERIFY, RECOVER, CHECK_COPY):
         fields[1] = (
@@ -47,9 +69,132 @@ def entries(mode):
             "batch_approval" if mode == RECOVER else "batch_digest",
             "Plan SHA-256" if mode == RECOVER else "Result SHA-256",
         )
-    if mode in (DEMO, RUN, RECOVER):
+    if mode in (DEMO, RUN, RECOVER, SELECT, REPEAT_DEMO):
         fields[4] = ("out", "Save under")
     return fields
+
+
+def choose_sources(parent, previous):
+    """No selection by default. The operator sees previous outcomes before any prompt."""
+    import tkinter as tk
+    from tkinter import simpledialog, ttk
+
+    class Pick(simpledialog.Dialog):
+        def body(self, host):
+            self.result = None
+            self.jobs = previous["jobs"]
+            total = len(self.jobs)
+            title = (
+                "Recovered source positions"
+                if previous["recovered"]
+                else "Previous source jobs"
+            )
+            ttk.Label(host, text=title, font=("Segoe UI", 13, "bold")).grid(
+                row=0, column=0, sticky="w"
+            )
+            ttk.Label(
+                host,
+                text="Select the jobs to repeat. Ctrl or Shift selects multiple rows. No earlier response is counted as current.",
+                wraplength=665,
+            ).grid(row=1, column=0, sticky="w", pady=8)
+            columns = ("name", "kind", "mode", "state", "rows")
+            box = self.tree = ttk.Treeview(
+                host,
+                columns=columns,
+                show="headings",
+                height=min(9, max(3, total)),
+                selectmode="extended",
+            )
+            for k, title, w in zip(
+                columns,
+                ("Source", "Collector", "Access", "Earlier result", "Accepted"),
+                (158, 148, 75, 145, 89),
+                strict=True,
+            ):
+                box.column(k, width=w, stretch=True, minwidth=58)
+                box.heading(k, text=title)
+            for j in self.jobs:
+                captured = (
+                    "—"
+                    if j["parsed"] is None
+                    else f"{j['parsed']} / {j['table_records']}"
+                )
+                box.insert(
+                    "",
+                    "end",
+                    iid=str(j["position"]),
+                    values=(
+                        j["name"],
+                        batch_plan.LABELS[j["type"]],
+                        "LIVE" if j["live"] else "Files",
+                        j["state"].replace("_", " "),
+                        captured,
+                    ),
+                )
+            host.columnconfigure(0, weight=1)
+            box.grid(row=2, column=0, sticky="nsew")
+            scrollbar = ttk.Scrollbar(host, command=box.yview)
+            scrollbar.grid(row=2, column=1, sticky="ns")
+            box.configure(yscrollcommand=scrollbar.set)
+            bar = ttk.Frame(host)
+            bar.grid(row=3, column=0, sticky="ew", pady=8)
+            ttk.Button(
+                bar, text="Select jobs needing review", command=self.review_jobs
+            ).pack(side="left")
+            ttk.Button(bar, text="Clear", command=self.clear).pack(side="left", padx=8)
+            self.msg = tk.StringVar(
+                host, "Select at least one job. Review and credentials come next."
+            )
+            ttk.Label(host, textvariable=self.msg, wraplength=665).grid(
+                row=4, column=0, sticky="w"
+            )
+            box.bind("<<TreeviewSelect>>", self.changed)
+            return box
+
+        def selected(self):
+            keys = set(self.tree.selection())
+            return [r for r in self.jobs if str(r["position"]) in keys]
+
+        def changed(self, *_):
+            chosen = self.selected()
+            self.msg.set(
+                f"{len(chosen)} selected. {sum(v['live'] for v in chosen)} live. Review the exact operations before starting."
+            )
+
+        def clear(self):
+            self.tree.selection_remove(*self.tree.selection())
+            self.changed()
+
+        def review_jobs(self):
+            matches = [
+                str(j["position"]) for j in self.jobs if j["state"] != "complete"
+            ]
+            if matches:
+                self.tree.selection_set(matches)
+            else:
+                self.clear()
+            self.changed()
+
+        def validate(self):
+            if not self.selected():
+                self.msg.set("Choose one or more sources, or cancel.")
+                return False
+            return True
+
+        def apply(self):
+            self.result = tuple(j["name"] for j in self.selected())
+
+        def buttonbox(self):
+            bar = ttk.Frame(self)
+            bar.pack(fill="x", padx=12, pady=9)
+            ttk.Button(bar, text="Review selected", command=self.ok).pack(side="right")
+            ttk.Button(bar, text="Cancel", command=self.cancel).pack(
+                side="right", padx=7
+            )
+            self.bind("<Escape>", self.cancel)
+
+    choice = Pick(parent, title="Repeat selected sources  |  RelayMap")
+    return choice.result
 
 
 def dispose(answers):
@@ -74,8 +219,6 @@ def approve(parent, plan):
     import tkinter as tk
     from tkinter import simpledialog, ttk
 
-    from .account_dialog import approve_accounts
-
     class Review(simpledialog.Dialog):
         def body(self, root):
             title = f"{len(plan.items)} sources · {sum(j.live for j in plan.items)} live · Up to {plan.parallel} at once"
@@ -94,6 +237,19 @@ def approve(parent, plan):
             scroll = ttk.Scrollbar(root, command=details.yview)
             scroll.grid(row=1, column=1, sticky="ns", pady=9)
             details.configure(yscrollcommand=scroll.set)
+            if plan.repeat:
+                earlier = plan.preview()["repeat"]
+                details.insert(
+                    "end",
+                    f"Repeating {len(plan.items)} of {earlier['previous_jobs']} previous jobs. Only these sources are current.\n",
+                )
+                for row in earlier["jobs"]:
+                    prompt = " · Changed local export" if row["export_changed"] else ""
+                    details.insert(
+                        "end",
+                        f"Previous {row['previous_position']} · {row['name']} · {row['state']}{prompt}\n",
+                    )
+                details.insert("end", "\n")
             for i, job in enumerate(plan.items, 1):
                 details.insert(
                     "end",
@@ -131,6 +287,9 @@ def approve(parent, plan):
         def buttonbox(self):
             line = ttk.Frame(self)
             line.pack(fill="x", padx=12, pady=12)
+            ttk.Button(line, text="Open command sources", command=self.explain).pack(
+                side="left"
+            )
             ttk.Button(line, text="Cancel", command=self.cancel).pack(side="right")
             ttk.Button(
                 line,
@@ -138,6 +297,10 @@ def approve(parent, plan):
                 command=self.ok,
             ).pack(side="right", padx=6)
             self.bind("<Escape>", self.cancel)
+
+        def explain(self):
+            self.result = EXPLAIN
+            self.cancel()
 
         def validate(self):
             if plan.live and not self.confirm.get():
@@ -150,9 +313,15 @@ def approve(parent, plan):
         def apply(self):
             self.result = True
 
-    if not Review(parent, title="Review mixed collection").result:
-        return None
-    batch_plan.checked(plan, plan.digest, plan.live)
+    return Review(parent, title="Review mixed collection").result
+
+
+def credentials(parent, plan):
+    """Only called after plan and trust are rechecked on the worker."""
+    from tkinter import simpledialog
+
+    from .account_dialog import approve_accounts
+
     incoming = {}
     accepted = False
     try:
@@ -221,6 +390,73 @@ def process(events, stop, request, answers, destination):
     try:
         if stop.is_set():
             raise InterruptedError
+        if kind in (VERIFY_PAIR, PAIR_INPUTS):
+            failure = "Cannot match both batches. Check the new digest, previous folder and any interrupted sources."
+            _, _, _, current, previous, digest, _ = request[:7]
+            digest = digest.strip().lower()
+            if not current or not previous or not batch_plan._sha(digest):
+                raise ValueError
+            folder = batch_repeat.canonical_folder(current)
+            prior = batch_repeat.canonical_folder(previous)
+            sources = (None, None)
+            if kind == VERIFY_PAIR:
+                required = tuple(
+                    batch._stored(p / batch.RESULT, batch.MAX_RESULT)["recovered"]
+                    is True
+                    for p in (folder, prior)
+                )
+                if any(required):
+                    events.put(("batch_need_pair", (request, required)))
+                    return
+            else:
+                sources = request[7:]
+            result = batch.verify_batch(
+                folder,
+                expected=digest,
+                source=sources[0],
+                parent=prior,
+                parent_source=sources[1],
+            )
+            events.put(
+                (
+                    "batch_done",
+                    (folder, result["summary"], result["sha256"], VERIFY_PAIR),
+                )
+            )
+            return
+        if kind == REVIEW_REPEAT:
+            _, _, config, source, original, digest, out, names = request
+            failure = "Could not confirm the selected jobs. Check the original batch JSON, earlier result digest, selection and trust files."
+            plan = batch_repeat.review(
+                config, source, expected=digest, source=original, names=names
+            )
+            batch_repeat.protect(plan, out)
+            if stop.is_set():
+                raise InterruptedError
+            events.put(("batch_review", (plan, out)))
+            return
+        if kind == EXPLAIN:
+            from . import operation_sources
+
+            plan, out = request[2:]
+            failure = "Cannot build a source report for this selection. Check the approved files and output folder."
+            reviewed = batch_plan.recheck(plan, plan.digest)
+            destination_path = batch_plan.destination(out)
+            batch_repeat.protect(reviewed, destination_path)
+            events.put(("checking_sources", None))
+            stats = operation_sources.build(destination_path, reviewed, stop=stop)
+            events.put(("sources_ready", (destination_path, stats)))
+            return
+        if kind == CHECK_LIVE:
+            plan, out = request[2:]
+            failure = "The approved jobs, previous result or local trust files changed. Review the plan again."
+            confirmed = batch_plan.checked(plan, plan.digest, True)
+            batch_plan.destination(out)
+            batch_repeat.protect(confirmed, out)
+            if stop.is_set():
+                raise InterruptedError
+            events.put(("batch_credentials", (confirmed, out)))
+            return
         if kind == PROCEED:
             plan, out = request[2:]
             failure = "The selections, trust settings or credentials differ from the review. Check the original plan and output folder."
@@ -240,11 +476,45 @@ def process(events, stop, request, answers, destination):
         else:
             _, _, config, source, parent, digest, save = request
             digest = digest.strip().lower() or None
+            if kind in (SELECT, PICK):
+                failure = "Check the previous result digest and the complete batch directory. For recovery, select the original interrupted source."
+                if not config or not source or not digest:
+                    raise ValueError
+                older = batch_repeat.canonical_folder(source)
+                if kind == SELECT:
+                    saved = batch._stored(older / batch.RESULT, batch.MAX_RESULT)
+                    if saved["recovered"] is True:
+                        events.put(("batch_need_original", request))
+                        return
+                    parent = None
+                if kind == PICK and not parent:
+                    raise ValueError
+                previous = batch_repeat.choices(older, expected=digest, source=parent)
+                if stop.is_set():
+                    raise InterruptedError
+                stage = (
+                    NAME,
+                    REVIEW_REPEAT,
+                    config,
+                    older,
+                    parent,
+                    digest,
+                    destination(save),
+                )
+                events.put(("batch_repeat_pick", (stage, previous)))
+                return
             if kind == RUN:
                 plan = batch_plan.load(config)
                 events.put(("batch_review", (plan, destination(save))))
                 return
-            if kind == DEMO:
+            if kind == REPEAT_DEMO:
+                from . import repeat_demo
+
+                root = destination(save)
+                result = repeat_demo.run(root, stop=stop, progress=progress)
+                out = root / "selected"
+                events.put(("batch_example_input", root / "example.batch.json"))
+            elif kind == DEMO:
                 out = destination(save)
                 result = batch.demo(out, stop=stop, progress=progress)
             elif kind == RECOVER:
@@ -278,7 +548,19 @@ def process(events, stop, request, answers, destination):
                 expected=result["sha256"],
                 source=source if kind == RECOVER else None,
                 plan_digest=result["plan_sha256"],
+                parent=plan.repeat.folder
+                if kind == PROCEED and plan.repeat
+                else root / "before"
+                if kind == REPEAT_DEMO
+                else None,
+                parent_source=plan.repeat.source
+                if kind == PROCEED and plan.repeat
+                else None,
             )
+        if kind == PROCEED and plan.repeat:
+            events.put(("batch_previous", plan.repeat.folder))
+        elif kind == REPEAT_DEMO:
+            events.put(("batch_previous", root / "before"))
         events.put(("batch_done", (out, result["summary"], result["sha256"], kind)))
     except InterruptedError:
         events.put(

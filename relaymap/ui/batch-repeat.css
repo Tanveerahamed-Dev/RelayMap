@@ -1,0 +1,34 @@
+.reHeader,.reFoot{display:flex;gap:15px;align-items:center;justify-content:space-between;padding:16px 20px}
+#repeat{margin:18px 0 0}
+.reHeader p{font-size:13px;margin-top:3px}
+.reCount,.reDelta b{display:inline-block;padding:5px 10px;border-radius:6px;color:#355e73;background:#eef4f8;font-size:12px;font-weight:650}
+.reCount{white-space:nowrap}
+.reList{max-height:370px;overflow:auto}
+.reLine{display:grid;grid-template-columns:minmax(180px,1.6fr) repeat(2,minmax(115px,1fr)) minmax(150px,1.1fr) minmax(90px,.75fr);gap:12px;align-items:center;padding:13px 20px;min-width:0;width:100%;text-align:left}
+.reHead{background:#f1f6f8;border-top:1px solid var(--edge);font-size:12px;font-weight:600;color:#536b7a;padding-block:9px;position:sticky;top:0}
+.reSelect{border-radius:0;border:0;border-top:1px solid var(--edge);color:var(--ink);font-size:14px}
+.reSelect:hover,.reSelect:focus-visible{background:#f2faf8}
+.reSelect small{display:block;font-weight:400;font-size:12px;color:var(--muted);margin-top:3px}
+.reSelect strong{color:#00675f;overflow-wrap:anywhere}
+.reSelect .reChanged{color:#8c5211}
+.reDelta .gain{color:#0a705a;background:#e0f6ef}
+.reDelta .loss{color:#964515;background:#fff1da}
+.reDelta b+b{margin-top:3px;margin-left:3px}
+.reFacts{grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;gap:6px 22px;margin-top:-1px}
+.reGroup{display:flex;align-items:baseline;flex-wrap:wrap;gap:5px 12px;font-size:12px;color:var(--muted);font-weight:400;min-width:0}
+.reGroup b{color:#874715;font-weight:650}
+.reGroup.now_accepted b{color:#00655d}
+.reFact{overflow-wrap:anywhere}
+.reLine .reMobile{display:none}
+.reFoot{border-top:1px solid var(--edge);font-size:12px;color:var(--muted);padding-block:11px}
+.reFoot span:last-child{white-space:nowrap}
+@media(max-width:800px){
+  .reHeader,.reFoot{padding:13px 15px;align-items:flex-start;flex-direction:column;gap:8px}
+  .reHead{display:none}
+  .reFacts,.reGroup{display:grid;justify-items:start;gap:3px}
+  .reGroup+.reGroup{margin-top:6px}
+  .reSelect{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;padding:14px}
+  .reSelect .reName{grid-column:1/-1}
+  .reSelect .reMobile{display:block}
+  .reList{max-height:555px}
+}

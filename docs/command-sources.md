@@ -6,6 +6,10 @@ Choose **Command sources** in the Windows launcher, leave **Plan** empty and sel
 
 ## Review a plan before providing credentials
 
+From the **Mixed collection** review dialog, **Open command sources** writes the references for the jobs on screen and leaves every job unstarted. A [selected repeat](repeat.md) includes only those jobs in **My plan**. The numbered source picker uses their new positions. Other tabs still show the full catalog.
+
+To recheck this selection later, choose the saved `batch-plan.json` in the result folder. RelayMap reconstructs its command and field references offline using the recorded scope and current supported definitions. It will reject an inconsistent operation projection. Compare the new report's plan digest to the independently retained reviewed digest. This view cannot verify the captured responses, supply credentials or authorize the archived record for another collection.
+
 A [batch plan](batch.md) shows a source picker. Each job retains its local or live mode. File jobs show reference operations for identifying inputs. In an export-only Manager job the six table definitions describe possible columns without requesting any endpoints. An APIC export lists 30 possible object classes and zero requests. Searching for GET or POST alone filters by the defined method.
 
 Use **Browse** to select a direct inventory in JSON or CSV, a saved [collection scope](collection-scope.md), a [site assignment](sites.md), or a [Dashboard](meraki.md), [Manager](manager.md), [Catalyst Center](catalyst-center.md) or [APIC](apic.md) scope. After selecting a file in a collection pane, open **Command sources** and choose **Use selected inventory** or the corresponding scope button. Select **Clear plan** to return to the full catalog. Building an inventory in this pane keeps you in offline review.

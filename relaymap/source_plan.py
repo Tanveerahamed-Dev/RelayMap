@@ -261,21 +261,21 @@ def _controller(document):
     }
 
 
-def _batch(path):
-    from . import batch_plan
+def _batch(record, digest=None):
+    from . import batch, batch_plan
 
-    plan = batch_plan.load(path)
+    approved, pin = batch.review_document(record, digest)
     grouped = []
     devices = 0
-    for number, job in enumerate(plan.items, 1):
-        if job.kind in batch_plan.DIRECT:
-            schedule = _devices(job.devices, job=job.assignment)
-            devices += len(job.devices)
-            rows = schedule["groups"]
-        elif job.kind in batch_plan.EXPORTS:
+    for number, job in enumerate(approved["jobs"], 1):
+        if job["type"] in batch_plan.DIRECT:
+            targets = batch_plan.reviewed_devices(job)
+            devices += len(targets)
+            rows = _devices(targets)["groups"]
+        elif job["type"] in batch_plan.EXPORTS:
             profile, fields = (
                 (apic.PROFILE, apic.FIELDS)
-                if job.kind == "apic_export"
+                if job["type"] == "apic_export"
                 else (manager.PROFILE, manager.PROPERTIES)
             )
             steps = [
@@ -298,20 +298,20 @@ def _batch(path):
                 }
             ]
         else:
-            rows = _controller(job.scope.record())["groups"]
+            rows = _controller(job["scope"])["groups"]
         for group in rows:
             grouped.append(
                 {
                     **group,
                     "source_position": number,
-                    "adapter_kind": job.kind,
-                    "live": job.live,
+                    "adapter_kind": job["type"],
+                    "live": job["live"],
                 }
             )
     scope = {
         "type": "batch",
         "method": None,
-        "sha256": plan.digest,
+        "sha256": pin,
         "devices": devices,
         "groups": grouped,
     }
@@ -323,6 +323,10 @@ def _batch(path):
 def read_plan(path):
     if path is None:
         return None
+    from . import batch, batch_plan
+
+    if type(path) is batch_plan.Plan:
+        return _batch(batch_plan.decode(path.raw), path.digest)
     path = Path(path)
     path = local_output(Path(os.path.normpath(local_folder(path.parent))) / path.name)
     try:
@@ -331,11 +335,14 @@ def read_plan(path):
             return _devices(job.devices, job=job)
         if path.suffix.casefold() == ".csv":
             return _devices(read_inventory(path))
-        data = read_json(path, 8 << 20)
+        receipt = path.name.casefold() == batch.PLAN
+        data = read_json(path, batch_plan.MAX_BYTES if receipt else 8 << 20)
         if not isinstance(data, dict):
             raise TypeError
         if set(data) == {"jobs", "parallel"}:
-            return _batch(path)
+            return read_plan(batch_plan.load(path))
+        if receipt and "manifest_sha256" in data:
+            return _batch(batch._stored(path, batch_plan.MAX_BYTES))
         if "scope_format" in data:
             return _devices(collection_scope.verify_document(data))
         if "devices" in data:

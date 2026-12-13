@@ -1,6 +1,6 @@
 # Start a collection
 
-For multiple sources choose **Mixed collection**. The [four-source example and batch builder](batch.md) demonstrate separate approvals, parallel work, partial returns and recovery.
+For multiple sources choose **Mixed collection**. The [four-source example and batch builder](batch.md) demonstrate separate approvals, parallel work, partial returns and recovery. Choose [Repeat selected sources](repeat.md) to run whole jobs again without opening unrelated inputs or reusing old returns.
 
 For controller APs, DHCP snooping or disabled-port reports, see [Cisco access evidence](campus-access.md). Verify the selected device family before using these optional tables.
 

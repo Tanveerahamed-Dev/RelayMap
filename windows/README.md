@@ -1,5 +1,7 @@
 # Run RelayMap on Windows
 
+Choose **Mixed collection → Selected-source example** to repeat two of three jobs with [updated inputs](../docs/repeat.md). Open **Check against previous batch** to recheck both reports. **Open command sources** in a plan review ends the review and opens an offline reference without collecting.
+
 Choose **Mixed collection → Four-source example** for a local run across the device collector and three controller adapters. [The batch guide](../docs/batch.md) covers plan review, verification, credentials and recovery.
 
 Choose **Cisco access demo** and open **Cisco access** to see a reported port conflict. Select **Review 7 source rows** to trace the evidence. See the [access guide](../docs/campus-access.md) for model and syntax limits.

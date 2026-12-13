@@ -11,6 +11,7 @@ import re
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from . import (
     __version__,
@@ -34,6 +35,9 @@ from .preflight import inspect_local
 from .storage import _folder_path, local_folder, local_output
 from .transport import PINS_LIMIT
 from .vendor_api import tls_context
+
+if TYPE_CHECKING:
+    from .batch_repeat import Origin
 
 MAX_JOBS = 32
 MAX_BYTES = 64 << 20
@@ -166,6 +170,7 @@ class Plan:
     config: Path | None
     digest: str
     raw: bytes
+    repeat: "Origin | None" = None
 
     @property
     def live(self):
@@ -439,15 +444,26 @@ def destination(path):
     return target
 
 
-def checked(plan, expected, allow_live):
+def recheck(plan, expected):
     if type(plan) is not Plan:
         raise TypeError("use a reviewed batch plan")
-    current = load(plan.config) if plan.config else plan
+    if plan.repeat is not None or "repeat" in decode(plan.raw):
+        from . import batch_repeat
+
+        _check(_sha(expected), "supply the reviewed repeat plan digest")
+        current = batch_repeat.reload(plan)
+    else:
+        current = load(plan.config) if plan.config else plan
     _check(
         current.raw == plan.raw and current.digest == plan.digest == sha(current.raw),
         "batch plan or trust material changed",
     )
     _check(expected is None or expected == current.digest, "batch plan digest mismatch")
+    return current
+
+
+def checked(plan, expected, allow_live):
+    current = recheck(plan, expected)
     if current.live:
         _check(
             current.config is not None
@@ -464,16 +480,8 @@ def _sha(value):
     return isinstance(value, str) and re.fullmatch("[0-9a-f]{64}", value) is not None
 
 
-def _review_device(item):
-    """Regenerate the visible commands and limits. Never read trust files during replay."""
-    direct = {
-        "targets",
-        "controls",
-        "scope_sha256",
-        "assignment",
-        "known_hosts_sha256",
-        "trust",
-    }
+def reviewed_devices(item):
+    """Reconstruct selections without loading any operation strings as input."""
     derived = {
         "commands",
         "requires_route_summary",
@@ -495,6 +503,20 @@ def _review_device(item):
         encoded([d.preview() for d in devices]) == encoded(targets),
         "command review changed",
     )
+    return devices
+
+
+def _review_device(item):
+    """Regenerate the visible commands and limits. Never read trust files during replay."""
+    direct = {
+        "targets",
+        "controls",
+        "scope_sha256",
+        "assignment",
+        "known_hosts_sha256",
+        "trust",
+    }
+    devices = reviewed_devices(item)
     controls = item["controls"]
     workers, limits = scheduling.effective(
         devices, controls["workers"], controls["limits"]
@@ -603,10 +625,15 @@ def validate_record(doc):
                 "manifest_sha256",
                 "jobs",
             }
+            | ({"repeat"} if "repeat" in doc else set())
             and type(doc["format"]) is int
             and _sha(doc["manifest_sha256"]),
             "invalid reviewed settings",
         )
+        if "repeat" in doc:
+            from . import batch_repeat
+
+            batch_repeat.validate(doc)
         slots = []
         count = 0
         origins = set()

@@ -23,7 +23,7 @@ from tests.test_transport import LOCAL, LocalShell
 from tests.test_vendor_api import PASSWORD, USER, loopback, make_cert
 
 
-class MixedWire(unittest.TestCase):
+class MixedWireBase(unittest.TestCase):
     def setUp(self):
         self.base = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.out = self.base / "observed"
@@ -70,6 +70,8 @@ class MixedWire(unittest.TestCase):
                 for value in secrets:
                     self.assertNotIn(value.encode(), content, path.name)
 
+
+class MixedWire(MixedWireBase):
     def test_local_ssh_manager_and_center_are_bound_separately(self):
         replies = manager.responses()
         pages = fabric.pages()

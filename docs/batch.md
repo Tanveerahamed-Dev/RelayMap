@@ -6,6 +6,8 @@ Use a mixed collection when a reviewed CLI inventory and one or more controller 
 
 [IP Fabric describes combining CLI and API discovery](https://docs.ipfabric.io/latest/overview/How_Discovery_Works/API_discovery/). RelayMap implements this workflow locally. The batch file, directory layout, digests and controls on this page belong to RelayMap. They are independent of any vendor interface. No service has to run between collections.
 
+To rerun only a few jobs, use [Repeat selected sources](repeat.md). It checks the earlier report before selected jobs can start. If a source was left out, its earlier records stay out of the new inventory.
+
 ## Start with the offline example
 
 In Windows, open **Mixed collection → Four-source example → Run example**. Select a job and choose **Open source report**, or choose **Open combined inventory**. In the combined inventory, site labels correspond to the job names. A label alone does not establish a physical location.
@@ -60,11 +62,13 @@ The required root fields are `parallel` and `jobs`. Choose 1–4 parallel source
 
 Each source defaults to files. For a live source set `live` to true and omit `files`. Select `known_hosts` for live SSH. An optional `ca_file` applies to direct HTTPS, Manager, Catalyst Center and APIC. The Dashboard origin and trust behavior come from its adapter.
 
-Direct file and device jobs can specify `workers` and an optional `limits` path to [session limits](session-limits.md). A `.site.json` assignment requires the corresponding `job_sha256`, label and method. The original assignment supplies workers and limits. A mixed run starts fresh collections. Use individual collectors for selective refresh, historical seeds or continuation.
+Direct file and device jobs can specify `workers` and an optional `limits` path to [session limits](session-limits.md). A `.site.json` assignment requires the corresponding `job_sha256`, label and method. The original assignment supplies workers and limits. A mixed run starts fresh collections. Use the [source selection workflow](repeat.md) for complete jobs. Use individual collectors for selective device refresh, historical seeds or continuation.
 
 The runner checks the largest simultaneous combination of approved workers. Each controller occupies one source slot. The combined maximum is 32 slots. Two live sources cannot select the same origin and port. A controller-reported address never becomes a direct target. Separate local inputs may contain overlapping addresses.
 
 ## Live authorization
+
+Use **Open command sources** in the review dialog to save an offline reference and finish the review without running the jobs. The CLI accepts `--sources-out` with `batch plan` and `batch repeat-plan`. Check the [visible selections and source references](command-sources.md) against the plan digest before proceeding.
 
 Use only approved targets, pinned host keys or validated certificates, and accounts authorized for the exact operations. In **Review a saved plan**, inspect the device targets, conditional commands, controller scopes and maximum slots. A live batch requires an explicit authorization check before the credential prompts. Cancelling before dispatch leaves every job unstarted.
 

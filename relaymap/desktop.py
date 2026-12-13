@@ -990,7 +990,7 @@ class Desktop:
                                                          "catalyst_scope","catalyst_folder","catalyst_ca",
                                                          "apic_scope","apic_file","apic_folder","apic_ca",
                                                            "ref_inventory","ref_files","site_plan","site_returns","source_plan",
-                                                           "batch_plan","batch_folder","batch_parent","batch_digest","batch_approval")}
+                                                           "batch_plan","batch_folder","batch_parent","batch_previous","batch_digest","batch_approval")}
         self.values["out"].set(str(Path.home()))
         self.ref_files=()
         self.comparison_kind=tk.StringVar(root,PAIR)
@@ -1722,8 +1722,8 @@ class Desktop:
         elif self.mode==BATCH:
             digest_key="batch_approval" if self.batch_kind.get()==batch_desktop.RECOVER else "batch_digest"
             request=(BATCH,self.batch_kind.get(),*(self.values[k].get() for k in (
-                "batch_plan","batch_folder","batch_parent",digest_key,"out")))
-            if self.batch_kind.get()==batch_desktop.DEMO and existing is None:
+                "batch_plan","batch_folder","batch_previous" if self.batch_kind.get()==batch_desktop.VERIFY_PAIR else "batch_parent",digest_key,"out")))
+            if self.batch_kind.get() in (batch_desktop.DEMO,batch_desktop.REPEAT_DEMO) and existing is None:
                 self.batch_frames.clear()
                 self.activity_controls()
         elif self.mode == APIC:
@@ -1786,7 +1786,7 @@ class Desktop:
 
     def activity_controls(self):
         mixed=self.mode==BATCH
-        visible=mixed and self.batch_frames and self.batch_kind.get() in (batch_desktop.DEMO,batch_desktop.RUN)
+        visible=mixed and self.batch_frames and self.batch_kind.get() in (batch_desktop.DEMO,batch_desktop.RUN,batch_desktop.SELECT,batch_desktop.REPEAT_DEMO)
         if visible:
             old=self.batch_position.current()
             values=[f"{k} · {activity_window.NAMES.get(v.frame().provider,'Preparing')}" for k,v in self.batch_frames.items()]
@@ -1860,12 +1860,55 @@ class Desktop:
             if kind=="batch_check":
                 self.status.configure(text="Replaying individual source receipts…")
                 continue
-            if kind=="batch_review" and not self.stop.is_set():
+            if kind=="batch_previous":
+                self.values["batch_previous"].set(str(data))
+                continue
+            if kind=="batch_need_pair":
+                if self.stop.is_set():return self.finish("Stopped before verification.")
+                old,required=data
+                folders=[]
+                for label,needed in zip(("repeated","previous"),required,strict=True):
+                    folder=None
+                    if needed:
+                        folder=filedialog.askdirectory(parent=self.root,title=f"Original interrupted folder for the {label} batch",mustexist=True)
+                        if not folder:return self.finish("Cancelled. No connections opened.")
+                    folders.append(folder)
+                return self.launch(request=(BATCH,batch_desktop.PAIR_INPUTS,*old[2:],*folders))
+            if kind=="batch_need_original":
+                if self.stop.is_set():return self.finish("Stopped before review.")
+                folder=filedialog.askdirectory(parent=self.root,title="Choose the original interrupted batch",mustexist=True)
+                if not folder:return self.finish("Cancelled. No connections opened.")
+                return self.launch(request=(BATCH,batch_desktop.PICK,data[2],data[3],folder,data[5],data[6]))
+            if kind=="batch_repeat_pick":
+                if self.stop.is_set():return self.finish("Stopped before review.")
+                stage,prior=data
+                names=batch_desktop.choose_sources(self.root,prior)
+                if not names:return self.finish("Cancelled. No connections opened.")
+                self.status.configure(text="Checking selected jobs and the previous result…")
+                return self.launch(request=(*stage,names))
+            if kind=="batch_example_input":
+                self.values["batch_plan"].set(str(data))
+                continue
+            if kind in ("batch_review","batch_credentials") and not self.stop.is_set():
                 plan,out=data
-                try:answers=batch_desktop.approve(self.root,plan)
+                try:
+                    if kind=="batch_review":
+                        choice=batch_desktop.approve(self.root,plan)
+                        if choice==batch_desktop.EXPLAIN:
+                            self.status.configure(text="Building an offline command and field reference…")
+                            return self.launch(request=(BATCH,batch_desktop.EXPLAIN,plan,out))
+                        if choice is not True:
+                            return self.finish("Cancelled. No connections opened.")
+                        if plan.live:
+                            self.status.configure(text="Rechecking the approved jobs before credentials…")
+                            return self.launch(request=(BATCH,batch_desktop.CHECK_LIVE,plan,out))
+                        answers={}
+                    else:
+                        answers=batch_desktop.credentials(self.root,plan)
                 except (OSError,TypeError,ValueError):
                     return self.finish("Review unavailable. Recheck the plan and trust files.")
                 if answers is None:return self.finish("Cancelled. No connections opened.")
+                self.status.configure(text="Verifying the reviewed sources before collection…")
                 self.batch_frames.clear()
                 self.activity_controls()
                 return self.launch(request=(BATCH,batch_desktop.PROCEED,plan,out),credentials=answers)
@@ -1883,6 +1926,7 @@ class Desktop:
                     try:opened=webbrowser.open_new_tab((folder/"report.html").as_uri())
                     except (webbrowser.Error,OSError,RuntimeError,ValueError):pass
                 reason="Stopped" if self.stop.is_set() else "Review needed" if summary["review"] else "Verified"
+                if method==batch_desktop.VERIFY_PAIR and not self.stop.is_set():reason+=" · Parent checked"
                 return self.finish(f"{summary['reports']}/{summary['jobs']} sources · {reason}"+
                                    ("\n" if opened else "\nOpen report.html in ")+folder.name)
             if kind == "starting":

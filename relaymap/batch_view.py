@@ -30,10 +30,53 @@ def export(data):
         "snapshot",
         "snapshot_sha256",
     )
+    if data.get("repeat"):
+        fields += (
+            "previous_position",
+            "original_position",
+            "previous_state",
+            "previous_devices",
+            "previous_parsed",
+            "previous_table_records",
+            "previous_findings",
+            "previous_snapshot_sha256",
+            "export_changed",
+            "comparison_basis",
+            "new_gap",
+            "now_accepted",
+            "still_unavailable",
+        )
     file = io.StringIO(newline="")
     writer = csv.writer(file)
     writer.writerow(fields)
-    for row in data["jobs"]:
+    for n, row in enumerate(data["jobs"]):
+        if previous := data.get("repeat"):
+            old = previous["jobs"][n]
+            comparison = row.get("table_comparison", {})
+            row = {
+                **row,
+                "comparison_basis": comparison.get("basis"),
+                **comparison.get("counts", {}),
+                **{
+                    k: old[k]
+                    for k in (
+                        "previous_position",
+                        "original_position",
+                        "export_changed",
+                    )
+                },
+                **{
+                    "previous_" + k: old[k]
+                    for k in (
+                        "state",
+                        "devices",
+                        "parsed",
+                        "table_records",
+                        "findings",
+                        "snapshot_sha256",
+                    )
+                },
+            }
         cells = [row.get(k) for k in fields]
         if any(
             isinstance(s, str) and s.lstrip().startswith(("=", "+", "-", "@"))
@@ -67,6 +110,9 @@ def render(data):
     )
     raw = raw.replace("&", "\\u0026").replace("<", "\\u003c").replace(">", "\\u003e")
     script, style = _asset("batch.js"), _asset("batch.css")
+    if "repeat" in data:
+        script += "\n" + _asset("batch-repeat.js")
+        style += "\n" + _asset("batch-repeat.css")
     policy = (
         "default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; connect-src 'none'; "
         "script-src " + _hash(script) + " " + _hash(raw) + "; style-src " + _hash(style)

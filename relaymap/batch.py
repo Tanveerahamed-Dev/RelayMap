@@ -368,7 +368,7 @@ def _facts(snap):
     }
 
 
-def _inspect(directory, job, collector):
+def _inspect(directory, job, collector, *, earlier=None, retain=False):
     try:
         root = local_folder(directory)
     except FileNotFoundError:
@@ -386,9 +386,18 @@ def _inspect(directory, job, collector):
         )
         if version != collector or not _scope(job, snap):
             return {"state": "scope_mismatch"}
-        return _facts(snap)
+        facts = _facts(snap)
     except FAILURES:
         return {"state": "verification_failed"}
+    if job["type"] in plans.DIRECT and (retain or earlier):
+        from . import batch_tables
+
+        marks = batch_tables.stamp(snap, facts["table_records"])
+        if retain:
+            facts["_tables"] = marks
+        if earlier and earlier["snapshot"] is not None:
+            facts["table_comparison"] = batch_tables.compare(snap, earlier, marks)
+    return facts
 
 
 def _stored(path, limit):
@@ -401,6 +410,11 @@ def _stored(path, limit):
 
 def _review(folder, expected=None):
     doc = _stored(folder / PLAN, plans.MAX_BYTES)
+    return review_document(doc, expected)
+
+
+def review_document(doc, expected=None):
+    """Validate an offline review record. This grants no collection permission."""
     code = sha(encoded(doc))
     if expected is not None and code != expected:
         raise ValueError("batch plan digest mismatch")
@@ -439,7 +453,9 @@ def _save(out, name, payload, write):
         raise ValueError("batch artifact differs from verified sources")
 
 
-def _gather(root, out, *, dispatch, write, expected=None, plan_digest=None):
+def _gather(
+    root, out, *, dispatch, write, expected=None, plan_digest=None, retained=None
+):
     from .batch_view import export, render
 
     plan, plan_hash = _review(root, plan_digest)
@@ -475,7 +491,14 @@ def _gather(root, out, *, dispatch, write, expected=None, plan_digest=None):
     for i, job in enumerate(plan["jobs"], 1):
         directory = source / str(i)
         state = states.get(i, "unobserved" if recovered else "not_started")
-        facts = _inspect(directory, job, plan["collector"])
+        earlier = plan["repeat"]["jobs"][i - 1] if "repeat" in plan else None
+        facts = _inspect(
+            directory,
+            job,
+            plan["collector"],
+            earlier=earlier,
+            retain=retained is not None,
+        )
         if "snapshot" in facts:
             try:
                 bound = read_file(returns / f"{i}.json", 1024) == _marker(
@@ -507,11 +530,17 @@ def _gather(root, out, *, dispatch, write, expected=None, plan_digest=None):
             if facts["snapshot"] in ids:
                 facts = {"state": "duplicate_snapshot"}
             else:
+                if retained is not None and "_tables" in facts:
+                    retained[i] = facts.pop("_tables")
                 ids.add(facts["snapshot"])
                 positions.append((job["name"], directory))
                 anchors.append((job["name"], facts["snapshot_sha256"]))
                 record["report"] = len(positions)
         result.append({**record, **facts})
+    if "repeat" in plan:
+        from . import batch_repeat
+
+        batch_repeat.fresh(launch, plan, result)
     if positions:
         if write:
             bundle = sites.build(out / "inventory", named=positions, pins=anchors)
@@ -563,6 +592,7 @@ def _gather(root, out, *, dispatch, write, expected=None, plan_digest=None):
         "jobs": result,
         "inventory": bundle,
         "summary": summary,
+        **({"repeat": plan["repeat"]} if "repeat" in plan else {}),
     }
     artifacts = {}
     for name, body in (("report.html", render(data)), ("jobs.csv", export(data))):
@@ -608,6 +638,10 @@ def collect(
     if stop.is_set():
         raise InterruptedError
     out = plans.destination(out)
+    if isinstance(plan, plans.Plan) and plan.repeat is not None:
+        from . import batch_repeat
+
+        batch_repeat.protect(plan, out)
     with plans.clients(
         plan, expected=expected, allow_live=allow_live, credential=credential, stop=stop
     ) as (approved, clients):
@@ -632,7 +666,16 @@ def collect(
     )
 
 
-def verify_batch(folder, *, expected=None, source=None, plan_digest=None):
+def verify_batch(
+    folder,
+    *,
+    expected=None,
+    source=None,
+    plan_digest=None,
+    parent=None,
+    parent_source=None,
+    _retained=None,
+):
     try:
         out = local_folder(folder)
         saved = _stored(out / RESULT, MAX_RESULT)
@@ -652,14 +695,25 @@ def verify_batch(folder, *, expected=None, source=None, plan_digest=None):
                 out / PLAN, plans.MAX_BYTES
             ):
                 raise ValueError("changed source plan")
-        return _gather(
+        result = _gather(
             root,
             out,
             dispatch=saved["dispatch"],
             write=False,
             expected=expected,
             plan_digest=plan_digest,
+            retained=_retained,
         )
+        if parent is not None:
+            from . import batch_repeat
+
+            approved, _ = _review(root, result["plan_sha256"])
+            batch_repeat.check_parent(approved, parent, parent_source)
+        elif parent_source is not None:
+            raise ValueError(
+                "choose the previous report as well as its recovery source"
+            )
+        return result
     except (LookupError, AttributeError, TypeError, OverflowError, RecursionError):
         raise ValueError("invalid batch evidence") from None
 
@@ -721,6 +775,11 @@ def brief(result):
         "summary": result["summary"],
         "jobs": result["jobs"],
         "review": result["summary"]["review"],
+        **(
+            {"repeat": result["repeat"], "parent_checked": False}
+            if "repeat" in result
+            else {}
+        ),
     }
 
 

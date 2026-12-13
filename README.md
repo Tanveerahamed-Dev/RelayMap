@@ -1,32 +1,32 @@
 # RelayMap
 
-Collect read-only network evidence from a reviewed inventory. Open an offline report, trace a result to the original response and compare snapshots without reconnecting.
+Collect read-only network evidence from devices and controllers. Review the exact operations before connecting, follow collection progress, then open a local report and trace findings to the saved responses.
 
-[Compare forwarding evidence](docs/forwarding.md) · [See the Junos example](docs/junos-chassis.md) · [Try ACI](docs/apic.md) · [Run four sources together](docs/batch.md) · [Try the campus example](#try-the-offline-campus) · [Build for Windows](windows/README.md) · [Choose a profile](#choose-a-collection-profile) · [Collect over SSH](#collect-over-ssh) · [Find a workflow](#examples-by-workflow)
+[Start a collection](docs/operator.md) · [Command and field sources](docs/command-sources.md) · [Device profiles](#choose-a-collection-profile) · [Windows build](windows/README.md) · [All examples](#examples-by-workflow)
 
-**Status** — Independent implementation. Tested with local SSH and TLS simulators and pinned public parser fixtures. Physical-device compatibility, production scale and full IP Fabric parity remain unverified. The offline demo needs no appliance, credentials or production data.
+**Status** — Independent implementation tested with public parser fixtures and local SSH and TLS simulators. Physical-device compatibility, production scale and full IP Fabric parity remain unverified.
 
-**New in 0.32** — [Compare Cisco routing and forwarding observations](docs/forwarding.md). Open **Forwarding demo**, choose **distribution** and compare `198.51.100.5`. Check two next hops, their interface names and the module records. Then examine `198.51.100.221` to see why a different prefix wins.
+## Try a mixed collection offline
 
-[Review Junos chassis members and ports](docs/junos-chassis.md). Select **Junos chassis demo → Run example** and inspect the line between two members. Check the separate conflict between an Up report and a Down port. The new [replay checks](docs/recovery.md) also detect changes in the saved formatting of collector records.
+In Windows open `RelayMap.exe` and choose **Mixed collection → Selected-source example → Run example**. From a checkout with [uv](https://docs.astral.sh/uv/) installed, use a fresh destination.
 
-[Inspect Cisco ACI through APIC](docs/apic.md). Open **Cisco APIC → Cisco DevNet example** to trace an endpoint to a group, path and original objects. Eleven fixed GETs cover selected classes. Nested tenant policies require a local export.
+```powershell
+uv run --locked relaymap batch repeat-demo --out runs/repeat
+Invoke-Item -LiteralPath .\runs\repeat\selected\report.html
+```
 
-[Review and run mixed collections](docs/batch.md). Combine independent CLI, Dashboard, SD-WAN Manager, Catalyst Center and APIC jobs with bounded concurrency. Open **Mixed collection → Four-source example** to replay device, Dashboard, Manager and Catalyst Center inputs locally.
+The example takes a Junos chassis inventory, a Cisco ACI export and Cisco forwarding responses. Two device inputs are initially missing. Once the files arrive, only the selected device jobs run again. Select **Forwarding** to see which table became available and which reply is still incomplete. The example intentionally returns **exit code 2**. It needs no appliance, credentials or production data.
 
-[Compare Cisco AP and switch observations](docs/campus-access.md). Five opt-in CLI choices add controller APs, AP neighbors, DHCP snooping bindings and disabled ports. The example shows a connected port that is also reported disabled.
+![Two selected jobs gained one accepted table each. One earlier source is outside the current inventory.](docs/repeated-sources.png)
 
-[Follow a running collection](docs/activity.md). Open **Activity** to see pending work, withheld selections and committed controller receipts. Save the displayed state to a private offline HTML file.
+[Repeat selected sources](docs/repeat.md) · [Build a mixed batch](docs/batch.md) · [Follow collection activity](docs/activity.md) · [Open the four-source example](examples/batch/demo.batch.json) · [Recover an interrupted collection](docs/recovery.md)
 
-[Trace a command or field before collection](docs/command-sources.md). Open **Command sources** with a plan or browse the full catalog offline. The browser shows exact matrix matches, other command sources, parser declarations and refused samples. It requires no credentials.
-
-[Check route counts before reading a routing table](docs/route-limits.md). Set a per-table total or BGP limit on IOS, NX-OS or IOS XR. Inspect the counter source and any withheld request.
-
-[Inspect IOS XR routing and scoped discovery](docs/ios-xr.md). The XR profile has 15 new optional requests. Compare the same prefix in separate VRFs and see why a marked backup cannot activate a conditional device. Existing default selections stay the same.
-
-**Using Python sessions directly** — Upgrade for transport-level enforcement of [VRF inventory prerequisites](docs/routing-scopes.md#what-happens-on-the-wire). The application already reviewed prerequisites before issuing requests. Earlier direct session callers could send a preselected route request before reading the VRF list.
-
-[Collect from Cisco Catalyst Center](docs/catalyst-center.md). Check inventory and interface counts before and after paging. Compare topology reports with interface owners, see why a link was held out and follow each row to its source file.
+| What to check | Where to look |
+| --- | --- |
+| Do routes and forwarding entries agree? | In the [Cisco forwarding example](docs/forwarding.md), compare `198.51.100.5` and `198.51.100.221` on **distribution**. Check each next hop and both slot observations. |
+| Do both ends of a link agree? | [Junos Virtual Chassis](docs/junos-chassis.md) shows two member links and a port-state conflict. [Cisco access](docs/campus-access.md) shows a connected port that is also reported disabled. |
+| Which records support an endpoint or link? | Trace an [APIC endpoint](docs/apic.md) to the original objects or inspect a [Catalyst Center link](docs/catalyst-center.md) against interface owners. |
+| Can I bound a collection? | Review [route counts](docs/route-limits.md), [IOS XR routing instances](docs/ios-xr.md) and [session limits](docs/session-limits.md) before collection. |
 
 ## Try the offline campus
 
@@ -66,6 +66,8 @@ The template catalog has 243 fixed platform and dataset combinations across 22 d
 [Review history](docs/history.md) · [Refresh selected devices](docs/refresh.md) · [Assign account groups](docs/accounts.md) · [Follow discovery](docs/discovery.md) · [Recover interrupted work](docs/recovery.md) · [Inspect large tables](docs/large-tables.md)
 
 ## Collect over SSH
+
+**Using Python sessions directly** — Upgrade for transport-level enforcement of [VRF inventory prerequisites](docs/routing-scopes.md#what-happens-on-the-wire). The application already reviewed prerequisites before issuing requests. Earlier direct session callers could send a preselected route request before reading the VRF list.
 
 The Windows **Build inventory** editor creates a new local JSON inventory and imports JSON or CSV. Select **Live collection** for an exact target and command review before any connection. The [operator guide](docs/operator.md) covers session choices, credentials and verification.
 
@@ -213,6 +215,7 @@ The examples below run locally. Each link opens a worked sequence and its expect
 | --- | --- |
 | Inspect a planned request | [Trace commands, properties and parser fields](docs/command-sources.md) |
 | Run several sources | [Plan, collect, verify and recover a mixed batch](docs/batch.md) · [Sample input](examples/batch/demo.batch.json) |
+| Collect the affected sources again | [Select whole jobs](docs/repeat.md) · [Refresh individual devices](docs/refresh.md) |
 | Compare route and forwarding evidence | [Inspect Cisco CEF, forwarding paths and module records](docs/forwarding.md) · [Sample inputs](examples/forwarding/README.md) |
 | Inspect a Junos stack | [Trace each port pair](docs/junos-chassis.md#try-it-offline) · [Separate version sections](docs/junos-chassis.md#interpreting-the-evidence) |
 | Check AP and switch records | [Compare controller, DHCP and switch evidence](docs/campus-access.md) |

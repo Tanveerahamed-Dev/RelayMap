@@ -1,10 +1,11 @@
 """RelayMap network snapshot collector."""
 
-__version__ = "0.32.0"
+__version__ = "0.33.0"
 
 # Explicit tested recording generations. Never accept unknown versions based
 # only on a numeric comparison.
-FORWARDING = (__version__,)
+SELECTED_BATCHES = (__version__,)
+FORWARDING = ("0.32.0", *SELECTED_BATCHES)
 EXACT_RECEIPTS = ("0.31.0", *FORWARDING)
 JUNOS_CHASSIS = EXACT_RECEIPTS
 APIC = ("0.30.0", *JUNOS_CHASSIS)

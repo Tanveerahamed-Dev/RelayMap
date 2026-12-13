@@ -98,7 +98,7 @@ class Worker(unittest.TestCase):
 
 
 @unittest.skipUnless(desktop.tk, "Tk unavailable")
-class Window(unittest.TestCase):
+class WindowBase(unittest.TestCase):
     def setUp(self):
         self.home = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.root = desktop.tk.Tk()
@@ -125,6 +125,8 @@ class Window(unittest.TestCase):
         self.root.update()
         self.assertFalse(self.app.busy)
 
+
+class Window(WindowBase):
     def test_modes_and_trusted_digests_have_different_fields(self):
         app = self.app
         self.assertIn(bd.NAME, app.tabs)
@@ -132,6 +134,9 @@ class Window(unittest.TestCase):
         app.values["batch_approval"].set("b" * 64)
         for option, indices in (
             (bd.DEMO, [4]),
+            (bd.REPEAT_DEMO, [4]),
+            (bd.SELECT, [1, 2, 3, 4]),
+            (bd.VERIFY_PAIR, [1, 2, 3]),
             (bd.RUN, [1, 4]),
             (bd.VERIFY, [1, 3]),
             (bd.RECOVER, [1, 3, 4]),
