@@ -23,7 +23,7 @@ from . import (
 )
 from .accounts import KEY, Login, close_logins, groups, uses_accounts
 from .analysis import compare, find, lookup
-from .catalog import COMMANDS
+from .catalog import COMMANDS, profile_commands
 from .changes import changes
 from .checks import assurance, columns, evaluate
 from .connections import connections
@@ -55,6 +55,7 @@ from .wireless import TABLES as WIRELESS_TABLES
 from .wireless import wireless_facts
 from .workspace import (
     build_access_demo,
+    build_chassis_demo,
     build_identification_demo,
     build_lab,
     build_limit_demo,
@@ -154,6 +155,14 @@ def _parser():
     decisions=limit_ops.add_parser("evidence")
     decisions.add_argument("run",type=Path)
     decisions.add_argument("--expected",help="separately retained snapshot SHA-256")
+    from .junos_chassis import TABLES as CHASSIS_TABLES
+    chassis = sub.add_parser("chassis", help="review Junos members, ports, device tables and numbered versions")
+    tasks = chassis.add_subparsers(dest="operation", required=True)
+    tasks.add_parser("demo").add_argument("--out",type=Path,required=True)
+    evidence = tasks.add_parser("evidence")
+    evidence.add_argument("run",type=Path)
+    evidence.add_argument("--table",choices=CHASSIS_TABLES)
+    evidence.add_argument("--expected",help="separately retained snapshot SHA-256")
     from .xr import TABLES as XR_TABLES
     ios_xr = sub.add_parser("xr", help="review IOS XR routing, backup paths and scoped discovery")
     tasks = ios_xr.add_subparsers(dest="operation",required=True)
@@ -438,7 +447,10 @@ def _summary(path, snapshot):
         info.update(collection_scope.summary(collection_scope.bind(snapshot)))
     if "site_job" in snapshot:
         info["site_job"]=snapshot["site_job"]
-    from . import route_limit_view
+    from . import junos_chassis, route_limit_view
+    if junos_chassis.available(snapshot):
+        detail=junos_chassis.observations(snapshot,compact=True)
+        info["chassis"]={key:detail[key] for key in ("counts","incomplete","review_needed")}
     if campus_access.available(snapshot):
         current_access=campus_access.observations(snapshot,compact=True)
         info["access"]={key:value for key,value in current_access.items() if key not in campus_access.TABLES}
@@ -669,6 +681,15 @@ def _execute(args):
         details=evidence(verify(args.run,expected=args.expected))
         _print(details)
         return 2 if details["incomplete"] else 0
+    if args.action=="chassis":
+        from . import junos_chassis
+        if args.operation=="demo":
+            return _summary(args.out,build_chassis_demo(args.out))
+        result=junos_chassis.observations(verify(args.run,expected=args.expected))
+        if args.table:
+            result={k:v for k,v in result.items() if k not in junos_chassis.TABLES or k==args.table}
+        _print(result)
+        return 2 if result["review_needed"] else 0
     if args.action=="access":
         if args.operation=="demo":
             return _summary(args.out,build_access_demo(args.out))
@@ -930,7 +951,7 @@ def _execute(args):
         _print(result)
         return 2 if result["incomplete"] else 0
     if args.action == "catalog":
-        _print(COMMANDS)
+        _print({p: profile_commands(p) for p in COMMANDS})
         return 0
     if args.action == "compare":
         result = compare(verify(args.before), verify(args.after))

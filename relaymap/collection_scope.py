@@ -14,7 +14,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from . import tree_scopes
+from . import junos_tables, tree_scopes
 from .catalog import COMMANDS, command_for
 from .inventory import Device, inventory, read_json
 from .scopes import name_of
@@ -24,7 +24,7 @@ FILE_LIMIT = 8 << 20
 FORMAT = 1
 RULE_LIMIT = 128
 NETWORK_LIMIT = 256
-FIXED = frozenset(k for v in COMMANDS.values() for k in v)
+FIXED = frozenset(k for v in COMMANDS.values() for k in v).union(junos_tables.COMMANDS)
 
 
 def _bytes(value):
@@ -222,6 +222,18 @@ def _apply(device, included, excluded, rules, counters):
             reasons.append("omitted_device")
         for key in rule.omit:
             blocked.setdefault(key, []).append(rule.name)
+    # Both Junos readers use the same literal request. A scope exclusion on
+    # either local name must not leave the other name available on this device.
+    if device.platform == junos_tables.PROFILE:
+        causes = list(
+            dict.fromkeys(
+                name
+                for key in ("version", junos_tables.VERSIONS)
+                for name in blocked.get(key, ())
+            )
+        )
+        if causes:
+            blocked["version"] = blocked[junos_tables.VERSIONS] = causes
     if "version" in blocked and (device.platform == "auto" or device.confirm_platform):
         reasons.append("requires_identification")
 
@@ -259,7 +271,9 @@ def _apply(device, included, excluded, rules, counters):
         adjusted = replace(
             device,
             datasets=base,
-            route_limits=tuple(rule for rule in device.route_limits if rule.target in base),
+            route_limits=tuple(
+                rule for rule in device.route_limits if rule.target in base
+            ),
             branches=tuple(
                 (profile, tuple(kept.get(profile, ())))
                 for profile, _ in device.branches

@@ -12,6 +12,7 @@ from . import apic_contract as apic
 from . import catalyst_contract as catalyst
 from . import (
     collection_scope,
+    junos_tables,
     route_limits,
     scopes,
     site_jobs,
@@ -45,6 +46,8 @@ def _step(targets, label, value, when=(), branch=None):
 
 def selection(profile, key, *, guard=False):
     """Connect a concrete validated selection with a worked example or a fixed table."""
+    if profile == junos_tables.PROFILE and key in junos_tables.COMMANDS:
+        return entry_id("native", profile, key)
     if tree_scopes.tag(key):
         return entry_id("selection", profile, key)
     if scopes.name_of(key):

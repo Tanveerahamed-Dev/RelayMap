@@ -20,7 +20,14 @@ import textfsm
 import yaml
 from textfsm import clitable
 
-from relaymap import access_tables, route_limits, scopes, tree_scopes, vedge_tables
+from relaymap import (
+    access_tables,
+    junos_tables,
+    route_limits,
+    scopes,
+    tree_scopes,
+    vedge_tables,
+)
 from relaymap import apic_contract as apic
 from relaymap import catalyst_contract as center
 from relaymap import manager_contract as manager
@@ -621,6 +628,61 @@ def selectors():
     return items
 
 
+def native_readers(views):
+    profile = junos_tables.PROFILE
+    entries = []
+    for key, literal in junos_tables.COMMANDS.items():
+        (text,) = [
+            line
+            for line in guide("junos-chassis").splitlines()
+            if line.startswith("| " + chr(96) + key + chr(96) + " |")
+        ]
+        assert text.split("|")[2].strip() == chr(96) + literal + chr(96)
+        refs = citations(text)
+        assert refs and all(
+            r["url"].startswith(
+                (
+                    "https://www.juniper.net/",
+                    "https://github.com/networktocode/ntc-templates/",
+                )
+            )
+            for r in refs
+        )
+        exact = []
+        for family, rows in views[profile]:
+            positions = [
+                i
+                for i, (value, types) in enumerate(rows, 1)
+                if value == literal and "CLI" in types
+            ]
+            if positions:
+                exact.append({"family": family, "rows": positions})
+        assert exact
+        entries.append(
+            {
+                "profile": profile,
+                "dataset": key,
+                "command": literal,
+                "default": False,
+                "fields": list(columns(profile, key)),
+                "matrix": exact,
+                "references": refs,
+            }
+        )
+    assert len(entries) == 4 and sum(len(r["fields"]) for r in entries) == 35
+    assert (
+        len(
+            {
+                r["command"]
+                for r in entries
+                if r["command"] not in COMMANDS[profile].values()
+            }
+        )
+        == 3
+    )
+    return entries
+
+
 def make(repo, directory):
     sources, views = families(directory)
     refs = fixed_references()
@@ -667,11 +729,18 @@ def make(repo, directory):
         "families": sources,
         "fixtures": groups,
         "fixed": items,
+        "native": native_readers(views),
         "controller": controllers(),
         "transport": adapters(),
         "selection": selectors(),
     }
-    for record in items + index["controller"] + index["transport"] + index["selection"]:
+    for record in (
+        items
+        + index["native"]
+        + index["controller"]
+        + index["transport"]
+        + index["selection"]
+    ):
         assert record["references"]
         for ref in record["references"]:
             url = urlsplit(ref["url"])
@@ -726,6 +795,9 @@ def main():
         assert catalog() == json.loads(raw)
         print("Packaged index and every source binding match.")
     print("239 fixed CLI bindings, 244 NTC templates, 2527 field bindings, 608 inputs.")
+    print(
+        "4 optional Junos readers with 35 output columns. Three additional literal operations and one alternate version reader."
+    )
     print(
         "187 exact CLI matches in the corresponding 8.2.0 family pages. 52 without an exact match."
     )

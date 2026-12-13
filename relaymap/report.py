@@ -13,6 +13,7 @@ from . import (
     campus_access,
     collection_scope,
     decisions,
+    junos_chassis,
     legacy_report,
     route_limit_view,
     scheduling,
@@ -72,6 +73,8 @@ def _project(snapshot, checks):
         data["xr"] = xr.observations(snapshot, compact=True)
     if route_limit_view.available(snapshot):
         data["route_limits"]=route_limit_view.evidence(snapshot)
+    if junos_chassis.available(snapshot):
+        data["chassis"]=junos_chassis.observations(snapshot,compact=True)
     if campus_access.available(snapshot):
         data["access"]=campus_access.observations(snapshot,compact=True)
     if any(d["platform"]=="mikrotik_routeros" for d in snapshot["devices"]):
@@ -422,6 +425,9 @@ def workspace(snapshot, baseline=None, *, checks=None, reference=None):
             script = script.replace(old,new)
         script += "\n"+_asset("apic.js")
         style += "\n"+_asset("apic.css")
+    if any("chassis" in item for item in payload["runs"]):
+        script+="\n"+_asset("junos-chassis.js")
+        style+="\n"+_asset("junos-chassis.css")
     if packed_size:
         initializer = "const payload = JSON.parse($('snapshot').textContent);"
         if script.count(initializer) != 1:

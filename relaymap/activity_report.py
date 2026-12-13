@@ -90,6 +90,7 @@ def execute(args, command):
         "scope",
         "route-limits",
         "access",
+        "chassis",
         "xr",
         "routeros",
     }

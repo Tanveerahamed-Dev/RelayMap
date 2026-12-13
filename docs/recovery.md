@@ -1,5 +1,9 @@
 # Inspect, recover and continue
 
+New recordings from 0.31 verify the exact collector format for the saved plan, completed direct journals, worker schedule where present, and snapshot checksum file. Recovery checks committed command checkpoints. Controller request records are also checked against their recorded format. Adding whitespace to one of these generated files can now prevent replay. Keep all original files together and retain a trusted copy of the snapshot digest separately. Earlier recordings continue to use their applicable verification rules. User-created inventories, scopes and vendor responses do not need to follow the collector’s internal JSON formatting.
+
+[APIC recovery](apic.md#review-an-authorized-https-collection) checks a contiguous prefix of accepted or failed request receipts. Class file and HTTPS inputs remain distinct from an ACI export. Only the selected properties and positions are retained.
+
 [Catalyst Center recovery](catalyst-center.md#replay-and-recovery) preserves verified request receipts. Device and interface lists require their own matching count checks. A hidden token is never recovered or reused. See also [SD-WAN Manager](manager.md) for its request sequence.
 
 For Dashboard runs, use [request recovery](meraki.md#import-and-replay-offline). The same `status` and `recover` commands work for committed API responses. Recovered Dashboard evidence cannot resume a live token or continue a previous pagination chain.

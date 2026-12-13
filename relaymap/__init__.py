@@ -1,10 +1,12 @@
 """RelayMap network snapshot collector."""
 
-__version__ = "0.30.0"
+__version__ = "0.31.0"
 
 # Explicit tested recording generations. Never accept unknown versions based
 # only on a numeric comparison.
-APIC = (__version__,)
+EXACT_RECEIPTS = (__version__,)
+JUNOS_CHASSIS = EXACT_RECEIPTS
+APIC = ("0.30.0", *JUNOS_CHASSIS)
 BATCH = ("0.29.0", *APIC)
 CAMPUS_ACCESS = ("0.28.0", *BATCH)
 ACTIVITY = ("0.27.0", *CAMPUS_ACCESS)

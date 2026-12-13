@@ -53,6 +53,7 @@ from .storage import local_folder
 from .transport import PINS_LIMIT
 from .workspace import (
     build_access_demo,
+    build_chassis_demo,
     build_identification_demo,
     build_lab,
     build_limit_demo,
@@ -90,6 +91,7 @@ ROUTEROS_DEMO = "MikroTik RouterOS"
 XR_DEMO = "Cisco IOS XR"
 LIMIT_DEMO = "Route limits demo"
 ACCESS_DEMO = "Cisco access demo"
+CHASSIS_DEMO = "Junos chassis demo"
 BATCH=batch_desktop.NAME
 SOURCES = "Command sources"
 WIRELESS_DEMO = "Wireless campus"
@@ -110,6 +112,7 @@ HISTORY="Discovery history"
 HISTORY_PICK="Use verified snapshots"
 MODES = {
     BATCH:(batch_desktop.TEXT[batch_desktop.DEMO],batch_desktop.ACTION[batch_desktop.DEMO]),
+    CHASSIS_DEMO: ("Compare three simulated Junos members and six ports. Two pairs agree. Inspect the separate pair of software records in Chassis.", "Run example"),
     ACCESS_DEMO: ("Follow five simulated access points to controller, DHCP and switch evidence. Two reported ports show conflicting states. No network access.", "Run example"),
     SOURCES: ("Find CLI commands, fields and API sources offline. Choose a plan to highlight its selections or leave it blank for the full catalog.", "Open source browser"),
     LIMIT_DEMO: ("Compare six IPv4 tables on IOS, NX-OS and IOS XR. Two meet their limits and four are held out. This example uses local files.", "Run example"),
@@ -605,7 +608,7 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
             events.put(("refresh_review",baseline))
             return
         if existing is None and plan is None and request[0] in (
-            ROUTING_DEMO, WIRELESS_DEMO, IDENTIFICATION_DEMO, SWITCHING_DEMO, SCOPE, VEDGE_DEMO, ROUTEROS_DEMO, XR_DEMO, LIMIT_DEMO, ACCESS_DEMO
+            ROUTING_DEMO, WIRELESS_DEMO, IDENTIFICATION_DEMO, SWITCHING_DEMO, SCOPE, VEDGE_DEMO, ROUTEROS_DEMO, XR_DEMO, LIMIT_DEMO, ACCESS_DEMO, CHASSIS_DEMO
         ):
             if stop.is_set():
                 raise InterruptedError
@@ -622,6 +625,8 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
                 data = build_xr_demo(folder, stop=stop)
             elif request[0] == LIMIT_DEMO:
                 data = build_limit_demo(folder, stop=stop)
+            elif request[0] == CHASSIS_DEMO:
+                data = build_chassis_demo(folder, stop=stop)
             elif request[0] == ACCESS_DEMO:
                 data = build_access_demo(folder, stop=stop)
             elif request[0] == SWITCHING_DEMO:
@@ -906,7 +911,7 @@ class Desktop:
         tk.Label(rail, text="RelayMap", font=("Segoe UI", 20, "bold"), fg="white",
                  bg=NAVY, padx=9).pack(anchor="w", pady=(0, 6))
         self.tabs = {}
-        for label, actions in (("EXPLORE", (DEMO, LAB, ROUTING_DEMO, LIMIT_DEMO, ACCESS_DEMO, MERAKI_DEMO)), ("DEVICES", (BATCH,SOURCES,LIVE, RAW, TOOLKIT,SCOPE)),
+        for label, actions in (("EXPLORE", (DEMO, LAB, ROUTING_DEMO, LIMIT_DEMO, ACCESS_DEMO, CHASSIS_DEMO, MERAKI_DEMO)), ("DEVICES", (BATCH,SOURCES,LIVE, RAW, TOOLKIT,SCOPE)),
                                ("CONTROLLERS", (MERAKI_LIVE, MERAKI_FILES,MANAGER,CATALYST,APIC)),
                                ("ANALYZE", (HISTORY, ANALYZE, RECOVER))):
             tk.Label(rail, text=label, bg=NAVY, fg="#aec7d1", padx=10,
@@ -1429,7 +1434,7 @@ class Desktop:
             self.tip.configure(text="Use an inventory, site job, batch or controller scope. Reports show selected VRF and VLAN values. Keep plan reports private.")
         self.activity_controls()
         for (key, title), widgets in zip(entries, self.fields, strict=True):
-            if (key is None or (mode in (DEMO, LAB, ROUTING_DEMO, LIMIT_DEMO, ACCESS_DEMO, MERAKI_DEMO) and key != "out")
+            if (key is None or (mode in (DEMO, LAB, ROUTING_DEMO, LIMIT_DEMO, ACCESS_DEMO, CHASSIS_DEMO, MERAKI_DEMO) and key != "out")
                     or (mode != LIVE and key == "ca") or (choice and key=="resume")):
                 for widget in widgets:
                     widget.grid_remove()
@@ -1757,7 +1762,7 @@ class Desktop:
             request = (RECOVER, self.values["interrupted"].get(), "", self.values["out"].get())
         elif self.mode==SOURCES:
             request=(SOURCES,self.values["source_plan"].get(),self.values["out"].get())
-        elif self.mode in (LIMIT_DEMO,ACCESS_DEMO):
+        elif self.mode in (LIMIT_DEMO,ACCESS_DEMO,CHASSIS_DEMO):
             request = (self.mode, False, "", self.values["out"].get())
         elif self.mode == ROUTING_DEMO:
             request=((XR_DEMO,False,"",self.values["out"].get()) if self.xr_example.get()

@@ -153,12 +153,12 @@ class Board:
             manager_contract,
             meraki_contract,
         )
-        from .catalog import COMMANDS
+        from .catalog import COMMANDS, profile_commands
 
         self.profiles = frozenset((*COMMANDS, "auto"))
         self.operations = {
             "devices": frozenset(
-                {key for rows in COMMANDS.values() for key in rows}
+                {key for name in COMMANDS for key in profile_commands(name)}
                 | {"stp", "route_summary", "routes", "disable_paging"}
             ),
             "meraki": frozenset(meraki_contract.PATHS),

@@ -1,0 +1,11 @@
+fpc0:
+--------------------------------------------------------------------------
+Hostname: lab-pair
+Model: ex4550-32f
+JUNOS EX  Software Suite [13.2X51-D35.3]
+
+fpc1:
+--------------------------------------------------------------------------
+Hostname: lab-pair
+Model: ex4550-32f
+JUNOS EX  Software Suite [13.2X51-D35.3]

@@ -4,7 +4,7 @@
   const {overview: meta, catalog: db, plan} = JSON.parse(el("evidence").textContent);
   const ntc = "https://github.com/networktocode/ntc-templates/blob/" + db.ntc + "/";
   const library = ntc + "ntc_templates/templates/";
-  const titles = {plan:"My plan", fixed:"CLI", controller:"Controllers", selection:"Scoped requests", transport:"Session & HTTPS"};
+  const titles = {plan:"My plan", fixed:"CLI", native:"Junos chassis", controller:"Controllers", selection:"Scoped requests", transport:"Session & HTTPS"};
   const labels = {
     cisco_ios:"Cisco IOS / IOS XE", cisco_nxos:"Cisco NX-OS", cisco_xr:"Cisco IOS XR",
     cisco_s300:"Cisco S300", cisco_asa:"Cisco ASA", cisco_viptela:"Cisco vEdge",
@@ -54,7 +54,7 @@
   const terms=r=>[r.profile,display(r.profile),r.dataset,r.command,r.example,r.operation,r.sdk,r.scope,r.method,r.path,r.media,
     ...(r.fields||[]).map(names),...(r.query||[]), ...r.references.map(s=>s.label),
     ...(r.templates||[]).map(s=>s.name), ...(r.fixtures||[]).map(s=>s.input+" "+(s.reason||""))].join(" ").toLowerCase();
-  for (const section of ["fixed","controller","selection","transport"]) {
+  for (const section of ["fixed","native","controller","selection","transport"]) {
     all[section]=db[section].map(r=>{
       const id=named(section,r);
       const row={id,section,r,profile:r.profile,key:r.dataset,request:request(section,r),search:terms(r),
@@ -99,8 +99,8 @@
     div.append(label);
   }
   stat(meta.profiles,"CLI profiles");
-  stat(meta.fixed,"Fixed choices");
-  stat(meta.exact,"Exact matches");
+  stat(meta.fixed,"NTC choices");
+  stat(meta.exact,"NTC matrix matches");
   stat(meta.get,"Controller GETs");
   el("version").textContent="RelayMap "+meta.version+"  ·  Matrix 8.2.0  ·  NTC 9.1.0";
   for (const [text,digest] of [["Source index SHA-256",meta.index_sha256],["NTC revision",db.ntc],["Plan SHA-256",meta.plan_sha256]]) {
@@ -119,6 +119,7 @@
       ["Excerpt checked",x=>x.r.fixtures.some(f=>f.excerpt)],["Joined templates",x=>x.r.templates.length>1],
       ["Default selection",x=>x.r.default],["Opt-in",x=>!x.r.default]
     ],
+    native:[["Chassis tables",x=>x.r.dataset!=="member_versions"],["Version sections",x=>x.r.dataset==="member_versions"]],
     controller:[["HTTPS GET",x=>x.r.method==="GET"],["Export only",x=>!x.r.method]],
     selection:[["VRF",x=>x.r.kind==="vrf"],["VLAN",x=>x.r.kind==="vlan"],["Route limits",x=>x.r.kind==="summary"]],
     transport:[["HTTPS POST",x=>x.r.method==="POST"],["SSH setup",x=>x.r.command]],
@@ -174,6 +175,7 @@
   }
   const note=x=>{
     if(x.step)return (x.adapter?"Transport":x.step.branch?"Branch":x.step.conditions.length?"Review":"Selected")+" · "+x.key;
+    if(x.section==="native")return "Junos reader";
     if(x.section==="fixed")return exact(x.r)?"Matrix match":"No exact row";
     if(x.section==="transport")return x.r.method?"HTTPS POST":"SSH setup";
     if(x.section==="selection")return x.r.kind==="summary"?"Limit check":x.r.kind.toUpperCase();
@@ -258,6 +260,8 @@
     const part=block(parent,title+" · "+r.fields.length);
     if(row.section==="fixed") {
       add(part,"p","Select a field to open its declaration in the pinned template. RelayMap uses lowercase keys for parsed columns.");
+    } else if (row.section==="native") {
+      add(part,"p","RelayMap columns for the printed Junos fields. Lists preserve position. Review the reference before using an untested release.");
     } else if (isPost || row.section==="controller") {
       add(part,"p","Each segment is an exact property name. Separators show nesting. Array positions and variable keys are omitted.");
     } else if(r.parser) {
@@ -368,7 +372,9 @@
   }
   function describe(parent,row) {
     const r=row.r;
-    if(row.section==="controller") {
+    if(row.section==="native") {
+      add(parent,"div",r.dataset==="member_versions"?"Read the existing version command once and parse each numbered FPC or node separately. This cannot replace a platform check.":"A fixed Junos command for an explicitly selected device. No names or addresses from this table authorize another session.","notice");
+    } else if(row.section==="controller") {
       if(r.profile==="cisco_apic" && (row.saved||!r.method)){
         add(parent,"div",row.saved?"Local APIC export. No controller request is planned.":"Nested export properties only. The tenant list GET does not select these children.","notice");
         return;
@@ -414,7 +420,7 @@
     add(view,"h2",row.request,"head");
     const sub=add(view,"div",null,"subtitle");
     add(sub,"code",row.profile+" / "+row.key);
-    if(!row.step && row.section==="fixed")add(sub,"span",r.default?"Included by default":"Optional selection");
+    if(!row.step && ["fixed","native"].includes(row.section))add(sub,"span",r.default?"Included by default":"Optional selection");
     if(r.fixtures && !(row.step && row.step.sources.length>1)) {
       const n=refusals(r).length;
       action(sub,"Sample checks ("+r.fixtures.length+")"+(n?" · "+n+" refused":""),()=>{
@@ -431,7 +437,7 @@
     }
     describe(view,row);
     references(view,row);
-    if(row.section==="fixed")matrix(view,r);
+    if(["fixed","native"].includes(row.section))matrix(view,r);
     properties(view,row);
     if(r.fixtures) fixtures(view,r);
     view.scrollTop=0;

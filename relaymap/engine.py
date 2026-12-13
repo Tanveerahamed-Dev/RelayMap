@@ -13,8 +13,10 @@ from pathlib import Path
 from . import (
     BRANCHED,
     CAMPUS_ACCESS,
+    EXACT_RECEIPTS,
     FILTERED,
     HISTORY_SEEDS,
+    JUNOS_CHASSIS,
     ROUTE_LIMITS,
     ROUTEROS,
     SITE_JOBS,
@@ -28,6 +30,7 @@ from . import (
     access_tables,
     activity,
     collection_scope,
+    junos_tables,
     routeros_tables,
     scheduling,
     seed_history,
@@ -47,9 +50,9 @@ from .inventory import (
     DETECTABLE,
     Device,
     checked_subdir,
+    decode_json,
     inventory,
     read_file,
-    read_json,
 )
 from .journal import OFFLINE, reconstruct
 from .pages import compact, manifest_value
@@ -70,6 +73,26 @@ MAX_MANIFEST = 128 << 20
 def encode(obj):
     return (json.dumps(obj, sort_keys=True, ensure_ascii=True, allow_nan=False,
                        separators=(",", ":"), default=manifest_value) + "\n").encode()
+
+
+def exact_receipts(plan):
+    if not isinstance(plan,dict):
+        raise TypeError("invalid recording plan")
+    versions=plan.get("versions")
+    release=plan.get("collector") if plan.get("provider") else (
+        versions.get("relaymap") if isinstance(versions,dict) else None)
+    return release in EXACT_RECEIPTS
+
+
+def read_receipt(path, limit=1 << 20, *, exact=None):
+    """Read RelayMap output once. Caller-supplied JSON can still use flexible formatting."""
+    raw=read_file(path,limit)
+    data=decode_json(raw)
+    if exact is None:
+        exact=exact_receipts(data)
+    if exact and encode(data)!=raw:
+        raise ValueError("recorded JSON bytes differ from the collector format")
+    return data
 
 
 def write(path, payload):
@@ -594,8 +617,8 @@ def _check_settings(plan):
         raise ValueError("invalid collection settings")
 
 
-def _progress(path, plan_hash, index):
-    data = read_json(path)
+def _progress(path, plan_hash, index, *, exact=False):
+    data = read_receipt(path,exact=exact)
     if not isinstance(data, dict) or set(data) != {"index", "plan_sha256", "sha256", "record"}:
         raise ValueError("invalid checkpoint envelope")
     expected = data.pop("sha256")
@@ -656,6 +679,12 @@ def _validate_plan(plan):
     seed_history.validate(plan,devices)
     site_jobs.validate(plan,devices)
     original_devices = plan.get("collection_scope", {}).get("source", plan["inventory"])
+    if (any(junos_tables.requested(row) for row in original_devices) or
+            any(junos_tables.requested(d.record()) for d in devices)):
+        if schema!=3 or versions["relaymap"] not in JUNOS_CHASSIS:
+            raise ValueError("Junos chassis selections require a compatible collector")
+        if plan.get("original_source",plan["source"])=="toolkit":
+            raise ValueError("Junos chassis selections require individual files or reviewed SSH")
     if (schema!=3 or versions["relaymap"] not in CAMPUS_ACCESS) and (
             any(access_tables.requested(item) for item in original_devices) or
             any(access_tables.requested(device.record()) for device in devices)):
@@ -729,13 +758,13 @@ def _reconstruct(root, plan, require_all):
                 raise ValueError("a retained refresh journal is missing")
             progress = path.with_suffix(".progress")
             if schema == 3 and progress.exists(follow_symlinks=False):
-                partial = _progress(progress, plan_hash, i)
+                partial = _progress(progress, plan_hash, i, exact=exact_receipts(plan))
                 recovery = {**plan, "source": "recovery", "original_source": plan["source"]}
                 records.append(reconstruct(raw, i, device, recovery, partial))
             else:
                 records.append(None)
             continue
-        d = read_json(path)
+        d = read_receipt(path,exact=exact_receipts(plan))
         if schema in (2, 3):
             record = reconstruct(raw, i, device, plan, d)
             if schema == 3:
@@ -784,7 +813,7 @@ def recover(root: Path, out: Path):
     if (root / "snapshot.sha256").exists(follow_symlinks=False):
         raise ValueError("snapshot was sealed, use replay")
     try:
-        original = read_json(root / "plan.json", 8 << 20)
+        original = read_receipt(root / "plan.json", 8 << 20)
         if original["source"] == "recovery":
             raise ValueError("restart recovery from the original run")
         if original.get("provider")=="meraki":
@@ -836,11 +865,12 @@ def verify(root: Path, *, expected=None, check_report=True):
     """Rebuild all derived rows and links, without any network transport."""
     try:
         data = read_file(root / "snapshot.json", MAX_MANIFEST)
-        saved = read_file(root / "snapshot.sha256", 128).decode().strip()
+        seal = read_file(root / "snapshot.sha256", 128)
+        saved = seal.decode().strip()
         if digest(data) != saved or expected is not None and saved != expected:
             raise ValueError("snapshot digest mismatch")
         snapshot = json.loads(data)
-        plan = read_json(root / "plan.json", 8 << 20)
+        plan = read_receipt(root / "plan.json", 8 << 20)
         if plan.get("provider") == "meraki":
             from .meraki_capture import replay as replay_controller
             replay = replay_controller(root, plan, snapshot["finished"])
@@ -857,7 +887,7 @@ def verify(root: Path, *, expected=None, check_report=True):
             records = _reconstruct(root, plan, True)
             events=None
             if "limits" in plan.get("settings",{}) and plan["source"]!="recovery":
-                receipt=read_json(root/"schedule.json",2 << 20)
+                receipt=read_receipt(root/"schedule.json",2 << 20,exact=exact_receipts(plan))
                 if (not isinstance(receipt,dict) or set(receipt)!={"plan_sha256","events"}
                         or receipt["plan_sha256"]!=digest(encode(plan))):
                     raise ValueError("schedule does not match collection plan")
@@ -865,6 +895,8 @@ def verify(root: Path, *, expected=None, check_report=True):
             replay = _build(plan, records, snapshot["finished"],schedule=events,folder=root)
         if encode(replay) != data:
             raise ValueError("replay differs from snapshot")
+        if exact_receipts(plan) and seal!=(saved+"\n").encode("ascii"):
+            raise ValueError("invalid snapshot checksum bytes")
         if check_report and read_file(root / "report.html", MAX_MANIFEST * 3) != render(replay).encode():
             raise ValueError("report differs from replay")
         return replay

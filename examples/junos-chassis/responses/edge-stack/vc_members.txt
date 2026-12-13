@@ -1,0 +1,10 @@
+Virtual Chassis ID: 0200.0000.0031
+
+                                      Mastership          Neighbor List
+Member ID  Status  Serial No  Model    Priority   Role     ID, Interface
+0 (FPC 0)  Prsnt   DEMO0001   ex4200-48p   246    Master*   1   vcp-0
+                                                            2   vcp-1
+1 (FPC 1)  Prsnt   DEMO0002   ex4200-48p   220    Backup    2   vcp-0
+                                                            0   vcp-1
+2 (FPC 2)  Prsnt   DEMO0003   ex4200-48p   121    Linecard  0   vcp-0
+                                                            1   vcp-1

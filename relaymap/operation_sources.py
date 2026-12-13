@@ -7,7 +7,7 @@ import io
 import json
 from importlib.resources import files
 
-from . import __version__, route_limits, source_plan
+from . import __version__, junos_tables, route_limits, source_plan
 from . import apic_contract as apic
 from . import catalyst_contract as center
 from . import manager_contract as manager
@@ -19,8 +19,8 @@ from .inventory import API_PROFILES, PAGING
 from .storage import create_local_folder, local_folder, local_read
 from .vendor_api import ENDPOINTS
 
-INDEX_SHA256 = "76f113dd9208fd188a6fa7618fa5fea2fb6c9f9df94e5be0a68ab6e3a7761a0b"
-SECTIONS = ("fixed", "controller", "transport", "selection")
+INDEX_SHA256 = "479a3a9ad9a333c818052eda1a488612313715e8e8bc3f159751411a35cdd0ad"
+SECTIONS = ("fixed", "native", "controller", "transport", "selection")
 RECEIPT = "source-receipt.json"
 
 
@@ -125,6 +125,18 @@ def catalog():
     _require(len(entries(data)) == sum(len(data[s]) for s in SECTIONS))
     fixed = {(r["profile"], r["dataset"]): r["command"] for r in data["fixed"]}
     _require(fixed == {(p, k): v for p, t in COMMANDS.items() for k, v in t.items()})
+    local = data["native"]
+    _require({r["dataset"]: r["command"] for r in local} == junos_tables.COMMANDS)
+    _require(
+        all(
+            r["profile"] == junos_tables.PROFILE
+            and r["command"] == command_for(r["profile"], r["dataset"])
+            and r["fields"] == list(columns(r["profile"], r["dataset"]))
+            and r["default"] is False
+            and r["matrix"]
+            for r in local
+        )
+    )
     library = files("ntc_templates").joinpath("templates")
     for r in data["fixed"]:
         p, k = r["profile"], r["dataset"]
@@ -287,6 +299,8 @@ def _bundle(plan):
         "index_sha256": INDEX_SHA256,
         "profiles": len(COMMANDS),
         "fixed": len(data["fixed"]),
+        "native": len(data["native"]),
+        "native_exact": sum(bool(r["matrix"]) for r in data["native"]),
         "exact": sum(bool(r["matrix"]) for r in data["fixed"]),
         "get": sum(r["method"] == "GET" for r in data["controller"]),
         "plan_sha256": selection["sha256"] if selection else None,

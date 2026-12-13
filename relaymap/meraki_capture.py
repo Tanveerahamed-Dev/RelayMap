@@ -10,8 +10,8 @@ from datetime import datetime
 from . import DASHBOARD_NETWORK, TIMED, __version__, activity
 from . import meraki_network as extra
 from .acquire import digest, elapsed, timestamp
-from .engine import _seal, encode, write
-from .inventory import checked_subdir, read_file, read_json
+from .engine import _seal, encode, exact_receipts, read_receipt, write
+from .inventory import checked_subdir, read_file
 from .meraki_contract import (
     AVAILABILITY,
     DEVICES,
@@ -377,7 +377,7 @@ class Journal:
             }
             path = self.index / f"{ordinal}.json"
             if self.replay:
-                stored = read_json(path)
+                stored = read_receipt(path,exact=exact_receipts(self.plan))
                 data = self._load(req, item, stored)
                 item = stored
             else:
@@ -582,7 +582,7 @@ def recover_controller(root, original, out):
         interrupted_count(root) == count
         and not (root / "snapshot.sha256").exists(follow_symlinks=False)
     )
-    _require(read_json(root / "plan.json") == original)
+    _require(read_receipt(root / "plan.json") == original)
     snapshot = replay(out, plan, timestamp())
     _require(snapshot == {**preview, "finished": snapshot["finished"]})
     return _seal(out, snapshot)

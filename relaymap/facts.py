@@ -134,8 +134,12 @@ def _serials(value):
 def identity(device):
     names, versions, models, serials, evidence = [], [], [], [], []
     profile = device["platform"]
-    for row, ref in observed(device, "version", "hostname", "inventory", "assigned","system","devices","systems"):
-        if profile == "cisco_apic":
+    for row, ref in observed(device, "version", "hostname", "inventory", "assigned","system","devices","systems","member_versions"):
+        if profile=="juniper_junos" and ref["dataset"]=="member_versions":
+            names.extend(_strings(row["hostname"]))
+            models.extend(_strings(row["model"]))
+            versions.extend(_strings(row["junos_version"]))
+        elif profile == "cisco_apic":
             names.extend(_strings(row.get("name")))
             if ref["dataset"] == "devices":
                 models.extend(_strings(row.get("model")))
@@ -184,6 +188,12 @@ def identity(device):
 
 def components(device):
     """Do not promote a module or transceiver serial to a unique chassis identifier."""
+    if device["platform"] == "juniper_junos":
+        from .junos_tables import MEMBERS
+        for row,ref in observed(device,MEMBERS):
+            serial=row["serial_no"]
+            yield {**ref, "label":"Member "+row["member_id"],"part":row["model"],
+                   "serials":[] if "..." in serial else _serials(serial)}
     for row, ref in observed(device, "inventory", "modules", "stack", "assigned"):
         if device["platform"]=="hp_comware":
             label=" ".join(_strings(row.get("slot_type"))+_strings(row.get("slot_id"))) or None

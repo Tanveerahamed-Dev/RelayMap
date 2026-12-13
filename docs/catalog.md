@@ -25,6 +25,8 @@ The generic Nexus selection collects inventory without the NX9000-specific exten
 
 ## Arista and Juniper
 
+The table lists the original template selections. [Junos chassis](junos-chassis.md) adds three exact operational requests and a separate reader for numbered version sections. They are optional and require an explicit Junos profile.
+
 All EOS entries are listed in the [Arista EOS matrix][eos]. The [Junos matrix][junos] lists all selected Juniper commands except the interface and VLAN views, sourced separately below.
 
 | Dataset | `arista_eos` | `juniper_junos` | Command evidence |
@@ -71,7 +73,7 @@ This optional check reads Git blobs at `e60dae39a28d148253e751176bd3ff15e35bfd56
 | `cisco_nxos_show_ip_route_vrf2` | An empty routing instance produces a record without a route. |
 | `cisco_nxos_show_ip_route_vrf4` | The sample contains a prefix with host bits set. |
 | `arista_eos_show_mac_address-table` | A non-hexadecimal MAC appears. A separate excerpt matched. |
-| `juniper_junos_show_version_ex`, `juniper_junos_show_version_srx_cluster` | Repeated identities collapse into one upstream record. |
+| `juniper_junos_show_version_ex`, `juniper_junos_show_version_srx_cluster` | Repeated identities collapse into one upstream record. These full inputs remain refused by the original version reader. The [numbered section reader](junos-chassis.md) checks each section independently. |
 | `juniper_junos_show_version_vmhost` | The template did not return a Junos version. |
 | `juniper_junos_show_interfaces_irb` | A placeholder appears where a local IP address is expected. |
 

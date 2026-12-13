@@ -1,0 +1,23 @@
+fpc0:
+--------------------------------------------------------------------------
+Interface     Type              Trunk  Status   Speed     Neighbor
+or                               ID             (mbps)    ID Interface
+PIC / Port
+vcp-0         Dedicated           1    Up       32000     1  vcp-1
+vcp-1         Dedicated           2    Up       32000     2  vcp-0
+
+fpc1:
+--------------------------------------------------------------------------
+Interface     Type              Trunk  Status   Speed     Neighbor
+or                               ID             (mbps)    ID Interface
+PIC / Port
+vcp-0         Dedicated           1    Up       32000     2  vcp-1
+vcp-1         Dedicated           2    Up       32000     0  vcp-0
+
+fpc2:
+--------------------------------------------------------------------------
+Interface     Type              Trunk  Status   Speed     Neighbor
+or                               ID             (mbps)    ID Interface
+PIC / Port
+vcp-0         Dedicated           1    Down     32000
+vcp-1         Dedicated           2    Up       32000     1  vcp-0

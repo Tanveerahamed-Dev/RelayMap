@@ -1,0 +1,32 @@
+fpc0:
+--------------------------------------------------------------------------
+                                           Neighbor List
+Member   Device  Status  System ID         Member  Device  Interface
+    0       0    Prsnt   0200.0000.1000        1       1    vcp-0
+                                               2       2    vcp-1
+    1       1    Prsnt   0200.0000.1001        2       2    vcp-0
+                                               0       0    vcp-1
+    2       2    Prsnt   0200.0000.1002        0       0    vcp-0
+                                               1       1    vcp-1
+
+fpc1:
+--------------------------------------------------------------------------
+                                           Neighbor List
+Member   Device  Status  System ID         Member  Device  Interface
+    0       0    Prsnt   0200.0000.1000        1       1    vcp-0
+                                               2       2    vcp-1
+    1       1    Prsnt   0200.0000.1001        2       2    vcp-0
+                                               0       0    vcp-1
+    2       2    Prsnt   0200.0000.1002        0       0    vcp-0
+                                               1       1    vcp-1
+
+fpc2:
+--------------------------------------------------------------------------
+                                           Neighbor List
+Member   Device  Status  System ID         Member  Device  Interface
+    0       0    Prsnt   0200.0000.1000        1       1    vcp-0
+                                               2       2    vcp-1
+    1       1    Prsnt   0200.0000.1001        2       2    vcp-0
+                                               0       0    vcp-1
+    2       2    Prsnt   0200.0000.1002        0       0    vcp-0
+                                               1       1    vcp-1

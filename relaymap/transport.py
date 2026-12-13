@@ -13,7 +13,7 @@ from contextlib import contextmanager, suppress
 from pathlib import Path
 
 from . import route_limits, routeros_tables, ssh_response, tree_scopes
-from .catalog import COMMANDS, PAGER
+from .catalog import COMMANDS, PAGER, profile_commands
 from .inventory import (
     DETECTABLE,
     PAGING,
@@ -245,7 +245,8 @@ class SSHSession:
         elif routing_profile is not None:
             if routing_profile not in COMMANDS:
                 raise TransportError("invalid_settings")
-            fixed = frozenset(COMMANDS[routing_profile].values())
+            approved = profile_commands(routing_profile) if reviewed is not None else COMMANDS[routing_profile]
+            fixed = frozenset(approved.values())
             if routing_profile in PAGING:
                 fixed = fixed.union([PAGING[routing_profile]])
         try:

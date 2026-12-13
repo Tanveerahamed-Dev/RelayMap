@@ -7,7 +7,7 @@ from pathlib import Path
 
 from . import collection_scope, route_limit_dialog, route_limits, vedge_tables
 from .accounts import DEFAULT, METHODS, PASSWORD
-from .catalog import COMMANDS, DEFAULT_DATASETS
+from .catalog import COMMANDS, DEFAULT_DATASETS, profile_commands
 from .identification import VERSION_PROFILES
 from .inventory import (
     API_PROFILES,
@@ -301,7 +301,7 @@ def edit_inventory(parent, current=None):
                 choices.insert("end",f"{name}  ·  {len(keys)} follow-ups")
             choices.configure(state="disabled")
         else:
-            names[:]=list(SHARED if p=="auto" else COMMANDS[p])
+            names[:]=list(SHARED if p=="auto" else profile_commands(p))
             for name in names:choices.insert("end",name)
             defaults()
 

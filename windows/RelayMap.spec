@@ -26,6 +26,7 @@ assets = [
     (str(base / "examples" / "campus-access"), "examples/campus-access"),
     (str(base / "examples" / "batch"), "examples/batch"),
     (str(base / "examples" / "apic"), "examples/apic"),
+    (str(base / "examples" / "junos-chassis"), "examples/junos-chassis"),
     (str(base / "third_party" / "network-sketcher-cisco-extension"), "licenses/network-sketcher-cisco-extension"),
     (str(base / "examples" / "accounts" / "inventory.json"), "examples/accounts"),
     (str(base / "third_party" / "ntc-templates"), "licenses/ntc-templates"),

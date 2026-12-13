@@ -9,7 +9,7 @@ from importlib.resources import files
 
 import textfsm
 
-from . import route_limits, tree_scopes
+from . import junos_tables, route_limits, tree_scopes
 from .profiles import DEFAULTS, EXTENDED, parse_table, resources
 from .scopes import name_of, route_command, validate_table
 
@@ -58,6 +58,11 @@ COMMANDS = {name: {**CATALOG.get(name, {}), **extra} for name, extra in EXTENDED
 DEFAULT_DATASETS = {**{name: tuple(commands) for name, commands in CATALOG.items()}, **DEFAULTS}
 
 
+def profile_commands(platform):
+    """Fixed choices for an explicitly selected device, including local readers."""
+    return {**COMMANDS[platform], **(junos_tables.COMMANDS if platform==junos_tables.PROFILE else {})}
+
+
 def command_for(platform, key):
     """Fixed catalog or a reviewed routing, count or spanning-tree selection."""
     if route_limits.special(platform,key):
@@ -66,6 +71,8 @@ def command_for(platform, key):
         return tree_scopes.command(platform,key)
     if name_of(key):
         return route_command(platform, key)
+    if platform==junos_tables.PROFILE and key in junos_tables.COMMANDS:
+        return junos_tables.COMMANDS[key]
     return COMMANDS[platform][key]
 
 # NTC filenames do not always match the CLI spelling. Bind directly to packaged
@@ -78,6 +85,8 @@ _TEMPLATE = {
 
 
 def template_files(platform, dataset):
+    if platform==junos_tables.PROFILE and dataset in junos_tables.COMMANDS:
+        return template_files(platform,"version") if dataset==junos_tables.VERSIONS else ()
     if route_limits.special(platform,dataset):
         route_limits.command(platform,dataset)
         return template_files(platform,route_limits.SUMMARY) if platform==route_limits.IOS else ()
@@ -310,7 +319,7 @@ PAGER = re.compile(rb"(?:--[ \t]{0,8}more[ \t]{0,8}--|---\(more\)---)", re.IGNOR
 
 
 def parse(platform: str, dataset: str, body: bytes) -> list[dict[str, object]]:
-    """Return original lower-case NTC keys. Errors are log-safe fixed codes."""
+    """Return reviewed parser columns. Errors are log-safe fixed codes."""
     if not isinstance(platform, str) or platform not in COMMANDS:
         raise ValueError("unsupported_platform")
     if tree_scopes.tag(dataset):
@@ -329,7 +338,8 @@ def parse(platform: str, dataset: str, body: bytes) -> list[dict[str, object]]:
         if platform != "cisco_xr":
             return validate_table(platform, dataset, body, parse(platform, "routes", body))
         xr_named, dataset = dataset, "routes"
-    if not isinstance(dataset, str) or not guarded and dataset not in COMMANDS[platform]:
+    chassis = platform==junos_tables.PROFILE and isinstance(dataset,str) and dataset in junos_tables.COMMANDS
+    if not isinstance(dataset, str) or not guarded and not chassis and dataset not in COMMANDS[platform]:
         raise ValueError("unsupported_dataset")
     if not isinstance(body, bytes) or not body.strip():
         raise ValueError("empty_output")
@@ -359,6 +369,8 @@ def parse(platform: str, dataset: str, body: bytes) -> list[dict[str, object]]:
         raise ValueError("unsupported_control")
     if any(len(line) > 4096 for line in text.splitlines()):
         raise ValueError("line_too_long")
+    if chassis:
+        return junos_tables.parse(dataset,text)
     if guarded:
         return route_limits.native(platform,dataset,text)
     if dataset in EXTENDED[platform]:

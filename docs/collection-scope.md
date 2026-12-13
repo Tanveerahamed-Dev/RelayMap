@@ -4,6 +4,8 @@ A saved collection scope contains the original RelayMap inventory, its filters a
 
 **Keep the scope file and the resulting snapshot private.** Both include original device names, addresses, account labels, removed tasks and filters. An excluded device may still appear in an active device's neighbor response. Filtering changes collection, not the content of other responses. It does not anonymize a report.
 
+On an explicit Junos device, excluding `version` also excludes `member_versions` and vice versa. Both select the same CLI text. If version confirmation is required, the whole device is held out. Other profiles retain their own selections. See the [Junos collection guide](junos-chassis.md).
+
 ## Test the example
 
 Choose **Collection scope** in the Windows launcher. Leave the six simulated devices selected and run the demo. Open **Collection scope** in the report. Inspect floor-03 for an address exclusion, lab-01 for a device rule and floor-01 for omitted tables. **Omitted selections** includes the original command and the applicable rule. **Filter rules** exposes unmatched selectors. Select **Review filters** to see the local scope digest.

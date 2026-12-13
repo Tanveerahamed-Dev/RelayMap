@@ -6,9 +6,9 @@ import re
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from . import route_limits, routeros_tables, tree_scopes, vedge_tables
+from . import junos_tables, route_limits, routeros_tables, tree_scopes, vedge_tables
 from .accounts import DEFAULT, PASSWORD, groups
-from .catalog import COMMANDS, DEFAULT_DATASETS, command_for
+from .catalog import COMMANDS, DEFAULT_DATASETS, command_for, profile_commands
 from .identification import VERSION_PROFILES, boundaries
 from .route_limits import Limit
 from .scopes import PEER_PREFIXES, VIA_PREFIX, name_of, peer_scope, validate_scopes
@@ -49,8 +49,12 @@ def read_file(path: Path, limit: int) -> bytes:
 
 
 def read_json(path: Path, limit=1 << 20):
+    return decode_json(read_file(path,limit))
+
+
+def decode_json(data):
     try:
-        return json.loads(read_file(path, limit).decode("utf-8-sig"), object_pairs_hook=_unique,
+        return json.loads(data.decode("utf-8-sig"), object_pairs_hook=_unique,
                           parse_constant=lambda _: None)
     except (UnicodeError, json.JSONDecodeError, RecursionError):
         raise ValueError("invalid JSON") from None
@@ -107,6 +111,7 @@ class Device:
     def commands(self):
         if self.platform == "auto":
             return {"version": version_command(self.candidates)}
+        junos_tables.validate(self.platform, self.datasets)
         return {key: command_for(self.platform,key) for key in self.datasets}
 
     def record(self):
@@ -263,7 +268,7 @@ def _rows(data) -> list[Device]:
             if platform!="auto" or row.get("datasets",["version"])!=["version"]:
                 raise ValueError("use auto and only the initial version dataset with branches")
             branches=version_branches(row["branches"])
-        options = SHARED if platform == "auto" else COMMANDS[platform]
+        options = SHARED if platform == "auto" else profile_commands(platform)
         defaults=("version",) if branches else SHARED if platform=="auto" else DEFAULT_DATASETS[platform]
         datasets = row.get("datasets", list(defaults))
         if not isinstance(datasets, list) or ("route_limits" in row and not row["route_limits"]):
@@ -275,6 +280,7 @@ def _rows(data) -> list[Device]:
                        and not tree_scopes.tag(k) and not route_limits.special(platform,k) for k in datasets)
                 or len(set(datasets)) != len(datasets)):
             raise ValueError("invalid dataset selection")
+        junos_tables.validate(platform,datasets)
         validate_scopes(datasets,platform)
         tree_scopes.validate(datasets,platform)
         if (platform == "auto" or confirm) and datasets[0] != "version":

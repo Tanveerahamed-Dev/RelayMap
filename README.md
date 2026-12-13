@@ -2,11 +2,13 @@
 
 Collect read-only network evidence from a reviewed inventory. Open an offline report, trace a result to the original response and compare snapshots without reconnecting.
 
-[Try ACI](docs/apic.md) · [Run four sources together](docs/batch.md) · [Try the campus example](#try-the-offline-campus) · [Build for Windows](windows/README.md) · [Choose a profile](#choose-a-collection-profile) · [Collect over SSH](#collect-over-ssh) · [Find a workflow](#examples-by-workflow)
+[See the Junos example](docs/junos-chassis.md) · [Try ACI](docs/apic.md) · [Run four sources together](docs/batch.md) · [Try the campus example](#try-the-offline-campus) · [Build for Windows](windows/README.md) · [Choose a profile](#choose-a-collection-profile) · [Collect over SSH](#collect-over-ssh) · [Find a workflow](#examples-by-workflow)
 
 **Status** — Independent implementation. Tested with local SSH and TLS simulators and pinned public parser fixtures. Physical-device compatibility, production scale and full IP Fabric parity remain unverified. The offline demo needs no appliance, credentials or production data.
 
-**New in 0.30** — [Inspect Cisco ACI through APIC](docs/apic.md). Open **Cisco APIC → Cisco DevNet example** to trace an endpoint to a group, path and original objects. Eleven fixed GETs cover selected classes. Nested tenant policies require a local export.
+**New in 0.31** — [Review Junos chassis members and ports](docs/junos-chassis.md). Select **Junos chassis demo → Run example** and inspect the line between two members. Check the separate conflict between an Up report and a Down port. The new [replay checks](docs/recovery.md) also detect changes in the saved formatting of collector records.
+
+[Inspect Cisco ACI through APIC](docs/apic.md). Open **Cisco APIC → Cisco DevNet example** to trace an endpoint to a group, path and original objects. Eleven fixed GETs cover selected classes. Nested tenant policies require a local export.
 
 [Review and run mixed collections](docs/batch.md). Combine independent CLI, Dashboard, SD-WAN Manager, Catalyst Center and APIC jobs with bounded concurrency. Open **Mixed collection → Four-source example** to replay device, Dashboard, Manager and Catalyst Center inputs locally.
 
@@ -57,7 +59,7 @@ In this example, replay and both lookups return 2. The IP lookup finds one ARP o
 | Saved responses | [Import indexed Cisco toolkit captures](docs/toolkit.md), read local response files or [compare IP Fabric exports](docs/reference.md). |
 | Independent sites | [Issue a site plan](docs/sites.md) or combine named snapshots. Reused addresses stay separate. |
 
-The collector supports 239 fixed platform and dataset combinations across 22 device profiles, [named VRF routes](docs/routing-scopes.md) on four profiles, 16 [Meraki Dashboard GET operations](docs/meraki.md), five [Cisco SD-WAN Manager GET operations](docs/manager.md), five [Cisco Catalyst Center GET operations](docs/catalyst-center.md) and 11 [Cisco APIC GET operations](docs/apic.md).
+The template catalog has 239 fixed platform and dataset combinations across 22 device profiles. An additional four Junos selections provide three further operations and an alternative reader for the existing version request. RelayMap also supports [named VRF routes](docs/routing-scopes.md) on four profiles, 16 [Meraki Dashboard GET operations](docs/meraki.md), five [Cisco SD-WAN Manager GET operations](docs/manager.md), five [Cisco Catalyst Center GET operations](docs/catalyst-center.md) and 11 [Cisco APIC GET operations](docs/apic.md).
 
 [Review history](docs/history.md) · [Refresh selected devices](docs/refresh.md) · [Assign account groups](docs/accounts.md) · [Follow discovery](docs/discovery.md) · [Recover interrupted work](docs/recovery.md) · [Inspect large tables](docs/large-tables.md)
 
@@ -92,7 +94,9 @@ The SSH session expects a stable ASCII prompt or a [supported profile-specific p
 
 ## Choose a collection profile
 
-| Family | Platform value | Available datasets |
+The table counts template catalog selections. The [four explicit Junos readers](docs/junos-chassis.md) bring the Junos profile to 18 choices. Across all profiles, the 243 fixed choices include the two mutually exclusive interpretations of the Junos version request.
+
+| Family | Platform value | Template catalog selections |
 | --- | --- | ---: |
 | Cisco IOS and IOS XE | `cisco_ios` | 31 |
 | Cisco NX-OS | `cisco_nxos` | 27 |
@@ -145,6 +149,7 @@ Review the [base command references](docs/catalog.md), [extended commands and de
 | Inspect [local trust and account assignments](docs/accounts.md) without a connection | `preflight INVENTORY --known-hosts FILE` |
 | Review a [selective refresh](docs/refresh.md) without connecting | `plan INVENTORY --refresh-from BASE --select DEVICE` |
 | Check device origins and the immediate parent | `freshness RUN --parent BASE` |
+| Review Junos member reports | `chassis evidence RUN --table pairs --expected SHA256` |
 | Review Cisco APIC classes | `apic plan SCOPE_JSON` |
 | Inspect APIC coverage or original object references | `apic evidence RUN --table coverage` or `apic evidence RUN --object NUMBER` |
 | Recheck an APIC input file | `apic check-input RUN REQUEST_NUMBER FILE --expected SHA256` |
@@ -204,6 +209,7 @@ The examples below run locally. Each link opens a worked sequence and its expect
 | --- | --- |
 | Inspect a planned request | [Trace commands, properties and parser fields](docs/command-sources.md) |
 | Run several sources | [Plan, collect, verify and recover a mixed batch](docs/batch.md) · [Sample input](examples/batch/demo.batch.json) |
+| Inspect a Junos stack | [Trace each port pair](docs/junos-chassis.md#try-it-offline) · [Separate version sections](docs/junos-chassis.md#interpreting-the-evidence) |
 | Check AP and switch records | [Compare controller, DHCP and switch evidence](docs/campus-access.md) |
 | Follow a collection | [Inspect active positions, display progress on the CLI and save an offline activity report](docs/activity.md) |
 | Limit route downloads | [Check routing table limits](#check-routing-table-limits) · [Review summary evidence](docs/route-limits.md) |

@@ -31905,6 +31905,150 @@
     "wrapped": 2
   },
   "index_sha256": "763c382d799cbe2d875688fdba1daf85d3aca695bdeecb4622a31d18492dba25",
+  "native": [
+    {
+      "command": "show virtual-chassis",
+      "dataset": "vc_members",
+      "default": false,
+      "fields": [
+        "chassis_id",
+        "chassis_mode",
+        "fabric_id",
+        "fabric_mode",
+        "member_id",
+        "fpc",
+        "status",
+        "serial_no",
+        "model",
+        "priority",
+        "role",
+        "mixed_mode",
+        "route_mode",
+        "neighbor_id",
+        "interface"
+      ],
+      "matrix": [
+        {
+          "family": "juniper@junos",
+          "rows": [
+            159
+          ]
+        }
+      ],
+      "profile": "juniper_junos",
+      "references": [
+        {
+          "label": "Juniper member reference",
+          "url": "https://www.juniper.net/documentation/us/en/software/junos/cli-reference/topics/ref/command/show-virtual-chassis.html"
+        },
+        {
+          "label": "EX member example",
+          "url": "https://www.juniper.net/documentation/us/en/software/junos/virtual-chassis/topics/task/virtual-chassis-ex4200-member-id-role-neighbor-connection.html"
+        }
+      ]
+    },
+    {
+      "command": "show virtual-chassis vc-port all-members",
+      "dataset": "vc_ports",
+      "default": false,
+      "fields": [
+        "fpc",
+        "interface",
+        "type",
+        "trunk_id",
+        "status",
+        "speed_mbps",
+        "neighbor_id",
+        "neighbor_interface"
+      ],
+      "matrix": [
+        {
+          "family": "juniper@junos",
+          "rows": [
+            175
+          ]
+        }
+      ],
+      "profile": "juniper_junos",
+      "references": [
+        {
+          "label": "Juniper VCP reference",
+          "url": "https://www.juniper.net/documentation/us/en/software/junos/cli-reference/topics/ref/command/show-virtual-chassis-vc-port.html"
+        },
+        {
+          "label": "EX port example",
+          "url": "https://www.juniper.net/documentation/us/en/software/junos/virtual-chassis/topics/task/virtual-chassis-ex4200-ports-status.html"
+        }
+      ]
+    },
+    {
+      "command": "show virtual-chassis device-topology",
+      "dataset": "vc_topology",
+      "default": false,
+      "fields": [
+        "observer",
+        "member",
+        "device",
+        "status",
+        "system_id",
+        "neighbor_member",
+        "neighbor_device",
+        "interface"
+      ],
+      "matrix": [
+        {
+          "family": "juniper@junos",
+          "rows": [
+            160
+          ]
+        }
+      ],
+      "profile": "juniper_junos",
+      "references": [
+        {
+          "label": "Juniper device topology",
+          "url": "https://www.juniper.net/documentation/us/en/software/junos/cli-reference/topics/ref/command/show-virtual-chassis-device-topology-ex-series.html"
+        }
+      ]
+    },
+    {
+      "command": "show version",
+      "dataset": "member_versions",
+      "default": false,
+      "fields": [
+        "section",
+        "hostname",
+        "model",
+        "junos_version"
+      ],
+      "matrix": [
+        {
+          "family": "juniper@junos",
+          "rows": [
+            20,
+            55,
+            73,
+            131
+          ]
+        }
+      ],
+      "profile": "juniper_junos",
+      "references": [
+        {
+          "label": "Juniper version reference",
+          "url": "https://www.juniper.net/documentation/us/en/software/junos/cli-reference/topics/ref/command/show-version.html"
+        },
+        {
+          "label": "Published version captures",
+          "url": "https://github.com/networktocode/ntc-templates/tree/e60dae39a28d148253e751176bd3ff15e35bfd56/tests/juniper_junos/show_version"
+        },
+        {
+          "label": "Version template",
+          "url": "https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/ntc_templates/templates/juniper_junos_show_version.textfsm"
+        }
+      ]
+    }
+  ],
   "ntc": "e60dae39a28d148253e751176bd3ff15e35bfd56",
   "selection": [
     {

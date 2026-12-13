@@ -36,7 +36,12 @@ class CommandEvidence(Offline):
 
     def test_reference_coverage_and_separate_family_matches(self):
         fixed = self.data["fixed"]
-        self.assertEqual(len(self.records), 313)
+        self.assertEqual(len(self.records), 317)
+        self.assertEqual(len(self.data["native"]), 4)
+        self.assertTrue(
+            all(r["matrix"] and not r["default"] for r in self.data["native"])
+        )
+        self.assertEqual(sum(len(r["fields"]) for r in self.data["native"]), 35)
         self.assertEqual(len(fixed), 239)
         self.assertEqual(
             sum(i["default"] for i in fixed), sum(map(len, DEFAULT_DATASETS.values()))

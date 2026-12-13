@@ -9,8 +9,8 @@ from datetime import datetime
 from . import MANAGER, __version__, activity
 from . import manager_contract as api
 from .acquire import digest, timestamp
-from .engine import _seal, encode, write
-from .inventory import checked_subdir, read_file, read_json
+from .engine import _seal, encode, exact_receipts, read_receipt, write
+from .inventory import checked_subdir, read_file
 from .manager_contract import ContractError, require
 from .manager_input import Export, Failed, Manager, Responses
 from .storage import create_local_folder, local_folder
@@ -347,7 +347,7 @@ class Journal:
             else None,
         }
         if self.source is None:
-            stored = read_json(self.receipts / f"{ordinal}.json", 64 << 10)
+            stored = read_receipt(self.receipts / f"{ordinal}.json", 64 << 10, exact=exact_receipts(self.plan))
             event = stored["entry"]
             _verify_receipt(event, wanted, self.mode, limit)
             envelope = self._envelope(event)

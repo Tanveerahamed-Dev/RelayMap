@@ -29,6 +29,7 @@ inventory*.json
 !examples/xr/inventory.json
 !examples/route-limits/inventory.json
 !examples/campus-access/inventory.json
+!examples/junos-chassis/inventory.json
 *.ppk
 *.p12
 *.pfx

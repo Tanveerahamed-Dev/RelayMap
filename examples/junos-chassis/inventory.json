@@ -1,0 +1,22 @@
+{
+  "devices": [
+    {
+      "name": "edge-stack",
+      "host": "192.0.2.31",
+      "platform": "juniper_junos",
+      "datasets": [
+        "vc_members",
+        "vc_ports",
+        "vc_topology"
+      ]
+    },
+    {
+      "name": "lab-pair",
+      "host": "192.0.2.32",
+      "platform": "juniper_junos",
+      "datasets": [
+        "member_versions"
+      ]
+    }
+  ]
+}
