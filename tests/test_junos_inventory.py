@@ -50,6 +50,82 @@ def nonempty(row):
     return {k: v for k, v in row.items() if v}
 
 
+class SerialRoles(unittest.TestCase):
+    @staticmethod
+    def device(index, description, *, serial=None):
+        serial = serial or f"AB{index:03d}"
+        rows = fixture(8)[:2] + [f"{'Chassis':<39}{serial:<18}{description}"]
+        data = body(rows)
+        return {
+            "platform": PROFILE,
+            "name": f"sample-{index}",
+            "host": f"192.0.2.{index}",
+            "results": [
+                {
+                    "dataset": KEY,
+                    "sha256": hashlib.sha256(data).hexdigest(),
+                    "status": "ok",
+                    "rows": project(data),
+                }
+            ],
+        }
+
+    def test_description_aliases_stay_visible_without_becoming_identity(self):
+        for model, word, suffix in (
+            ("JNP204 [MX204]", "JNP204", "[MX204]"),
+            ("Virtual Chassis", "Virtual", "Chassis"),
+        ):
+            with self.subTest(model=model):
+                devices = [self.device(i, model) for i in (1, 2)]
+                for item in devices:
+                    [row] = item["results"][0]["rows"]
+                    self.assertEqual(row["chassis_serial_number"], word)
+                    self.assertEqual(row["chassis_description"], suffix)
+                    self.assertEqual(facts.identity(item)["serials"], [])
+                    self.assertEqual(list(facts.components(item)), [])
+                    self.assertEqual(row["chassis_serial_number"], word)
+                info = facts.inventory_facts({"id": "demo", "devices": devices})
+                self.assertFalse(info["identity_review"])
+
+    def test_exclusion_is_local_to_the_chassis_role(self):
+        device = self.device(1, "Virtual Chassis")
+        row = device["results"][0]["rows"][0]
+        row["fpc_serial_number"] = "CARD001"
+        device["results"].append(
+            {
+                "dataset": "version",
+                "status": "ok",
+                "sha256": "c" * 64,
+                "rows": [{"serial_number": "DEVICE001"}],
+            }
+        )
+        self.assertEqual(facts.identity(device)["serials"], ["DEVICE001"])
+        [part] = list(facts.components(device))
+        self.assertEqual((part["label"], part["serials"]), ("fpc", ["CARD001"]))
+
+    def test_real_chassis_values_still_participate_in_collision_review(self):
+        devices = [self.device(i, "MX480", serial="SAMPLE01") for i in (1, 2)]
+        info = facts.inventory_facts({"id": "demo", "devices": devices})
+        self.assertEqual(
+            [d["serials"] for d in info["devices"]], [["SAMPLE01"], ["SAMPLE01"]]
+        )
+        [warning] = info["identity_review"]
+        self.assertEqual(
+            (warning["kind"], warning["value"]), ("shared_serial", "SAMPLE01")
+        )
+        self.assertEqual(
+            [c["serials"] for c in info["components"]], [["SAMPLE01"], ["SAMPLE01"]]
+        )
+
+    def test_malformed_or_placeholder_identifiers_never_combine_into_a_serial(self):
+        for value in ("BUILTIN", "unknown", "0", "Virtual", ["label-1", "label-2"]):
+            with self.subTest(value=value):
+                device = self.device(1, "MX480")
+                device["results"][0]["rows"][0]["chassis_serial_number"] = value
+                self.assertEqual(facts.identity(device)["serials"], [])
+                self.assertFalse(list(facts.components(device)))
+
+
 class VirtualInventory(unittest.TestCase):
     def test_slot_order_and_all_columns_follow_the_existing_declaration(self):
         self.assertEqual(command_for(PROFILE, KEY), "show chassis hardware")

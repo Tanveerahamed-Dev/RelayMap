@@ -23,6 +23,17 @@ There are five sparse records. The reader checks the label-only midplane and sys
 
 A printed `BUILTIN` value is preserved in the table and excluded from serial identity. The collector never copies a parent serial to a child. A missing section, changed column position, extra row, mixed layout or unsupported vSRX form withholds the table. Other platforms and the [Virtual Chassis readers](junos-chassis.md) keep their previous selection rules. These checks do not qualify other Junos releases, physical hardware or incomplete vMX displays.
 
+## Chassis serial identity
+
+Check the raw **Serial number** column before treating a parsed chassis value as a device identifier. Two pinned NTC examples move the first word of a multiword description into the native serial field. RelayMap keeps these original parsed fields for reproducibility and withholds the unsupported values from device and component identity.
+
+| Public example | Native split | Identity decision |
+| --- | --- | --- |
+| [MX204 response](https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/tests/juniper_junos/show_chassis_hardware/juniper_junos_show_chassis_hardware3.raw#L1-L3) and [expected YAML](https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/tests/juniper_junos/show_chassis_hardware/juniper_junos_show_chassis_hardware3.yml#L13-L14) | `JNP204` and `[MX204]` | This pair describes the model. The [MX204 hardware guide](https://www.juniper.net/documentation/us/en/hardware/mx204/mx204.pdf#page=149) also places both words in the description. |
+| [Virtual Chassis response](https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/tests/juniper_junos/show_chassis_hardware/juniper_junos_show_chassis_hardware_dac_no_revision.raw#L1-L3) and [expected YAML](https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/tests/juniper_junos/show_chassis_hardware/juniper_junos_show_chassis_hardware_dac_no_revision.yml#L13-L14) | `Virtual` and `Chassis` | The generic virtual designation cannot identify a physical chassis. |
+
+These exclusions apply only to the Junos inventory chassis role. The high-level fields stay unknown unless another supported source supplies a serial. No members or modules inherit the missing identifier. The verifier checks all seven original chassis lines against the fixed-width header. Five serial values still agree. The two description fragments do not create shared-serial findings. This does not certify every possible multiword model name. Older reports that displayed an excluded identity can fail exact replay.
+
 ## Verify the evidence
 
 [The local tests](../tests/test_junos_inventory.py) check both supported shapes and altered displays, file acquisition, row inspection and replay. If an older recording was rejected under the previous parser and now has a different parse result, verification can stop. Preserve that recording and reimport the original response into a new destination.

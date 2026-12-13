@@ -14,6 +14,7 @@ from unittest.mock import patch
 
 import yaml
 
+from relaymap import facts
 from relaymap.catalog import parse, profile_commands
 from relaymap.checks import columns
 
@@ -179,6 +180,7 @@ def check_sources(args):
         "other Junos selections refused.",
     )
     records = 0
+    excluded = set()
     for name, raw_ref, model, expected_ref in NTC_FILES:
         raw = pinned(args.ntc / name, raw_ref)
         expected = yaml.safe_load(pinned(args.ntc / model, expected_ref))[
@@ -186,8 +188,46 @@ def check_sources(args):
         ]
         rows = parse(PROFILE, KEY, raw)
         assert rows == expected
+        (chassis,) = [
+            line
+            for line in raw.decode("utf8").splitlines()
+            if line.startswith("Chassis ")
+        ]
+        reported = chassis[39:57].strip()
+        description = chassis[57:].strip()
+        assert reported and description
+        native = rows[0]["chassis_serial_number"]
+        if reported != native:
+            assert description == native + " " + rows[0]["chassis_description"]
+            excluded.add(description)
+        wanted = [native] if reported == native else []
+        device = {
+            "platform": PROFILE,
+            "name": "test",
+            "host": "192.0.2.1",
+            "results": [
+                {
+                    "dataset": KEY,
+                    "status": "ok",
+                    "sha256": hashlib.sha256(raw).hexdigest(),
+                    "rows": rows,
+                }
+            ],
+        }
+        assert facts.identity(device)["serials"] == wanted
+        assert [
+            s
+            for c in facts.components(device)
+            if c["label"] == "chassis"
+            for s in c["serials"]
+        ] == wanted
+        assert rows == expected
         records += len(rows)
     assert records == 131
+    assert excluded == {"JNP204 [MX204]", "Virtual Chassis"}
+    print(
+        "Five supported chassis serials retained. Two description fragments excluded from identity and component serials."
+    )
     print("NTC", NTC, "all 131 rows across seven exact public displays unchanged.")
     for name, raw_ref, model, expected_ref in GENIE_FILES:
         raw = pinned(args.genie / name, raw_ref)

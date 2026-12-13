@@ -134,6 +134,22 @@ def _serials(value):
             and x.strip("0-.")]
 
 
+def _junos_chassis_serials(row):
+    """Exclude proved description fragments without rewriting the native row.
+
+    The pinned template can consume the serial column before matching the
+    first word of a multiword description. See docs/junos-inventory.md.
+    """
+    value = row.get("chassis_serial_number")
+    if not isinstance(value, str):
+        return []
+    serial = value.strip().casefold()
+    description = _label(row.get("chassis_description")) or ""
+    if serial == "virtual" or (serial == "jnp204" and description.casefold() == "[mx204]"):
+        return []
+    return _serials(value)
+
+
 def identity(device):
     names, versions, models, serials, evidence = [], [], [], [], []
     profile = device["platform"]
@@ -179,7 +195,7 @@ def identity(device):
             names.extend(_strings(row.get("hostname")))
             names.extend(_strings(row.get("fqdn")))
         elif profile == "juniper_junos" and ref["dataset"] == "inventory":
-            serials.extend(_serials(row.get("chassis_serial_number")))
+            serials.extend(_junos_chassis_serials(row))
         else:
             continue
         evidence.append(ref)
@@ -221,9 +237,12 @@ def components(device):
         if ref["dataset"] == "inventory" and device["platform"] == "juniper_junos":
             # Do not zip sparse part and serial lists. Their alignment is unknown.
             for key, value in row.items():
-                if key.endswith("_serial_number") and _serials(value):
+                if not key.endswith("_serial_number"):
+                    continue
+                serials = _junos_chassis_serials(row) if key == "chassis_serial_number" else _serials(value)
+                if serials:
                     yield {**ref, "label": key.removesuffix("_serial_number"),
-                           "part": None, "serials": _serials(value)}
+                           "part": None, "serials": serials}
             continue
         label = next((_label(row[k]) for k in ("name", "slot", "module", "port", "switch", "member_id")
                       if k in row and _label(row[k])), None)
