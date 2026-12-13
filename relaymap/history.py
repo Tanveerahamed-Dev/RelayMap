@@ -134,6 +134,9 @@ def _table(t):
     values = t["rows"]
     if backups:
         values = ((n in backups, row) for n, row in enumerate(t["rows"], 1))
+    if "health_context" in t:
+        from .ios_health import contextual_rows
+        values = contextual_rows(t)
     if "ipv4_context" in t:
         from .ios_ip import annotated
         values = annotated(t)

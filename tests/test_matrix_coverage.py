@@ -28,18 +28,18 @@ class Comparison(unittest.TestCase):
             {
                 "profiles": 22,
                 "families": 23,
-                "choices": 249,
-                "profile_commands": 248,
-                "matched_profile_commands": 192,
+                "choices": 252,
+                "profile_commands": 251,
+                "matched_profile_commands": 195,
                 "published_rows": 2875,
                 "api_only_rows": 178,
                 "dual_rows": 36,
                 "cli_rows": 2697,
-                "matching_rows": 493,
+                "matching_rows": 499,
                 "distinct_cli": 1719,
                 "repeated_rows": 978,
-                "exact_texts": 214,
-                "without_exact_text": 1505,
+                "exact_texts": 220,
+                "without_exact_text": 1499,
                 "marked_texts": 246,
             },
         )
@@ -191,7 +191,7 @@ class Comparison(unittest.TestCase):
             )
         )
         self.assertEqual(len(rows), 23)
-        self.assertEqual(sum(int(v["exact_texts"]) for v in rows), 214)
+        self.assertEqual(sum(int(v["exact_texts"]) for v in rows), 220)
         self.assertEqual(sum(int(v["distinct_cli"]) for v in rows), 1719)
         self.assertTrue(
             all(

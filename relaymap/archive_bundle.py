@@ -5,8 +5,9 @@ import io
 import os
 from pathlib import Path
 
-from . import __version__, archive_review, archive_tables, operation_sources
+from . import __version__, archive_review, archive_tables, ios_health, operation_sources
 from .archive_reader import decode, encoded, ensure, read_file, sha
+from .archive_signals import ROLES
 from .storage import create_local_folder, local_folder
 
 RECEIPT = "archive-receipt.json"
@@ -40,7 +41,9 @@ def _device_rows(model):
         "repeats",
         "rows",
         "published",
+        "filtered",
         "unknown",
+        "verified_empty",
     )
     yield (
         "input",
@@ -56,6 +59,7 @@ def _device_rows(model):
         "device_member",
         "log_member",
         *names,
+        *("unmatched_" + role for role in ROLES),
         "record_sha256",
         "log_sha256",
     )
@@ -75,6 +79,7 @@ def _device_rows(model):
                 d["member"],
                 d.get("log_member"),
                 *(d["counts"][k] for k in names),
+                *(d["gaps"].get(k, 0) for k in ROLES),
                 d["record_sha256"],
                 d.get("log_sha256"),
             )
@@ -103,6 +108,10 @@ def _event_rows(model):
         "label",
         "profile",
         *names,
+        "scope_basis",
+        "scope_key",
+        "inventory_event",
+        "inventory_row",
         "shared_keys",
         "parsed_only",
         "saved_only",
@@ -117,6 +126,15 @@ def _event_rows(model):
                     d["label"],
                     d["profile"],
                     *(r.get(k) for k in names),
+                    *(
+                        r.get("scope", {}).get(k)
+                        for k in (
+                            "basis",
+                            "scope_key",
+                            "inventory_event",
+                            "inventory_row",
+                        )
+                    ),
                     *(common.get(k) for k in ("shared", "parsed_only", "saved_only")),
                 )
 
@@ -131,10 +149,12 @@ def _coverage_rows(model):
         "events",
         "recorded_errors",
         "known_session_setup",
-        "text_sha256",
+        "saved_request_sha256",
+        "relation",
+        *ROLES,
     )
     for source in model["sources"]:
-        for r in source["published"]:
+        for r in (*source["published"], *source["filtered"]):
             yield (
                 source["role"],
                 r["family"],
@@ -145,6 +165,8 @@ def _coverage_rows(model):
                 r["errors"],
                 int(r["session"]),
                 r["sha256"],
+                r["relation"],
+                *(r["gaps"].get(k, 0) for k in ROLES),
             )
 
 
@@ -251,6 +273,14 @@ def _collect(
         }
         for row in catalog["fixed"]
     }
+    for row in catalog["native"]:
+        if row["profile"] == ios_health.PROFILE:
+            readers[row["profile"] + "/" + row["dataset"]] = {
+                "request": row["command"],
+                "templates": [],
+                "references": row["references"],
+                "fields": row["fields"],
+            }
     return {
         "format": FORMAT,
         "version": __version__,
@@ -287,9 +317,12 @@ def _summary(model):
                         "withheld",
                         "unknown",
                         "published",
+                        "filtered",
                         "repeats",
                         "rows",
                         "recorded_parsed",
+                        "offline_parsed",
+                        "verified_empty",
                         "exact_parsed",
                     )
                 },
@@ -524,7 +557,7 @@ def table(
         annotation, context = archive_review.annotations(item["profile"], origin, rows)
         if annotation:
             data[annotation] = context
-        if record["dataset"] in indexes:
+        if record["dataset"] in indexes and record["match"] != "scoped_recording":
             key = record["dataset"]
             projected, _ = archive_tables.keys(rows, key, item["profile"])
             data["positions"] = archive_tables.crosswalk(indexes[key], projected)

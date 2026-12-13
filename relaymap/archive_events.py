@@ -7,6 +7,7 @@ No string read here is sent to a transport.
 import re
 from dataclasses import dataclass
 
+from . import archive_signals
 from .archive_match import classify
 from .archive_reader import MAX_EVENTS, MAX_LINE, decode, ensure, sha, text
 
@@ -36,6 +37,7 @@ class Event:
     frame: str | None = None
     body: bytes | None = None
     elapsed: int | None = None
+    signal: str | None = None
 
 
 def kind(path, connection):
@@ -153,10 +155,23 @@ def _structured(raw, record, family, profile, stop):
             error = "delivery_unknown"
         elif message["error"] is not None:
             error = "reported_error"
-        elif key:
-            error, frame, body = _frame(
-                command.get("responseRaw"), command.get("prompt"), name, profile, key
-            )
+        else:
+            try:
+                error, frame, body = _frame(
+                    command.get("responseRaw"),
+                    command.get("prompt"),
+                    name,
+                    profile,
+                    key,
+                )
+            except ValueError:
+                if key:
+                    raise
+                error = "invalid_frame"
+        signal = None
+        if not key:
+            signal = archive_signals.screen(family, profile, name, error, body)
+            body = None
         timing = message.get("elapsed")
         duration = None
         if isinstance(timing, dict):
@@ -177,6 +192,7 @@ def _structured(raw, record, family, profile, stop):
                 frame,
                 body,
                 duration,
+                signal,
             )
         )
         ensure(len(events) <= MAX_EVENTS, "too many command records")
@@ -205,18 +221,20 @@ def _legacy(raw, family, profile, stop):
         marker = _MARKER.fullmatch(line)
         if prior:
             events.append(
-                _legacy_event(prior, marker, raw, boundary, number - 1, family)
+                _legacy_event(prior, marker, raw, boundary, number - 1, family, profile)
             )
             ensure(len(events) <= MAX_EVENTS, "too many transcript markers")
         prior = None
         if marker and profile in ("cisco_ios", "cisco_asa"):
             prior = (number, boundary, start, marker[1], marker[2])
     if prior:
-        events.append(_legacy_event(prior, None, raw, len(raw), number, family))
+        events.append(
+            _legacy_event(prior, None, raw, len(raw), number, family, profile)
+        )
     return events
 
 
-def _legacy_event(prior, marker, raw, end, last, family):
+def _legacy_event(prior, marker, raw, end, last, family, profile):
     line, start, head, prompt, literal = prior
     try:
         name = literal.decode("ascii").rstrip(" ")
@@ -224,19 +242,32 @@ def _legacy_event(prior, marker, raw, end, last, family):
         name = ""
     match, key, positions = classify(family, name)
     frame = body = error = None
-    if key:
-        if not marker or marker[1] != prompt:
-            error = "unconfirmed_boundary"
-        elif end - head > MAX_LINE:
-            error = "response_limit"
-        else:
-            body = raw[head:end]
-            frame = "paired_markers"
-            if any(v.strip(b"\r ") == prompt.rstrip(b" ") for v in body.split(b"\n")):
-                error = "ambiguous_prompt"
-                body = None
+    if not marker or marker[1] != prompt:
+        error = "unconfirmed_boundary"
+    elif end - head > MAX_LINE:
+        error = "response_limit"
+    else:
+        body = raw[head:end]
+        frame = "paired_markers"
+        if any(v.strip(b"\r ") == prompt.rstrip(b" ") for v in body.split(b"\n")):
+            error = "ambiguous_prompt"
+            body = None
+    signal = None
+    if not key:
+        signal = archive_signals.screen(family, profile, name, error, body)
+        body = None
     return Event(
-        line, last, sha(raw[start:end]), name, match, key, positions, error, frame, body
+        line,
+        last,
+        sha(raw[start:end]),
+        name,
+        match,
+        key,
+        positions,
+        error,
+        frame,
+        body,
+        signal=signal,
     )
 
 

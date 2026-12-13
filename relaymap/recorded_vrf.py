@@ -83,15 +83,21 @@ def _valid_scope(value):
         return False
 
 
+def has_filter(name):
+    """Recognize just the observed eight-byte ending, never a command by itself."""
+    return (
+        type(name) is str
+        and len(name) > 8
+        and name.isascii()
+        and sha(name[-8:].encode("ascii")) == _SUFFIX
+    )
+
+
 def identify(family, name):
     """Identify a recorded spelling. Do not infer the scope of its response."""
     if family not in ("cisco@ios", "cisco@ios-xe") or type(name) is not str:
         return None
-    if (
-        not 8 < len(name) <= 80
-        or not name.isascii()
-        or sha(name[-8:].encode("ascii")) != _SUFFIX
-    ):
+    if not 8 < len(name) <= 80 or not has_filter(name):
         return None
     found = _PREFIX.fullmatch(name[:-8])
     if not found:

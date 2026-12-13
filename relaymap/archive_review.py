@@ -11,9 +11,12 @@ from . import (
     archive_tables,
     ios_cdp,
     ios_gateway,
+    ios_health,
     ios_ip,
+    recorded_ios,
+    recorded_vrf,
 )
-from .archive_match import identify
+from .archive_match import OFFLINE, filtered_reference, identify
 from .archive_reader import (
     MAX_EVENTS,
     Source,
@@ -151,6 +154,10 @@ def _commands(archive, device, item, stop):
 def _parsed(profile, event):
     try:
         rows = parse(profile, event.dataset, event.body)
+        if event.match in (recorded_ios.ALIAS, recorded_ios.SOURCE):
+            rows = recorded_ios.resolve(
+                profile, event.dataset, event.match, event.body, rows
+            )
         # Parsing and capture framing are separate. Never interpret embedded text
         # in a rejected record as another attempt.
     except ValueError as exc:
@@ -162,6 +169,10 @@ def _parsed(profile, event):
 
 
 def annotations(profile, capture, rows):
+    if profile == ios_health.PROFILE and capture.dataset in ios_health.COMMANDS:
+        return "health_context", ios_health.annotations(
+            capture.dataset, capture.body.decode("utf-8"), rows
+        )
     if ios_cdp.covered(profile, capture.dataset):
         return "cdp_context", ios_cdp.context(capture.body, rows, platform=profile)
     if profile == ios_ip.PROFILE and capture.dataset == ios_ip.IP:
@@ -186,9 +197,14 @@ def _process(item, captures, tables, indexes, handler, stop):
     tally = Counter()
     reasons = Counter()
     timings = []
+    gaps = Counter()
     unbound = defaultdict(Counter)
+    evidence = defaultdict(Counter)
     positions = defaultdict(list)
     public = {}
+    # This list is local to one attributed log. Only earlier, accepted tables
+    # can establish VRF membership. Two candidates are already ambiguous.
+    prior = []
     for i, capture in enumerate(captures, 1):
         if stop and i % 8 == 1:
             stop()
@@ -198,17 +214,24 @@ def _process(item, captures, tables, indexes, handler, stop):
         if capture.elapsed is not None:
             timings.append(capture.elapsed)
         if not capture.dataset:
-            group = capture.positions
-            if group:
-                # classify only returns row positions after a full-text digest
-                # matches the public family index. Never retain unknown text.
-                public[group] = capture.name
+            gaps[capture.signal] += 1
+            if capture.match == "filtered":
+                base, slots = filtered_reference(item["family"], capture.name)
+            else:
+                base, slots = capture.name, capture.positions
+            if slots:
+                # Only public text can enter a report. The hash identifies the
+                # entire recorded request, even when the display is a base.
+                group = (slots, capture.match, sha(capture.name.encode("utf-8")))
+                public[group] = base
                 unbound[group]["events"] += 1
                 unbound[group]["errors"] += int(capture.error == "reported_error")
+                evidence[group][capture.signal] += 1
                 if len(positions[group]) < 3:
                     positions[group].append(capture.line)
             continue
         status = capture.error
+        scoped = capture.match == "scoped_recording"
         record = {
             "event": i,
             "first": capture.line,
@@ -216,7 +239,7 @@ def _process(item, captures, tables, indexes, handler, stop):
             "dataset": capture.dataset,
             "match": capture.match,
             "matrix": list(capture.positions),
-            "request": capture.name,
+            "request": None if scoped else capture.name,
             "command_sha256": sha(capture.name.encode("utf-8")),
             "source_sha256": capture.digest,
             "frame": capture.frame,
@@ -228,11 +251,22 @@ def _process(item, captures, tables, indexes, handler, stop):
             ensure(capture.body is not None, "no verified response body")
             record["body_sha256"] = sha(capture.body)
             record["body_bytes"] = len(capture.body)
-            rows, status = _parsed(item["profile"], capture)
+            if scoped:
+                scope = recorded_vrf.identify(item["family"], capture.name)
+                ensure(
+                    scope and scope.dataset == capture.dataset, "invalid recorded scope"
+                )
+                rows, record["scope"], status = recorded_vrf.validate(
+                    item["profile"], scope, capture.body, tuple(prior)
+                )
+            else:
+                rows, status = _parsed(item["profile"], capture)
         if status:
             reasons[status] += 1
         else:
             record["rows"] = len(rows)
+            if not rows:
+                tally["verified_empty"] += 1
             if item["profile"] == "arista_eos" and capture.dataset == "inventory":
                 from .eos_inventory import port_summary
 
@@ -242,11 +276,26 @@ def _process(item, captures, tables, indexes, handler, stop):
                     if (group := port_summary(row))
                 ]
             record["rows_sha256"] = sha(encoded(rows))
+            if capture.dataset == "vrfs" and len(prior) < 2:
+                prior.append(
+                    {"event": i, "rows": rows, "rows_sha256": record["rows_sha256"]}
+                )
+            if scoped:
+                # Inventory position can change without changing the meaning
+                # of this table. Compare attribution, not log offsets.
+                record["context_sha256"] = sha(
+                    encoded(
+                        {
+                            k: record["scope"][k]
+                            for k in ("scope_key", "basis", "abbreviation_rows")
+                        }
+                    )
+                )
             feature, details = annotations(item["profile"], capture, rows)
             if feature:
                 ensure(len(details) == len(rows), "archive context mismatch")
                 record["context_sha256"] = sha(encoded(details))
-                label = "state" if feature == "cdp_context" else "address_mode"
+                label = "address_mode" if feature == "ipv4_context" else "state"
                 record["context"] = dict(Counter(v[label] for v in details))
             record["multiset_sha256"] = sha(
                 encoded(sorted(sha(encoded(row)) for row in rows))
@@ -254,8 +303,13 @@ def _process(item, captures, tables, indexes, handler, stop):
             tally["parsed"] += 1
             tally["rows"] += len(rows)
             tally[capture.match + "_parsed"] += 1
-            overlap = archive_tables.overlap(
-                tables, indexes, capture.dataset, rows, item["profile"]
+            # An unscoped projection cannot corroborate a named table.
+            overlap = (
+                None
+                if scoped
+                else archive_tables.overlap(
+                    tables, indexes, capture.dataset, rows, item["profile"]
+                )
             )
             if overlap:
                 record["overlap"] = overlap
@@ -268,28 +322,43 @@ def _process(item, captures, tables, indexes, handler, stop):
         k: tally[k]
         for k in (
             "exact",
-            "recorded",
+            *OFFLINE,
             "published",
+            "filtered",
             "unknown",
             "reported_errors",
             "parsed",
             "rows",
+            "verified_empty",
             "exact_parsed",
-            "recorded_parsed",
+            *(k + "_parsed" for k in OFFLINE),
         )
     }
-    matched = tally["exact"] + tally["recorded"]
+    matched = len(results)
+    ensure(
+        matched == tally["exact"] + sum(tally[k] for k in OFFLINE)
+        and len(captures)
+        == matched + tally["unknown"] + tally["published"] + tally["filtered"]
+        and len(captures) == matched + sum(gaps.values())
+        and matched == tally["parsed"] + sum(reasons.values()),
+        "archive classification totals disagree",
+    )
+    item["counts"]["offline"] = matched - tally["exact"]
+    item["counts"]["offline_parsed"] = tally["parsed"] - tally["exact_parsed"]
     item["counts"].update(
         events=len(captures), matched=matched, withheld=matched - tally["parsed"]
     )
     item["timing"] = _timings(timings)
     item["reasons"] = dict(reasons)
+    item["gaps"] = dict(gaps)
     item["unbound"] = [
         {
-            "matrix": list(k),
+            "matrix": list(k[0]),
+            "relation": k[1],
+            "gaps": dict(evidence[k]),
             "lines": positions[k],
             "request": public[k],
-            "sha256": sha(public[k].encode("utf8")),
+            "sha256": k[2],
             **v,
         }
         for k, v in sorted(unbound.items())
@@ -312,7 +381,9 @@ def _summary(devices):
     counts = Counter()
     reasons = Counter()
     by_state = Counter()
+    gaps = Counter()
     for item in devices:
+        gaps.update(item["gaps"])
         counts.update(item["counts"])
         reasons.update(item["reasons"])
         by_state[item["state"]] += 1
@@ -321,15 +392,18 @@ def _summary(devices):
         "devices": len(devices),
         "states": dict(by_state),
         "reasons": dict(reasons),
-        "with_rows": sum(d["counts"]["parsed"] > 0 for d in devices),
+        "gaps": dict(gaps),
+        "with_rows": sum(d["counts"]["rows"] > 0 for d in devices),
     }
 
 
-def _rank(devices):
-    """Aggregate only literal matches to independently indexed public spellings."""
+def _rank(devices, relation="published"):
+    """Rank public references, separately for literal and filtered spellings."""
     groups = {}
     for d in devices:
         for record in d["unbound"]:
+            if record["relation"] != relation:
+                continue
             key = (d["family"], record["sha256"])
             if key not in groups:
                 groups[key] = {
@@ -337,12 +411,16 @@ def _rank(devices):
                     "matrix": record["matrix"],
                     "request": record["request"],
                     "sha256": record["sha256"],
-                    "session": record["request"] == PAGING.get(d["profile"]),
+                    "relation": relation,
+                    "gaps": Counter(),
+                    "session": relation == "published"
+                    and record["request"] == PAGING.get(d["profile"]),
                     "devices": 0,
                     "events": 0,
                     "errors": 0,
                 }
             current = groups[key]
+            current["gaps"].update(record["gaps"])
             current["devices"] += 1
             current["events"] += record["events"]
             current["errors"] += record["errors"]
@@ -470,6 +548,7 @@ def review(
         "tasks": _jobs(source, owners),
         "topology": links.resolve(),
         "published": _rank(devices),
+        "filtered": _rank(devices, "filtered"),
         "unreferenced_logs": len(source.logs - targets.keys()),
         "summary": _summary(devices),
         "families": _group(devices, "family"),

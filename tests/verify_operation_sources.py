@@ -22,6 +22,7 @@ from textfsm import clitable
 
 from relaymap import (
     access_tables,
+    ios_health,
     junos_tables,
     route_limits,
     scopes,
@@ -665,46 +666,52 @@ def selectors():
 
 
 def native_readers(views):
-    profile = junos_tables.PROFILE
-    entries = []
-    for key, literal in junos_tables.COMMANDS.items():
-        (text,) = [
-            line
-            for line in guide("junos-chassis").splitlines()
-            if line.startswith("| " + chr(96) + key + chr(96) + " |")
-        ]
-        assert text.split("|")[2].strip() == chr(96) + literal + chr(96)
-        refs = citations(text)
-        assert refs and all(
-            r["url"].startswith(
-                (
-                    "https://www.juniper.net/",
-                    "https://github.com/networktocode/ntc-templates/",
-                )
-            )
-            for r in refs
-        )
-        exact = []
-        for family, rows in views[profile]:
-            positions = [
-                i
-                for i, (value, types) in enumerate(rows, 1)
-                if value == literal and "CLI" in types
+    def records(reader, document, allowed):
+        profile = reader.PROFILE
+        entries = []
+        for key, literal in reader.COMMANDS.items():
+            (text,) = [
+                line
+                for line in guide(document).splitlines()
+                if line.startswith("| " + chr(96) + key + chr(96) + " |")
             ]
-            if positions:
-                exact.append({"family": family, "rows": positions})
-        assert exact
-        entries.append(
-            {
-                "profile": profile,
-                "dataset": key,
-                "command": literal,
-                "default": False,
-                "fields": list(columns(profile, key)),
-                "matrix": exact,
-                "references": refs,
-            }
-        )
+            assert text.split("|")[2].strip() == chr(96) + literal + chr(96)
+            refs = citations(text)
+            assert refs and all(r["url"].startswith(allowed) for r in refs)
+            if reader is ios_health:
+                assert any(
+                    "/CiscoTestAutomation/genieparser/blob/" in r["url"] for r in refs
+                )
+                assert any(r["url"].startswith("https://www.cisco.com/") for r in refs)
+                assert literal not in COMMANDS[profile].values()
+            exact = []
+            for family, rows in views[profile]:
+                positions = [
+                    i
+                    for i, (value, types) in enumerate(rows, 1)
+                    if value == literal and "CLI" in types
+                ]
+                if positions:
+                    exact.append({"family": family, "rows": positions})
+            assert exact
+            entries.append(
+                {
+                    "profile": profile,
+                    "dataset": key,
+                    "command": literal,
+                    "default": False,
+                    "fields": list(columns(profile, key)),
+                    "matrix": exact,
+                    "references": refs,
+                }
+            )
+        return entries
+
+    profile = junos_tables.PROFILE
+    templates = "https://github.com/networktocode/ntc-templates/"
+    entries = records(
+        junos_tables, "junos-chassis", ("https://www.juniper.net/", templates)
+    )
     assert len(entries) == 4 and sum(len(r["fields"]) for r in entries) == 35
     assert (
         len(
@@ -716,7 +723,21 @@ def native_readers(views):
         )
         == 3
     )
-    return entries
+    health = records(
+        ios_health,
+        "ios-health",
+        (
+            "https://www.cisco.com/",
+            "https://github.com/CiscoTestAutomation/genieparser/",
+            templates,
+        ),
+    )
+    assert len(health) == 3 and sum(len(r["fields"]) for r in health) == 24
+    assert all(
+        {x["family"] for x in r["matrix"]} == {"cisco@ios", "cisco@ios-xe"}
+        for r in health
+    )
+    return entries + health
 
 
 def make(repo, directory):
@@ -832,6 +853,9 @@ def main():
         assert catalog() == json.loads(raw)
         print("Packaged index and every source binding match.")
     print("245 fixed CLI bindings, 250 NTC templates, 2560 field bindings, 636 inputs.")
+    print(
+        "3 optional IOS health readers, 24 columns, each command on both IOS family pages."
+    )
     print(
         "4 optional Junos readers with 35 output columns. Three additional literal operations and one alternate version reader."
     )

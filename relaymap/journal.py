@@ -11,6 +11,7 @@ from . import (
     TIMED,
     forwarding_tables,
     ios_cdp,
+    ios_health,
     ios_ip,
     seed_history,
     ssh_response,
@@ -152,6 +153,8 @@ def reconstruct(raw, i, device, plan, record):
                 "delivery", "phase", "api", "http_status", "elapsed_ms"}
         if measured and row["sha256"] is not None and (not inherited or "processing" in row):
             fields.add("processing")
+        if row["status"] == "ok" and effective == ios_health.PROFILE and key in ios_health.COMMANDS:
+            fields.add("health_context")
         if row["status"]=="ok" and effective==ios_ip.PROFILE and key==ios_ip.IP:
             fields.add("ipv4_context")
         cdp = row["status"] == "ok" and ios_cdp.covered(effective, key)
@@ -236,6 +239,10 @@ def reconstruct(raw, i, device, plan, record):
                             "CDP management evidence differs from the response")
                 else:
                     rows = ios_cdp.legacy(body, rows, platform=effective)
+            if "health_context" in row:
+                require(not error and json.dumps(row["health_context"], sort_keys=True) ==
+                        json.dumps(ios_health.annotations(key, body.decode("utf-8"), rows), sort_keys=True),
+                        "IOS health evidence differs from the response")
             if "ipv4_context" in row:
                 require(not error and row["ipv4_context"]==ios_ip.context(body),
                         "interface context differs from the response")

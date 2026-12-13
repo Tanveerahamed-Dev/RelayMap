@@ -7,19 +7,19 @@ import io
 import json
 from importlib.resources import files
 
-from . import __version__, junos_tables, matrix_coverage, route_limits, source_plan
+from . import __version__, matrix_coverage, route_limits, source_plan
 from . import apic_contract as apic
 from . import catalyst_contract as center
 from . import manager_contract as manager
 from . import meraki_contract as dashboard
-from .catalog import COMMANDS, DEFAULT_DATASETS, command_for, template_files
+from .catalog import COMMANDS, DEFAULT_DATASETS, NATIVE, command_for, template_files
 from .checks import columns
 from .engine import encode, write
 from .inventory import API_PROFILES, PAGING
 from .storage import create_local_folder, local_folder, local_read
 from .vendor_api import ENDPOINTS
 
-INDEX_SHA256 = "fa0519746a707229f5caf9c3fba912876209f7936e7ab03f35472deb8428524a"
+INDEX_SHA256 = "b8f300c0f1d94c2795f2cd8f6afb5918b0e082d13843a2be0a14567254b1abc2"
 SECTIONS = ("fixed", "native", "controller", "transport", "selection")
 RECEIPT = "source-receipt.json"
 
@@ -126,11 +126,13 @@ def catalog():
     fixed = {(r["profile"], r["dataset"]): r["command"] for r in data["fixed"]}
     _require(fixed == {(p, k): v for p, t in COMMANDS.items() for k, v in t.items()})
     local = data["native"]
-    _require({r["dataset"]: r["command"] for r in local} == junos_tables.COMMANDS)
+    _require(
+        {(r["profile"], r["dataset"]): r["command"] for r in local}
+        == {(p, k): v for p, t in NATIVE.items() for k, v in t.items()}
+    )
     _require(
         all(
-            r["profile"] == junos_tables.PROFILE
-            and r["command"] == command_for(r["profile"], r["dataset"])
+            r["command"] == command_for(r["profile"], r["dataset"])
             and r["fields"] == list(columns(r["profile"], r["dataset"]))
             and r["default"] is False
             and r["matrix"]

@@ -7,6 +7,7 @@ at a time and never establish clock accuracy, reachability or memory health.
 import datetime
 import ipaddress
 import re
+from collections import Counter
 
 PROFILE = "cisco_ios"
 COMMANDS = {
@@ -193,9 +194,39 @@ def _read(dataset, text):
     return {"memory": _memory, "clock": _clock, "ntp": _ntp}[dataset](lines)
 
 
+def requested(item):
+    return item.get("platform") == PROFILE and any(
+        key in COMMANDS for key in item.get("datasets", ())
+    )
+
+
 def parse(dataset, text):
     """Return the full ordered table or raise a fixed, value-free error."""
     return _read(dataset, text)[0]
+
+
+def contextual_rows(table):
+    return zip(table["health_context"], table["rows"], strict=True)
+
+
+def role_change(left, right):
+    """Only compare annotation sets attached to otherwise identical cells."""
+    if "health_context" not in left or "health_context" not in right:
+        return {}
+
+    def group(table):
+        seen = {}
+        for context, row in contextual_rows(table):
+            key = tuple(sorted(row.items()))
+            seen.setdefault(key, Counter())[tuple(sorted(context.items()))] += 1
+        return seen
+
+    before, after = group(left), group(right)
+    changed = 0
+    for key in before.keys() & after.keys():
+        a, b = before[key], after[key]
+        changed += min((a - b).total(), (b - a).total())
+    return {"health_context_changes": changed} if changed else {}
 
 
 def annotations(dataset, text, rows):

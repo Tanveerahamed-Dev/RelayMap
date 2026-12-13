@@ -51,10 +51,10 @@ def scenario(browser, root, w, h):
         == hashlib.sha256((root / "coverage.html").read_bytes()).hexdigest()
     )
     assert p.locator(".metric strong").all_text_contents() == [
-        "214 / 1,719",
-        "1,505",
-        "493 / 2,697",
-        "192 / 248",
+        "220 / 1,719",
+        "1,499",
+        "499 / 2,697",
+        "195 / 251",
     ]
     expect(p.locator("#families button")).to_have_count(23)
     family("cisco@ios-xe")
@@ -130,7 +130,7 @@ def scenario(browser, root, w, h):
         expect(link).to_have_attribute("href", spec["url"])
         expect(link).to_have_attribute("rel", "noopener noreferrer")
         expect(link).to_have_attribute("referrerpolicy", "no-referrer")
-    assert (seen, matches) == (2875, 493)
+    assert (seen, matches) == (2875, 499)
     family("juniper@junos")
     find(20)
     expect(box.locator("a")).to_have_count(2)
@@ -145,7 +145,7 @@ def scenario(browser, root, w, h):
     raw = output.value.path().read_bytes()
     assert raw == (root / "coverage.csv").read_bytes()
     csv_rows = list(csv.DictReader(io.StringIO(raw.decode("utf-8-sig"))))
-    assert len(csv_rows) == 23 and sum(int(v["exact_texts"]) for v in csv_rows) == 214
+    assert len(csv_rows) == 23 and sum(int(v["exact_texts"]) for v in csv_rows) == 220
     p.locator("#method").click()
     expect(p.locator("#methodology")).to_contain_text("978 repeated")
     expect(p.locator("#index")).to_have_text(proof["index_sha256"])
@@ -164,7 +164,7 @@ def scenario(browser, root, w, h):
     assert not errors, errors
     p.close()
     print(
-        f"{w}x{h} passed. Full 2,875-row family map, 493 exact positions, 23 reference links, source jump and CSV. Local documents only."
+        f"{w}x{h} passed. Full 2,875-row family map, 499 exact positions, 23 reference links, source jump and CSV. Local documents only."
     )
 
 

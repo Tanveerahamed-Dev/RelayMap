@@ -20,7 +20,7 @@ from relaymap.archive_reader import (
     log_key,
     sha,
 )
-from relaymap.catalog import COMMANDS
+from relaymap.catalog import COMMANDS, profile_commands
 from relaymap.transport import _APPROVED
 
 
@@ -266,10 +266,10 @@ class EventFixtures(unittest.TestCase):
         ):
             self.assertIsNone(archive_match.classify("cisco@ios", candidate)[1])
         self.assertIsNone(archive_match.classify("cisco@nx-os", name)[1])
-        self.assertEqual(len(archive_match._RECORDED), 20)
+        self.assertEqual(len(archive_match._RECORDED), 21)
         for key, families in archive_match._RECORDED.values():
             self.assertTrue(set(families) <= {"cisco@ios", "cisco@ios-xe"})
-            self.assertIn(key, COMMANDS["cisco_ios"])
+            self.assertIn(key, profile_commands("cisco_ios"))
 
     def test_legacy_requires_paired_same_prompt(self):
         prefix = b"sample#\x07"

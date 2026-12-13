@@ -126,8 +126,20 @@ def exercise(browser, options, width, height):
     search.fill("get_physical_topology")
     expect(chosen).to_contain_text("response › links › startPortID")
     visible()
-    tab("Junos chassis")
-    expect(matches).to_have_count(4)
+    tab("Native CLI")
+    expect(matches).to_have_count(7)
+    select("IOS health")
+    expect(matches).to_have_count(3)
+    search.fill("mode_code")
+    expect(matches).to_have_count(1)
+    expect(chosen.locator("h2")).to_have_text("show ntp associations")
+    expect(chosen).to_contain_text("Exact CLI · row 123")
+    expect(chosen).to_contain_text("Exact CLI · row 136")
+    expect(chosen).to_contain_text("disp")
+    visible()
+    search.fill("")
+    select("Chassis tables")
+    expect(matches).to_have_count(3)
     search.fill("vc_ports")
     expect(matches).to_have_count(1)
     expect(chosen.locator("h2")).to_have_text(
@@ -231,7 +243,7 @@ def exhaustive(page, db):
         for group in ["fixed", "native", "controller", "selection", "transport"]
         for r in db[group]
     ]
-    assert len(rows) == len(records) == 323
+    assert len(rows) == len(records) == 326
     base = "https://github.com/networktocode/ntc-templates/blob/" + db["ntc"] + "/"
     bindings = fixtures = links = 0
     for (title, fields, urls), record in zip(rows, records, strict=True):

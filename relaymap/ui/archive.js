@@ -43,7 +43,7 @@ const reasons={
  no_readers:'No observed request matches an enabled reader.',
  invalid_log:'The log could not be validated as one unambiguous source.',
 };
-const stateLabel=s=>({api_record:'API record',same_rows:'Same rows',rows_differ:'Rows differ',later_only:'Later only',earlier_only:'Earlier only',recorded:'Recorded form',exact:'Exact',same_keys:'Same keys',unconfirmed_interface_vrf:'VRF uncertain',interface_layout_unconfirmed:'Layout uncertain'}[s]||words(s));
+const stateLabel=s=>({api_record:'API record',same_rows:'Same rows',rows_differ:'Rows differ',later_only:'Later only',earlier_only:'Earlier only',recorded:'Recorded form',exact:'Exact',observed_alias:'Saved abbreviation',source_variant:'Saved variant',scoped_recording:'Named VRF',recorded_table:'Offline only',filtered:'Filtered base',same_keys:'Same keys',unconfirmed_interface_vrf:'VRF uncertain',interface_layout_unconfirmed:'Layout uncertain'}[s]||words(s));
 let selected=latest, view='overview';
 function el(tag,value,style){
  const n=document.createElement(tag);
@@ -67,7 +67,7 @@ function button(title,fn,style='link'){
 function badge(value,style){
  const color=style||(['parsed','tracked','paired','same_rows','same_keys','shared','now_readable'].includes(value)?'good':
   ['exact','api_record','earlier','current','order_only','present'].includes(value)?'blue':
-  ['recorded','legacy','unknown','multiple_attempts','different','rows_differ','context_changed','later_only'].includes(value)?'warn':
+  ['recorded','observed_alias','source_variant','scoped_recording','recorded_table','filtered','legacy','unknown','multiple_attempts','different','rows_differ','context_changed','later_only'].includes(value)?'warn':
   ['task_conflict','no_longer_readable','invalid_log','reported_error','ambiguous_command_identity','earlier_only'].includes(value)?'bad':'');
  return el('span',stateLabel(value),'chip '+color);
 }
@@ -219,9 +219,12 @@ function devicePanel(d,source=selected){
  if(d.events.length)actions.append(button('View matched requests',()=>go('events',{device:d.id},source),'action'));
  actions.append(button('Inspect links',()=>go('links',{device:d.id},source),'tool'));body.append(actions);
  body.append(el('h3','Processed device tables'),sheet(['Table','State','Rows','Distinct keys','Skipped'],Object.entries(d.tables),([k,r])=>[fields[k],badge(r.status),fmt(r.rows),fmt(r.distinct),fmt(r.skipped)]));
+ if(Object.keys(d.gaps).length){
+  body.append(el('h3','Replies without a reader'),gapKeys(d.gaps));
+ }
  if(d.unbound.length){
-  body.append(el('h3','Published text without an enabled reader'),el('p','Row references use the 8.2.0 family matrix. Line numbers are the first three occurrences in this log.'),
-    sheet(['Matrix rows','Events','Errors','Log lines'],d.unbound,g=>[g.matrix.join(', '),fmt(g.events),fmt(g.errors),g.lines.join(', ')]));
+  body.append(el('h3','Public references without an enabled reader'),el('p','Row references use the 8.2.0 family matrix. Line numbers are the first three occurrences in this log.'),
+    sheet(['Matrix rows','Text match','Events','Errors','Log lines'],d.unbound,g=>[g.matrix.join(', '),stateLabel(g.relation),fmt(g.events),fmt(g.errors),g.lines.join(', ')]));
   if(model.matrix[d.family]){
    const a=el('a','Open public family reference ↗');
    a.href=model.matrix[d.family];a.target='_blank';a.rel='noopener noreferrer';body.append(a);
@@ -239,12 +242,28 @@ function eventPanel(d,r,source=selected){
    ['Accepted rows',r.status==='parsed'?fmt(r.rows):'Withheld'],
    ['Matrix rows',r.matrix.length?r.matrix.join(', '):'No exact text match']]));
  const reader=model.readers[d.profile+'/'+r.dataset];
- b.append(proof('Request as saved in the log',r.request));
- if(r.match==='recorded'){
-   b.append(el('p','Only this recorded spelling is recognized offline. RelayMap never sends it. Its filter may affect the returned rows.','note warn'));
-   b.append(proof('Catalog counterpart',reader.request));
+ if(r.request)b.append(proof('Request as saved in the log',r.request));
+ if(r.match==='scoped_recording'){
+   b.append(el('p','The saved request includes a private VRF name. This table stays separate from the default routing table.','note'));
+   if(r.scope){
+     const q=r.scope;
+     const vrfs=d.events.find(t=>t.event===q.inventory_event&&t.rows_sha256===q.inventory_sha256);
+     b.append(el('h3','Scope evidence'),properties([
+       ['Basis',stateLabel(q.basis)],['Earlier VRF inventory',vrfs?button('Event '+q.inventory_event,()=>eventPanel(d,vrfs,source)):'Unconfirmed'],
+       ['Inventory row',fmt(q.inventory_row)],['Linked rows',fmt(q.linked_rows)],['Abbreviated interfaces',fmt(q.abbreviation_rows)]]));
+     if(q.basis==='interface_membership')b.append(el('p','ARP scope was inferred from the earlier interface membership. The display does not name the VRF.','note warn'));
+     if(q.scope_key)b.append(proof('Recorded scope SHA-256',q.scope_key));
+   }
+ } else if(r.match!=='exact'){
+   b.append(el('p','This reader applies only to the saved request. A filter or an abbreviation can affect the reply.','note warn'));
+   if(reader.request&&reader.request!==r.request)b.append(proof('Related catalog entry',reader.request));
  }
+ if(r.status==='parsed'&&!r.rows)b.append(el('p','A complete zero total was verified. No individual rows were created.','note'));
  const references=el('div',null,'btns');
+ for(const ref of reader.references||[]){
+   const a=el('a',ref.label+' ↗');
+   a.href=ref.url;a.rel='noopener noreferrer';a.target='_blank';references.append(a);
+ }
  for(const name of reader.templates){
    const a=el('a',name+' ↗','mono');
    a.href='https://github.com/networktocode/ntc-templates/blob/'+model.template_revision+'/ntc_templates/templates/'+encodeURIComponent(name);
@@ -427,7 +446,7 @@ function overview(main){
  coverage.append(el('div',fmt(s.events)+' events','leadNumber'));
  const bar=el('div',null,'bar'),line=svg('svg',{viewBox:'0 0 1000 10',preserveAspectRatio:'none','aria-label':'Share of all logged events'});
  let left=0;
- for(const [v,c] of [[s.parsed,'#08796c'],[s.withheld,'#dea050'],[s.published,'#6189ad'],[s.unknown,'#d5e1e7']]){
+ for(const [v,c] of [[s.parsed,'#08796c'],[s.withheld,'#dea050'],[s.published,'#6189ad'],[s.filtered,'#8e73ad'],[s.unknown,'#d5e1e7']]){
    if(!v)continue;
    const w=1000*v/s.events;
    line.append(svg('rect',{x:left,y:0,width:w,height:10,fill:c}));left+=w;
@@ -436,6 +455,7 @@ function overview(main){
  stat(coverage,'Parsed',s.parsed,()=>go('events',{state:'parsed'}));
  stat(coverage,'Matched but withheld',s.withheld,()=>go('events',{state:'held'}),'warn');
  stat(coverage,'Published text without a reader',s.published,()=>go('coverage'),'blue');
+ stat(coverage,'Filtered base only',s.filtered,()=>go('coverage'),'gray');
  stat(coverage,'Other events',s.unknown,()=>go('coverage'),'gray');
  coverage.append(el('p','Each attempt counts. Stored device tables and unprocessed logs are outside the event denominator.','note'));
  split.append(graph(selected),coverage);main.append(split);
@@ -479,7 +499,7 @@ function eventsView(main,filters){
        r.status==='parsed'?fmt(r.rows):'—',fmt(r.end_ms),r.overlap?badge(r.overlap.state):'—'],
   ({d,r})=>eventPanel(d,r),({d,r})=>[d.label,d.address,d.family,d.profile,r.dataset,r.request,r.status,r.source_sha256,r.command_sha256,r.rows_sha256,'#'+d.id],
   [['state','All outcomes',outcomes,({r},v)=>v==='held'?r.status!=='parsed':r.status===v],
-   ['match','Both forms',[['exact','Exact'],['recorded','Recorded form']],({r},v)=>r.match===v],
+   ['match','All forms',by(data,x=>x.r.match,stateLabel),({r},v)=>r.match===v],
    ['device','All devices',dChoices,({d},v)=>String(d.id)===v]],filters);
  main.append(p);
 }
@@ -560,38 +580,57 @@ function changesView(main,filters){
    [['state','All comparisons',by(items,i=>i.state,stateLabel),(i,v)=>i.state===v],
      ['kind','All positions',[['device','Device identities'],['request','Requests']],(i,v)=>Boolean(i.entry)===(v==='request')]],filters);
 }
+const gapLabels={
+ reported_error:'Recorded failure',delivery_unknown:'Delivery unknown',unconfirmed_frame:'Unconfirmed boundaries',
+ session_setup:'Session setup',capability_probe:'Capability probe',blank:'Empty reply',
+ diagnostic_marker:'Diagnostic marker',terminal_control:'Terminal controls or encoding',nonempty:'Other nonempty replies'
+};
+function gapKeys(gaps){
+ return properties(Object.entries(gaps).sort((a,b)=>b[1]-a[1]).map(([k,v])=>[gapLabels[k]||words(k),fmt(v)]));
+}
+function gapView(source){
+ const s=source.summary;
+ const p=panel('Why requests remain unmatched','Each attempt without a reader contributes to one group. Delivery and framing problems take precedence. A diagnostic marker can occur alongside data. Other nonempty replies still need a reader.');
+ p.append(el('div',fmt(s.events-s.matched)+' unmatched events','leadNumber'),gapKeys(s.gaps));
+ if(s.verified_empty)p.append(el('p',fmt(s.verified_empty)+' accepted tables reported an explicit zero. These are counted separately from empty replies.','note'));
+ return p;
+}
 function publishedView(source){
- const data=source.published;
+ const data=[...source.published,...source.filtered].sort((a,b)=>(b.gaps.nonempty||0)-(a.gaps.nonempty||0)||b.devices-a.devices||b.events-a.events);
  const p=panel('Public requests without a table reader',
-  'Ordered by the number of devices, then event count. Only exact public matrix spellings appear. A session control may be an optional setup step. Do not copy logged commands into a collection plan.');
+  'Ordered by other nonempty replies, then devices and event count. Filtered matches display just the published base. No unknown text is shown.');
  function show(entry){
-  const b=dialog(entry.request,'Public matrix match · '+entry.family);
+  const b=dialog(entry.request,(entry.relation==='filtered'?'Filtered base':'Public matrix match')+' · '+entry.family);
   b.append(properties([['Matrix rows',entry.matrix.join(', ')],['Devices',fmt(entry.devices)],
     ['Recorded events',fmt(entry.events)],['Recorded errors',fmt(entry.errors)],
     ['Classification',entry.session?'Known optional session setup':'No enabled table reader']]));
+  if(entry.relation==='filtered')b.append(el('p','The base matches the public text and the omitted ending matches a known filter. The full request differs. Its output could also differ.','note warn'));
+  b.append(el('h3','Recorded outcomes'),gapKeys(entry.gaps));
   const a=el('a','Open public family matrix ↗');
   a.href=model.matrix[entry.family];a.rel='noopener noreferrer';a.target='_blank';b.append(a);
   const hits=source.devices.flatMap(d=>d.unbound.filter(v=>v.sha256===entry.sha256&&d.family===entry.family).map(v=>({d,v})));
   b.append(el('h3','Source positions'),el('p','Up to three sample lines per device. No response content is included.'),
     sheet(['Device','Events','Errors','Log lines'],hits,({d,v})=>[openDevice(d,source),fmt(v.events),fmt(v.errors),v.lines.join(', ')]),
-    proof('Published spelling SHA-256',entry.sha256));
+    proof('Complete saved request SHA-256',entry.sha256));
  }
- listing(p,['Saved request','Family','Devices','Events','Errors','Type'],data,
-   d=>[button(d.request,()=>show(d)),d.family,fmt(d.devices),fmt(d.events),fmt(d.errors),
-       d.session?badge('setup','blue'):badge('no_reader','gray')],show,d=>[d.request,d.family,d.sha256,d.matrix.join(' ')],
+ listing(p,['Public text','Family','Devices','Events','Nonempty¹','Match'],data,
+   d=>[button(d.request,()=>show(d)),d.family,fmt(d.devices),fmt(d.events),fmt(d.gaps.nonempty||0),
+       d.session?badge('setup','blue'):badge(d.relation==='filtered'?'filtered':'exact')],show,d=>[d.request,d.family,d.sha256,d.matrix.join(' ')],
    [['family','All families',by(data,d=>d.family,x=>x),(d,k)=>d.family===k],
+    ['relation','All references',[['published','Same text'],['filtered','Filtered base']],(d,k)=>d.relation===k],
     ['purpose','All requests',[['table','Without known session setup'],['setup','Known session setup']],(d,k)=>d.session===(k==='setup')]]);
+ p.append(el('p','¹ Other nonempty replies after screening for delivery, boundaries, setup, terminal controls and diagnostic markers.','note'));
  return p;
 }
 function coverageView(main){
  const p=panel('Collection by family','This view counts observed events, including repeated attempts. A catalog match and a saved spelling are distinct. Neither establishes a complete reply.');
  const data=Object.entries(selected.families).sort((a,b)=>b[1].events-a[1].events);
- p.append(sheet(['Family','Devices','Events','Exact','Recorded form','Parsed','Withheld','Published only','Other'],data,
-    ([key,n])=>[key!=='unassigned'?button(key,()=>go('devices',{family:key})):'Unmapped',...[n.devices,n.events,n.exact,n.recorded,n.parsed,n.withheld,n.published,n.unknown].map(fmt)]));
+ p.append(sheet(['Family','Devices','Events','Exact','Offline','Parsed','Withheld','Published only','Filtered base','Other'],data,
+    ([key,n])=>[key!=='unassigned'?button(key,()=>go('devices',{family:key})):'Unmapped',...[n.devices,n.events,n.exact,n.offline,n.parsed,n.withheld,n.published,n.filtered,n.unknown].map(fmt)]));
  const formats=panel('How requests were recovered','Structured records are linked to the device and its task. Legacy entries are inferences between matching prompts. API-only device records remain outside CLI coverage.');
- formats.append(sheet(['Format','Devices','Events','Parsed exact','Parsed form','Withheld','Rows'],Object.entries(selected.formats),
-    ([k,v])=>[k==='unassigned'?'No session review':words(k),...[v.devices,v.events,v.exact_parsed,v.recorded_parsed,v.withheld,v.rows].map(fmt)]));
- const note=el('p','Published only means the complete request text matched one or more public matrix rows for this family, without an enabled reader. Other events have no such match. No extra request will be executed.','note');p.append(note);
+ formats.append(sheet(['Format','Devices','Events','Parsed exact','Parsed offline','Withheld','Rows'],Object.entries(selected.formats),
+    ([k,v])=>[k==='unassigned'?'No session review':words(k),...[v.devices,v.events,v.exact_parsed,v.offline_parsed,v.withheld,v.rows].map(fmt)]));
+ const note=el('p','Published only requires a whole request match. Filtered base means an exact public prefix followed by a recognized filter. Both remain outside reader coverage.','note');p.append(note);
  const t=panel('Saved device tables','These values come directly from device records. They can include data outside any one response or CLI request.');
  const fieldsData=Object.entries(fields).map(([key,name])=>{
     const docs=selected.devices.map(d=>d.tables[key]);
@@ -602,7 +641,7 @@ function coverageView(main){
  t.append(sheet(['Table','Present','Absent','Invalid','Rows','Unprojected'],fieldsData,row=>row));
  const tasks=panel('Collection task states','Includes attempts that did not result in a device record. The statuses were saved by the source system.');
  tasks.append(sheet(['Recorded status','Total','Without device record'],Object.entries(selected.tasks.outcomes),([key,n])=>[key,fmt(n),fmt(selected.tasks.without_device[key]||0)]));
- main.append(p,publishedView(selected),formats,t,tasks);
+ main.append(p,gapView(selected),publishedView(selected),formats,t,tasks);
 }
 function draw(filters={}){
  const main=$('content');main.replaceChildren();

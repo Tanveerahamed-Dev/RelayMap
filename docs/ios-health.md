@@ -2,11 +2,11 @@
 
 The three selections below use fixed requests on the `cisco_ios` profile. Review the exact plan and source records before collecting. None of these tables authorizes contact with another device.
 
-| Selection | CLI request | What to inspect |
-| --- | --- | --- |
-| `memory` | `show memory statistics` | Per-pool byte counts and the largest available block |
-| `clock` | `show clock` | The displayed local date, time, timezone label and leading symbol |
-| `ntp` | `show ntp associations` | Association lines in original order, with the symbol meanings from this display |
+| Selection | CLI request | What to inspect | Sources |
+| --- | --- | --- | --- |
+| `memory` | `show memory statistics` | Per-pool byte counts and the largest available block | [Genie](https://github.com/CiscoTestAutomation/genieparser/blob/909afaccc19c9bcfd02de49d6fafd2e831a9631f/src/genie/libs/parser/iosxe/show_memory.py#L19-L56) · [Cisco](https://www.cisco.com/c/en/us/td/docs/ios-xml/ios/fundamentals/command/Cisco_IOS_Configuration_Fundamentals_Command_Reference/show_gsr_through_show_monitor_event_trace.html) |
+| `clock` | `show clock` | The displayed local date, time, timezone label and leading symbol | [Genie](https://github.com/CiscoTestAutomation/genieparser/blob/909afaccc19c9bcfd02de49d6fafd2e831a9631f/src/genie/libs/parser/iosxe/show_system.py#L26-L61) · [NTC](https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/ntc_templates/templates/cisco_ios_show_clock.textfsm) · [Cisco](https://www.cisco.com/c/en/us/td/docs/ios-xml/ios/bsm/command/bsm-cr-book/bsm-cr-n1.html) |
+| `ntp` | `show ntp associations` | Association lines in original order, with the symbol meanings from this display | [Genie](https://github.com/CiscoTestAutomation/genieparser/blob/909afaccc19c9bcfd02de49d6fafd2e831a9631f/src/genie/libs/parser/iosxe/show_ntp.py#L62-L94) · [Fields](https://github.com/CiscoTestAutomation/genieparser/blob/909afaccc19c9bcfd02de49d6fafd2e831a9631f/src/genie/libs/parser/iosxe/show_ntp.py#L84-L94) · [Cisco](https://www.cisco.com/c/en/us/td/docs/ios-xml/ios/bsm/command/bsm-cr-book/bsm-cr-n1.html) |
 
 The [IOS](https://matrix.ipfabric.io/8.2.0/family/200121752) and [IOS XE](https://matrix.ipfabric.io/8.2.0/family/200121755) family pages list these requests. The public [Cisco Genie memory](https://github.com/CiscoTestAutomation/genieparser/blob/909afaccc19c9bcfd02de49d6fafd2e831a9631f/src/genie/libs/parser/iosxe/show_memory.py#L19-L56), [clock](https://github.com/CiscoTestAutomation/genieparser/blob/909afaccc19c9bcfd02de49d6fafd2e831a9631f/src/genie/libs/parser/iosxe/show_system.py#L26-L61) and [NTP](https://github.com/CiscoTestAutomation/genieparser/blob/909afaccc19c9bcfd02de49d6fafd2e831a9631f/src/genie/libs/parser/iosxe/show_ntp.py#L62-L94) definitions give independent literal references. These readers store displayed cells as text. Diagnostics belong to RelayMap and describe the corresponding source row.
 

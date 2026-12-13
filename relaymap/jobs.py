@@ -196,6 +196,8 @@ def inspect_result(root, name, key, *, offset=0, limit=100, raw_out=None):
         tree_scope = tree_scopes.decision(device["platform"],key,device["results"])
         from .route_limit_view import for_result
         routing_limit = for_result(snap, device, key)
+        if "health_context" in result:
+            result = {**result, "health_context": result["health_context"][offset:end]}
         if "ipv4_context" in result:
             result={**result,"ipv4_context":result["ipv4_context"][offset:end]}
         if "cdp_context" in result:

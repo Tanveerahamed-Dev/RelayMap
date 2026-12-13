@@ -4,7 +4,7 @@
   const {overview: meta, catalog: db, plan} = JSON.parse(el("evidence").textContent);
   const ntc = "https://github.com/networktocode/ntc-templates/blob/" + db.ntc + "/";
   const library = ntc + "ntc_templates/templates/";
-  const titles = {plan:"My plan", fixed:"CLI", native:"Junos chassis", controller:"Controllers", selection:"Scoped requests", transport:"Session & HTTPS"};
+  const titles = {plan:"My plan", fixed:"CLI", native:"Native CLI", controller:"Controllers", selection:"Scoped requests", transport:"Session & HTTPS"};
   const labels = {
     cisco_ios:"Cisco IOS / IOS XE", cisco_nxos:"Cisco NX-OS", cisco_xr:"Cisco IOS XR",
     cisco_s300:"Cisco S300", cisco_asa:"Cisco ASA", cisco_viptela:"Cisco vEdge",
@@ -119,7 +119,7 @@
       ["Excerpt checked",x=>x.r.fixtures.some(f=>f.excerpt)],["Joined templates",x=>x.r.templates.length>1],
       ["Default selection",x=>x.r.default],["Opt-in",x=>!x.r.default]
     ],
-    native:[["Chassis tables",x=>x.r.dataset!=="member_versions"],["Version sections",x=>x.r.dataset==="member_versions"]],
+    native:[["IOS health",x=>x.r.profile==="cisco_ios"],["Chassis tables",x=>x.r.profile==="juniper_junos"&&x.r.dataset!=="member_versions"],["Version sections",x=>x.r.dataset==="member_versions"]],
     controller:[["HTTPS GET",x=>x.r.method==="GET"],["Export only",x=>!x.r.method]],
     selection:[["VRF",x=>x.r.kind==="vrf"],["VLAN",x=>x.r.kind==="vlan"],["Route limits",x=>x.r.kind==="summary"]],
     transport:[["HTTPS POST",x=>x.r.method==="POST"],["SSH setup",x=>x.r.command]],
@@ -175,7 +175,7 @@
   }
   const note=x=>{
     if(x.step)return (x.adapter?"Transport":x.step.branch?"Branch":x.step.conditions.length?"Review":"Selected")+" · "+x.key;
-    if(x.section==="native")return "Junos reader";
+    if(x.section==="native")return x.r.profile==="cisco_ios"?"IOS reader":"Junos reader";
     if(x.section==="fixed")return exact(x.r)?"Matrix match":"No exact row";
     if(x.section==="transport")return x.r.method?"HTTPS POST":"SSH setup";
     if(x.section==="selection")return x.r.kind==="summary"?"Limit check":x.r.kind.toUpperCase();
@@ -261,7 +261,7 @@
     if(row.section==="fixed") {
       add(part,"p","Select a field to open its declaration in the pinned template. RelayMap uses lowercase keys for parsed columns.");
     } else if (row.section==="native") {
-      add(part,"p","RelayMap columns for the printed Junos fields. Lists preserve position. Review the reference before using an untested release.");
+      add(part,"p",r.profile==="cisco_ios"?"The reader preserves the printed cells as text. The local assessment follows the markers and legend in this reply.":"RelayMap columns for the printed Junos fields. Lists preserve position. Review the reference before using an untested release.");
     } else if (isPost || row.section==="controller") {
       add(part,"p","Each segment is an exact property name. Separators show nesting. Array positions and variable keys are omitted.");
     } else if(r.parser) {
@@ -373,7 +373,11 @@
   function describe(parent,row) {
     const r=row.r;
     if(row.section==="native") {
-      add(parent,"div",r.dataset==="member_versions"?"Read the existing version command once and parse each numbered FPC or node separately. This cannot replace a platform check.":"A fixed Junos command for an explicitly selected device. No names or addresses from this table authorize another session.","notice");
+      if(r.profile==="cisco_ios") {
+        add(parent,"div","An optional fixed command for an explicitly selected IOS or IOS XE device. The reader checks the complete supported layout. It does not determine connectivity or device health.","notice");
+      } else {
+        add(parent,"div",r.dataset==="member_versions"?"Read the existing version command once and parse each numbered FPC or node separately. This cannot replace a platform check.":"A fixed Junos command for an explicitly selected device. No names or addresses from this table authorize another session.","notice");
+      }
     } else if(row.section==="controller") {
       if(r.profile==="cisco_apic" && (row.saved||!r.method)){
         add(parent,"div",row.saved?"Local APIC export. No controller request is planned.":"Nested export properties only. The tenant list GET does not select these children.","notice");

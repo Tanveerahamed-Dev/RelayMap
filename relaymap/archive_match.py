@@ -5,12 +5,24 @@ import re
 from collections import defaultdict
 from functools import lru_cache
 
-from .catalog import COMMANDS
+from . import ios_health, recorded_ios, recorded_vrf
+from .catalog import COMMANDS, profile_commands
 from .operation_sources import catalog
 
 # Complete, distinct saved request fingerprints. The values contain neither
 # executable command strings nor any device configuration. See docs/archives.md.
+OFFLINE = (
+    "recorded",
+    recorded_ios.ALIAS,
+    recorded_ios.SOURCE,
+    "scoped_recording",
+)
+
 _RECORDED = {
+    "3f12dca86bb75dc3212dfca8c177486c6ef97b665cc967802f124c6a385148a8": (
+        "ntp",
+        ("cisco@ios", "cisco@ios-xe"),
+    ),
     "dd848b142e07702de94051d35e7ea1b829bb369c445dfa947e28545f48f73798": (
         "arp",
         ("cisco@ios", "cisco@ios-xe"),
@@ -104,6 +116,8 @@ def _indexes():
     }
     exact = defaultdict(dict)
     for platform, selectors in COMMANDS.items():
+        if platform == ios_health.PROFILE:
+            selectors = profile_commands(platform)
         for selection, request in selectors.items():
             if request in exact[platform]:
                 raise ValueError("ambiguous fixed reader")
@@ -125,6 +139,25 @@ def identify(version):
     return (key, profile) if profile else (None, None)
 
 
+def filtered_reference(family, name):
+    """A literal matrix prefix plus one exact filter. No command equivalence."""
+    if (
+        family not in ("cisco@ios", "cisco@ios-xe")
+        or not isinstance(name, str)
+        or not 8 < len(name) <= 1024
+        or not name.isascii()
+        or not recorded_vrf.has_filter(name)
+    ):
+        return None
+    base = name[:-8]
+    positions = _indexes()[1][family].get(
+        hashlib.sha256(base.encode("ascii")).hexdigest()
+    )
+    if positions:
+        return base, positions
+    return None
+
+
 def classify(family, name):
     profiles, rows, exact = _indexes()
     profile = profiles.get(family)
@@ -138,4 +171,15 @@ def classify(family, name):
         dataset, permitted = _RECORDED[digest]
         if family in permitted:
             return "recorded", dataset, positions
+    if profile == ios_health.PROFILE:
+        binding = recorded_ios.classify(family, name)
+        if binding:
+            dataset, form = binding
+            return form, dataset, positions
+        scope = recorded_vrf.identify(family, name)
+        if scope:
+            return "scoped_recording", scope.dataset, positions
+        if not positions and filtered_reference(family, name):
+            # Keep literal row positions reserved for the entire saved text.
+            return "filtered", None, ()
     return ("published" if positions else "unknown"), None, positions

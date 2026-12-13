@@ -8,7 +8,7 @@ from importlib.resources import files
 
 import textfsm
 
-from . import junos_tables, route_limits, tree_scopes, vedge_tables
+from . import ios_health, junos_tables, route_limits, tree_scopes, vedge_tables
 from .catalog import COMMANDS, template_files
 from .catalyst_contract import FIELDS as CATALYST_FIELDS
 from .facts import inventory_facts, observed
@@ -24,6 +24,8 @@ OPERATORS = {"equals", "not_equals", "contains", "one_of", "at_least", "at_most"
 
 @lru_cache(maxsize=256)
 def columns(platform, dataset):
+    if platform == ios_health.PROFILE and dataset in ios_health.COLUMNS:
+        return ios_health.COLUMNS[dataset]
     if platform==junos_tables.PROFILE and dataset in junos_tables.COLUMNS:
         return junos_tables.COLUMNS[dataset]
     if route_limits.special(platform,dataset):

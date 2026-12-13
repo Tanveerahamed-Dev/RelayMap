@@ -5,7 +5,7 @@ import json
 import re
 from collections import Counter
 
-from . import collection_scope, forwarding, ios_cdp, ios_ip, xr_tables
+from . import collection_scope, forwarding, ios_cdp, ios_health, ios_ip, xr_tables
 from .accounts import assignment
 from .endpoint import _mac
 from .meraki_shared import shared_pairs, shared_tables
@@ -103,6 +103,7 @@ def compare(before, after):
             x, y = _rows(a), _rows(b)
             roles = {**xr_tables.role_change(a, b), **forwarding.marker_change(a,b), **ios_ip.role_change(a,b)}
             roles.update(ios_cdp.role_change(a, b))
+            roles.update(ios_health.role_change(a, b))
             if x == y and not roles:
                 same += 1
             else:

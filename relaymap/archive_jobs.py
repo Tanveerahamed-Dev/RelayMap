@@ -6,7 +6,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from . import archive_bundle as bundle
-from . import collection_scope, scheduling, site_jobs, tree_scopes
+from . import collection_scope, ios_health, scheduling, site_jobs, tree_scopes
 from .archive_reader import decode, encoded, ensure, read_file, sha
 from .catalog import COMMANDS
 from .gap_plan import _preserve_names
@@ -43,7 +43,9 @@ def _reason(device, matches, approved, labels):
 
 
 def _decision(device, key, events):
-    if key not in COMMANDS.get(device.platform, {}):
+    if key not in COMMANDS.get(device.platform, {}) and not (
+        device.platform == ios_health.PROFILE and key in ios_health.COMMANDS
+    ):
         return "special_selection"
     if not events:
         return "no_request"
@@ -78,7 +80,8 @@ def _reduce(devices, items, mode):
         by_key = defaultdict(list)
         if source:
             for event in source["events"]:
-                by_key[event["dataset"]].append(event)
+                if event["match"] != "scoped_recording":
+                    by_key[event["dataset"]].append(event)
         decisions = []
         for key in device.datasets:
             events = by_key[key]

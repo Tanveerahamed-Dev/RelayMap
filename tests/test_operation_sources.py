@@ -36,12 +36,16 @@ class CommandEvidence(Offline):
 
     def test_reference_coverage_and_separate_family_matches(self):
         fixed = self.data["fixed"]
-        self.assertEqual(len(self.records), 323)
-        self.assertEqual(len(self.data["native"]), 4)
+        self.assertEqual(len(self.records), 326)
+        self.assertEqual(len(self.data["native"]), 7)
         self.assertTrue(
             all(r["matrix"] and not r["default"] for r in self.data["native"])
         )
-        self.assertEqual(sum(len(r["fields"]) for r in self.data["native"]), 35)
+        native = self.data["native"]
+        for profile, count, width in (("juniper_junos", 4, 35), ("cisco_ios", 3, 24)):
+            rows = [r for r in native if r["profile"] == profile]
+            self.assertEqual(len(rows), count)
+            self.assertEqual(sum(len(r["fields"]) for r in rows), width)
         self.assertEqual(len(fixed), 245)
         self.assertEqual(
             sum(i["default"] for i in fixed), sum(map(len, DEFAULT_DATASETS.values()))

@@ -19,6 +19,7 @@ from . import (
     FORWARDING,
     HISTORY_SEEDS,
     IOS_ADDRESS,
+    IOS_HEALTH,
     JUNOS_CHASSIS,
     LAYOUT_CHECKS,
     ROUTE_LIMITS,
@@ -36,6 +37,7 @@ from . import (
     collection_scope,
     forwarding_tables,
     ios_cdp,
+    ios_health,
     ios_ip,
     junos_tables,
     routeros_tables,
@@ -688,6 +690,12 @@ def _validate_plan(plan):
     seed_history.validate(plan,devices)
     site_jobs.validate(plan,devices)
     original_devices = plan.get("collection_scope", {}).get("source", plan["inventory"])
+    if (any(ios_health.requested(row) for row in original_devices) or
+            any(ios_health.requested(d.record()) for d in devices)):
+        if schema != 3 or versions["relaymap"] not in IOS_HEALTH:
+            raise ValueError("IOS health selections require a compatible collector")
+        if plan.get("original_source", plan["source"]) == "toolkit":
+            raise ValueError("IOS health selections require individual files or reviewed SSH")
     if (any(ios_ip.requested(row) for row in original_devices) or
             any(ios_ip.requested(d.record()) for d in devices)) and (
             schema!=3 or versions["relaymap"] not in IOS_ADDRESS):

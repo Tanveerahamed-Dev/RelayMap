@@ -139,6 +139,8 @@ def _project(snapshot, checks):
         for raw, result in zip(original["results"], device["results"], strict=True):
             if "cdp_context" in raw:
                 result["cdp_context"] = raw["cdp_context"]
+            if "health_context" in raw:
+                result["health_context"] = raw["health_context"]
             if "ipv4_context" in raw:
                 result["ipv4_context"]=raw["ipv4_context"]
             if "forwarding_proof" in raw:
@@ -476,6 +478,19 @@ def workspace(snapshot, baseline=None, *, checks=None, reference=None):
             script=script.replace(old,new)
         script+="\n"+_asset("ip-interfaces.js")
         style+="\n"+_asset("ip-interfaces.css")
+    if any("health_context" in r for s in payload["runs"] for d in s["devices"] for r in d["results"]):
+        bindings = {
+            "if (result.api) panel.append(": (
+                "if(result.health_context)iosHealthEvidence(panel,result);\n"
+                "    if (result.api) panel.append("),
+            "body.append(inspectBoth);": (
+                "body.append(inspectBoth);\n  if(r.health_context_changes)iosHealthChange(body,r);"),
+        }
+        for old, new in bindings.items():
+            if script.count(old) != 1:
+                raise RuntimeError("unexpected IOS health report template")
+            script = script.replace(old, new)
+        script += "\n" + _asset("ios-health.js")
     if any("cdp_context" in r for s in payload["runs"] for d in s["devices"] for r in d["results"]):
         bindings = {
             "if (result.api) panel.append(": (

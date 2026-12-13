@@ -3,7 +3,15 @@
 import json
 from collections import Counter
 
-from . import collection_scope, forwarding, ios_cdp, ios_ip, route_limit_view, xr_tables
+from . import (
+    collection_scope,
+    forwarding,
+    ios_cdp,
+    ios_health,
+    ios_ip,
+    route_limit_view,
+    xr_tables,
+)
 from .accounts import assignment
 from .analysis import _state, comparison_boundary
 from .facts import identity
@@ -138,6 +146,7 @@ def changes(before, after):
                 earlier, later = _multiset(left, ()), _multiset(right, ())
                 roles = {**xr_tables.role_change(left,right), **forwarding.marker_change(left,right), **ios_ip.role_change(left,right)}
                 roles.update(ios_cdp.role_change(left, right))
+                roles.update(ios_health.role_change(left, right))
                 result.update(roles)
                 kind = "unchanged" if earlier == later and not roles else "rows_changed"
                 ignore = TIMERS.get(key)

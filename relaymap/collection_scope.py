@@ -15,7 +15,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from . import junos_tables, tree_scopes
-from .catalog import COMMANDS, command_for
+from .catalog import COMMANDS, NATIVE, command_for
 from .inventory import Device, inventory, read_json
 from .scopes import name_of
 from .storage import local_output
@@ -24,7 +24,7 @@ FILE_LIMIT = 8 << 20
 FORMAT = 1
 RULE_LIMIT = 128
 NETWORK_LIMIT = 256
-FIXED = frozenset(k for v in COMMANDS.values() for k in v).union(junos_tables.COMMANDS)
+FIXED = frozenset(k for v in (*COMMANDS.values(), *NATIVE.values()) for k in v)
 
 
 def _bytes(value):
