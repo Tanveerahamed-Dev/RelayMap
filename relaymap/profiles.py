@@ -14,6 +14,7 @@ from . import (
     forwarding_tables,
     ios_ip,
     asa_routes,
+    ios_ospf,
     panos_routes,
     routeros_tables,
     s300,
@@ -383,6 +384,9 @@ def parse_table(platform, key, text):
     vlan_cells = None
     if (platform,key)==("cisco_s300","vlans"):
         text, vlan_cells = s300.primary_rows(text)
+    ospf_checks = None
+    if (platform, key) == ("cisco_ios", "ospf"):
+        text, ospf_checks = ios_ospf.prepare(text)
     try:
         # The table class joins multi-template datasets through their declared keys.
         # Always specify exact resources, never an external index or a user path.
@@ -409,6 +413,8 @@ def parse_table(platform, key, text):
         s300.restore(rows,vlan_cells)
     if (platform, key) == (asa_routes.PROFILE, "routes"):
         asa_routes.check_interfaces(text, rows)
+    if ospf_checks is not None:
+        ios_ospf.restore(rows, ospf_checks)
     if any(not row.get(field) for row in rows for field in required.split()):
         raise ValueError("incomplete_output")
     if key in {"version", "hostname", "uptime"} and len(rows) != 1:
