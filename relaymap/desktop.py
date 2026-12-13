@@ -15,6 +15,7 @@ from . import (
     activity,
     activity_window,
     apic_desktop,
+    archive_desktop,
     batch_desktop,
     catalyst_desktop,
     collection_scope,
@@ -97,6 +98,7 @@ ACCESS_DEMO = "Cisco access demo"
 CHASSIS_DEMO = "Junos chassis demo"
 FORWARDING_DEMO = "Forwarding demo"
 IP_DEMO = "IP interface demo"
+ARCHIVES=archive_desktop.NAME
 GAPS=gap_desktop.NAME
 BATCH=batch_desktop.NAME
 SOURCES = "Command sources"
@@ -117,6 +119,7 @@ SEED_DEMO = "Historical seeds example"
 HISTORY="Discovery history"
 HISTORY_PICK="Use verified snapshots"
 MODES = {
+    ARCHIVES:(archive_desktop.GUIDE[archive_desktop.ONE],archive_desktop.ACTIONS[archive_desktop.ONE]),
     GAPS:(gap_desktop.TEXT[gap_desktop.DEMO],gap_desktop.ACTION[gap_desktop.DEMO]),
     BATCH:(batch_desktop.TEXT[batch_desktop.DEMO],batch_desktop.ACTION[batch_desktop.DEMO]),
     IP_DEMO: ("Check the address, interface VRF and tunnel label separately. Compare two IOS displays and inspect the source of a disagreement. Offline files only.", "Run example"),
@@ -442,6 +445,10 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
         events.put(("comparison",(folder,summary["paired"],summary["inventory"],summary["review"])))
     temp = None
     try:
+        if existing is None and plan is None and request[0]==ARCHIVES:
+            error="Check the original archives, review digest and local output folder. No connections made."
+            archive_desktop.process(events,stop,request[1],_output)
+            return
         if existing is None and plan is None and request[0]==GAPS:
             gap_desktop.process(events,stop,request[1],_output)
             return
@@ -829,7 +836,7 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
             events.put(("catalyst_summary", (len(data["receipts"]), data["review"], data["halt"], data["incomplete"])))
         events.put(("verified", (folder, parsed, len(results))))
     except InterruptedError:
-        events.put(("error", "Stopped. No report opened." if request and request[0] in (HISTORY,HISTORY_PICK,REFERENCE,REFERENCE_DEMO,SOURCES)
+        events.put(("error", "Stopped. No report opened." if request and request[0] in (HISTORY,HISTORY_PICK,REFERENCE,REFERENCE_DEMO,SOURCES,ARCHIVES)
                     else "Stopped. Open Recover collection to inspect saved work."))
     except (OSError, ValueError, TypeError, LookupError, ImportError, RuntimeError, ArithmeticError, MemoryError):
         events.put(("error", error))
@@ -929,7 +936,7 @@ class Desktop:
         tk.Label(rail, text="RelayMap", font=("Segoe UI", 20, "bold"), fg="white",
                  bg=NAVY, padx=9).pack(anchor="w", pady=(0, 6))
         self.tabs = {}
-        for label, actions in (("EXPLORE", (DEMO, LAB, ROUTING_DEMO, LIMIT_DEMO, ACCESS_DEMO, CHASSIS_DEMO, FORWARDING_DEMO, IP_DEMO, MERAKI_DEMO)), ("DEVICES", (BATCH,GAPS,SOURCES,LIVE, RAW, TOOLKIT,SCOPE)),
+        for label, actions in (("EXPLORE", (DEMO, ARCHIVES, LAB, ROUTING_DEMO, LIMIT_DEMO, ACCESS_DEMO, CHASSIS_DEMO, FORWARDING_DEMO, IP_DEMO, MERAKI_DEMO)), ("DEVICES", (BATCH,GAPS,SOURCES,LIVE, RAW, TOOLKIT,SCOPE)),
                                ("CONTROLLERS", (MERAKI_LIVE, MERAKI_FILES,MANAGER,CATALYST,APIC)),
                                ("ANALYZE", (HISTORY, ANALYZE, RECOVER))):
             tk.Label(rail, text=label, bg=NAVY, fg="#aec7d1", padx=10,
@@ -1005,6 +1012,15 @@ class Desktop:
                                                            "ref_inventory","ref_files","site_plan","site_returns","source_plan",
                                                            "batch_plan","batch_folder","batch_parent","batch_previous","batch_digest","batch_approval",
                                                            "gap_input","gap_prior","gap_original","gap_plan","gap_receipt","gap_view","gap_final","gap_new","gap_current")}
+        self.values.update({k:tk.StringVar(root) for k in (
+            "archive_source","archive_before","archive_review","archive_digest")})
+        self.archive_kind=tk.StringVar(root,archive_desktop.ONE)
+        self.archive_picker=ttk.Combobox(frame,textvariable=self.archive_kind,
+                    values=tuple(archive_desktop.ACTIONS),state="readonly",width=35)
+        self.archive_picker.grid(row=3,column=1,columnspan=2,sticky="ew",pady=6)
+        self.archive_picker.bind("<<ComboboxSelected>>",lambda _:self.select(ARCHIVES))
+        self.archive_names=tk.BooleanVar(root,False)
+        self.archive_toggle=ttk.Checkbutton(header,variable=self.archive_names,text="Include device labels")
         self.values["out"].set(str(Path.home()))
         self.ref_files=()
         self.comparison_kind=tk.StringVar(root,PAIR)
@@ -1463,6 +1479,20 @@ class Desktop:
             entries=gap_desktop.entries(selected)
         else:
             self.gap_picker.grid_remove()
+        self.archive_toggle.pack_forget()
+        if mode==ARCHIVES:
+            selected=self.archive_kind.get()
+            self.manager_label.grid()
+            self.archive_picker.grid()
+            self.info.configure(text=archive_desktop.GUIDE[selected])
+            self.action.configure(text=archive_desktop.ACTIONS[selected])
+            self.tip.configure(text="No connections. Keep archive evidence private. Preserve archive.sha256 separately.")
+            self.edit.configure(text="Clear inputs")
+            entries=archive_desktop.fields(selected)
+            if selected in (archive_desktop.ONE,archive_desktop.PAIR):
+                self.archive_toggle.pack(side="right",padx=4)
+        else:
+            self.archive_picker.grid_remove()
         if mode==SOURCES:
             entries=[("source_plan","Plan (optional)"),(None,""),(None,""),(None,""),("out","Save under")]
             self.tip.configure(text="Use an inventory, site job, batch or controller scope. Reports show selected VRF and VLAN values. Keep plan reports private.")
@@ -1478,15 +1508,28 @@ class Desktop:
             label, entry, button = widgets
             label.configure(text=title)
             entry.configure(textvariable=self.values[key],
-                            state="normal" if key in {"ca", "before", "rules", "resume", "scope","manager_ca","catalyst_ca","apic_ca","batch_digest","batch_approval",*gap_desktop.DIGESTS} else "readonly")
+                            state="normal" if key in {"ca", "before", "rules", "resume", "scope","manager_ca","catalyst_ca","apic_ca","batch_digest","batch_approval","archive_digest",*gap_desktop.DIGESTS} else "readonly")
             button.configure(text="Clear files" if key=="ref_files" and self.ref_files else "Browse…",
                              command=lambda k=key: self.pick(k))
             if key=="source_plan" and self.values[key].get():
                 button.configure(text="Clear plan")
-            if key in ("batch_digest","batch_approval",*gap_desktop.DIGESTS):
+            if key=="archive_before" and self.values[key].get() and self.archive_kind.get()!=archive_desktop.PAIR:
+                button.configure(text="Clear earlier",command=self.clear_archive_before)
+            if key in ("batch_digest","batch_approval","archive_digest",*gap_desktop.DIGESTS):
                 button.configure(text="Clear",command=lambda k=key:self.values[k].set(""))
 
+    def clear_archive_before(self):
+        self.values["archive_before"].set("")
+        self.values["archive_digest"].set("")
+        self.select(ARCHIVES)
+
     def edit_devices(self):
+        if self.mode==ARCHIVES:
+            for key in ("archive_source","archive_before","archive_review","archive_digest"):
+                self.values[key].set("")
+            self.archive_names.set(False)
+            self.select(ARCHIVES)
+            return
         if self.mode==GAPS:
             self.pick("gap_input")
             if self.values["gap_input"].get():
@@ -1551,6 +1594,14 @@ class Desktop:
             self.status.configure(text="Inventory saved. No connections opened.")
 
     def pick(self, key):
+        if key in ("archive_source","archive_before","archive_review"):
+            path=(filedialog.askdirectory(parent=self.root,mustexist=True) if key=="archive_review"
+                  else filedialog.askopenfilename(parent=self.root,filetypes=(("TAR archives","*.tar"),("All files","*"))))
+            if path:
+                self.values[key].set(path)
+                self.values["archive_digest"].set("")
+                self.select(ARCHIVES)
+            return
         if key=="source_plan":
             value="" if self.values[key].get() else filedialog.askopenfilename(parent=self.root)
             self.values[key].set(value)
@@ -1699,6 +1750,11 @@ class Desktop:
         if self.mode==SCOPE and not self.scope_example.get() and existing is None and history_request is None:
             self.edit_filters()
             return
+        archive_request=None
+        if self.mode==ARCHIVES and existing is None:
+            archive_request=archive_desktop.choose(self)
+            if archive_request is None:
+                return
         gap_request=None
         if self.mode==GAPS and existing is None:
             gap_request=gap_desktop.request(self)
@@ -1732,6 +1788,8 @@ class Desktop:
         self.comparison_picker.configure(state="disabled")
         self.batch_picker.configure(state="disabled")
         self.gap_picker.configure(state="disabled")
+        self.archive_picker.configure(state="disabled")
+        self.archive_toggle.configure(state="disabled")
         self.seed_button.configure(state="disabled")
         self.ssh_button.configure(state="disabled")
         self.seed_example.configure(state="disabled")
@@ -1755,7 +1813,9 @@ class Desktop:
             request=(*request[:7],self.limits.get(self.mode),self.seeds[self.mode])
         if self.mode==LIVE and self.ssh_policy:
             request=(*request,*(None for _ in range(9-len(request))),self.ssh_policy)
-        if gap_request:
+        if archive_request:
+            request=(ARCHIVES,archive_request)
+        elif gap_request:
             request=(GAPS,gap_request)
         elif site_request:
             request=site_request
@@ -2017,6 +2077,12 @@ class Desktop:
                     title="Sites" if self.mode==ANALYZE else "History"
                     self.status.configure(text=f"{title} · {data[0]} of {data[1]} steps")
                 continue
+            if kind=="archive_progress":
+                if not self.stop.is_set():
+                    role,index,total=data
+                    self.gauge.configure(value=index,maximum=total)
+                    self.status.configure(text=f"{role.capitalize()} archive · {index} of {total} device records")
+                continue
             if kind == "checking":
                 self.status.configure(text="Checking snapshot integrity…")
                 continue
@@ -2030,6 +2096,8 @@ class Desktop:
                     self.values["interrupted"].set(str(self.running_path))
                     return self.finish("Stopped. Use Recover collection for this run.")
                 return self.finish("Stopped. No report opened.")
+            if kind in ("archive_done","archive_output"):
+                return archive_desktop.finish(self,kind,data)
             if kind=="seed_review":
                 from .seed_dialog import choose
                 try:
@@ -2156,6 +2224,10 @@ class Desktop:
         self.comparison_picker.configure(state="readonly")
         self.batch_picker.configure(state="readonly")
         self.gap_picker.configure(state="readonly")
+        self.archive_picker.configure(state="readonly")
+        self.archive_toggle.configure(state="normal")
+        if self.mode==ARCHIVES:
+            self.action.configure(text=archive_desktop.ACTIONS[self.archive_kind.get()])
         if self.mode==GAPS:
             self.action.configure(text=gap_desktop.ACTION[self.gap_kind.get()])
         if self.mode==BATCH:

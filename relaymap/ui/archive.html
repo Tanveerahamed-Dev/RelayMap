@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="{{POLICY}}">
+<meta name="referrer" content="no-referrer">
+<title>Archive replay · RelayMap</title>
+<style>{{CSS}}</style>
+</head>
+<body>
+<header><div class="top">
+  <a href="#overview" class="logo" aria-label="RelayMap overview"><i><b></b><b></b><b></b></i>RelayMap</a>
+  <span class="path">Archive replay</span>
+  <span class="version" id="version"></span>
+  <span class="offline">Offline</span><button type="button" id="receipt">Source details</button>
+</div></header>
+<div class="shell">
+  <div class="titlebar">
+    <div><div id="context" class="eyebrow"></div><h1 id="title"></h1></div>
+    <div id="switch" aria-label="Choose an input"></div>
+  </div>
+  <nav id="tabs" aria-label="Report sections"></nav>
+  <main id="content" tabindex="-1"></main>
+  <footer>
+    <div id="privacy"></div>
+    <div class="exports"><a href="devices.csv" download>Devices CSV</a><a href="events.csv" download>Requests CSV</a><a href="links.csv" download>Links CSV</a><a href="changes.csv" download id="changeDownload">Changes CSV</a><a href="archive.json" download>Review JSON</a><a href="archive-receipt.json" download>Receipt</a><a href="archive.sha256" download>SHA-256</a></div>
+  </footer>
+</div>
+<dialog id="detail" aria-labelledby="detailTitle">
+  <div class="drawerTop"><div><span class="eyebrow" id="category"></span><h2 id="detailTitle"></h2></div>
+  <button id="close" aria-label="Close details" type="button">×</button></div>
+  <div id="detailBody"></div>
+</dialog>
+<noscript>This local interactive report requires JavaScript. Use the CSV and JSON files for a static view.</noscript>
+<script id="archive" type="application/json">{{DATA}}</script>
+<script>{{SCRIPT}}</script>
+</body>
+</html>
