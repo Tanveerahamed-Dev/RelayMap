@@ -9,9 +9,9 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 if __package__:
-    from .browser_views import check_device_views
+    from .browser_views import check_device_views, check_routing_interfaces
 else:
-    from browser_views import check_device_views
+    from browser_views import check_device_views, check_routing_interfaces
 
 
 def exercise(browser, folder, width, height):
@@ -36,7 +36,9 @@ def exercise(browser, folder, width, height):
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"), view
 
     assert page.locator("#snapshotId").inner_text() == snapshot["id"]
-    check_device_views(page, "routing", "accounts")
+    check_device_views(page, "routing", "accounts", "ipAddressReview")
+    select("ipAddressReview")
+    check_routing_interfaces(page, snapshot)
     select("rounds")
     assert page.locator("#table tbody tr").count() == 4
     select("accounts")
@@ -80,7 +82,8 @@ def exercise(browser, folder, width, height):
     assert not errors, errors
     page.close()
     print(
-        f"{width} x {height} passed. Three assignments, no contacts, method filter, CSV, device links and scoped trace."
+        f"{width} x {height} passed. Three assignments, no contacts, method filter, "
+        "CSV, four IPv4 evidence links, device links and scoped trace."
     )
 
 

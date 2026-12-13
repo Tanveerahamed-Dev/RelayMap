@@ -7,9 +7,9 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 if __package__:
-    from .browser_views import check_device_views
+    from .browser_views import check_device_views, check_routing_interfaces
 else:
-    from browser_views import check_device_views
+    from browser_views import check_device_views, check_routing_interfaces
 
 
 def exercise(browser, root, width, height):
@@ -36,9 +36,12 @@ def exercise(browser, root, width, height):
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"), view
 
     assert page.locator("#snapshotId").inner_text() == data["id"]
-    check_device_views(page, "routing")
+    check_device_views(page, "routing", "ipAddressReview")
     for view in page.locator("#views button").all():
-        select(view.get_attribute("data-view"))
+        key = view.get_attribute("data-view")
+        select(key)
+        if key == "ipAddressReview":
+            check_routing_interfaces(page, data)
     select("routing")
     assert page.locator("#count").inner_text() == "7 results"
     page.locator("#filter").select_option("skipped")
@@ -94,9 +97,12 @@ def exercise(browser, root, width, height):
     assert "Connected route" in table.inner_text()
     select("inventory")
     table.get_by_text("blue-gw", exact=True).click()
-    trail=page.locator("#discoveryProof").inner_text()
+    trail = page.locator("#discoveryProof").inner_text()
     assert "Next hop in BLUE" in trail
-    assert "edge · Routes · BLUE · Row 1" in trail and "edge · Routes · BLUE · Row 2" in trail
+    assert (
+        "edge · Routes · BLUE · Row 1" in trail
+        and "edge · Routes · BLUE · Row 2" in trail
+    )
     page.locator("#discoveryProof button").first.click()
     assert "BLUE" in page.locator("#routingEvidence").inner_text()
     page.keyboard.press("Escape")
@@ -104,7 +110,8 @@ def exercise(browser, root, width, height):
     assert requests == [target], requests
     page.close()
     print(
-        f"{width} x {height} passed. 18 views, scoped trace, matched and mismatched bytes, discovery trail."
+        f"{width} x {height} passed. 19 views, four IPv4 evidence links, "
+        "scoped trace, matched and mismatched bytes, discovery trail."
     )
 
 
