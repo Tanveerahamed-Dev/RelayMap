@@ -45,6 +45,16 @@ All EOS entries are listed in the [Arista EOS matrix][eos]. The [Junos matrix][j
 
 Junos interface output can include physical and logical rows. Junos route counts cannot support route lookup. A Junos LLDP summary lacks management addresses. An EOS LLDP management address may be a MAC address. Treat addresses as observations and validate their type before matching.
 
+### Reading cEOSLab inventory
+
+The [EOS reference](https://www.arista.com/en/um-eos/eos-session-management-commands) describes the inventory display. In the [public cEOSLab example](https://github.com/radek-cerny-soukr/netops/blob/2256bfc364efd32a8e99df1ed6422cb18dcf36a0/components/netops-helper/tests/fixtures/real/arista_eos/ceos_4.36.1F/inventory.txt#L1-L15), only the serial cell is populated in the hardware row. The [pinned NTC parser](https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/ntc_templates/templates/arista_eos_show_inventory.textfsm#L10-L33) expects a revision and manufacturing date. Without the power and fan headings it can misread the last port type as a product ID.
+
+RelayMap’s [independent layout check](../relaymap/eos_inventory.py) requires the exact cEOSLab model and description, column boundaries, a 32-character alphanumeric serial, the known incomplete template result and balanced port counts. These are limits of this reader. Other cEOS layouts may be withheld. The first row retains the reported model, description and serial. The revision stays blank. Following the [NTC sample](https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/tests/arista_eos/show_inventory/arista_eos_show_inventory1.yml#L38-L47), later rows use `descr` for a port type and `port` for its **count**. Never use those count values as interface IDs or treat the virtual serial as proof of a physical chassis. A missing serial or a header without data remains unavailable.
+
+**Physical inventory limits.** This correction leaves the physical reader unchanged. On [eight additional upstream examples numbered 3 through 10](https://github.com/networktocode/ntc-templates/tree/5fe5569a3022ccae08d0656d9b8782ee248084aa/tests/arista_eos/show_inventory), the pinned reader returned 140 rows against 161 in the later expected outputs. Five examples had fewer rows. Two more had differing cells after trimming spaces. Inspect the original tables before treating an absent component as removed.
+
+Use the original reader to reproduce a historical refusal. Preserve the original inputs and import them into a separate folder to compare interpretations. See the [offline checks](../tests/test_eos_inventory.py).
+
 ## How to interpret a row
 
 The parser uses [Network to Code templates][templates] 9.1.0 with TextFSM 2.1.0. Keys come directly from the selected template's `Value` declarations, lowercased. Empty strings and lists stay intact. No vendor API schema or private IP Fabric field mapping is asserted. For example, version output uses `version` on IOS, `os` on NX-OS, `image` on EOS and `junos_version` on Junos. EOS hostname is a separate observation. On IOS LLDP, `neighbor_port_id` is the reported port ID and `neighbor_interface` is a port description.

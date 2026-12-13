@@ -9,7 +9,7 @@ from importlib.resources import files
 
 import textfsm
 
-from . import junos_tables, route_limits, tree_scopes
+from . import eos_inventory, junos_tables, route_limits, tree_scopes
 from .profiles import DEFAULTS, EXTENDED, parse_table, resources
 from .scopes import name_of, route_command, validate_table
 
@@ -381,6 +381,10 @@ def parse(platform: str, dataset: str, body: bytes) -> list[dict[str, object]]:
             raise ValueError("routing_scope_mismatch")
         return rows
 
+    ceos = (platform, dataset) == ("arista_eos", "inventory") and "cEOSLab" in text
+    if ceos:
+        # Right padding on the title can prevent the template entering Chassis.
+        text = "\n".join(line.rstrip(" ") for line in text.split("\n"))
     try:
         # A TextFSM instance retains parser state. Never share one across inputs.
         parser = textfsm.TextFSM(io.StringIO(_template(platform, dataset)))
@@ -390,6 +394,8 @@ def parse(platform: str, dataset: str, body: bytes) -> list[dict[str, object]]:
         raise ValueError("template_unavailable") from None
     except textfsm.TextFSMError:
         raise ValueError("unrecognized_output") from None
+    if ceos:
+        rows = eos_inventory.ceos_rows(text, rows)
     _verify_shape(platform, dataset, text, rows)
     try:
         _verify_values(platform, dataset, rows)
