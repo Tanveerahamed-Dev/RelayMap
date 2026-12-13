@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="{{CSP}}">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Mixed collection · RelayMap</title>
+<style>{{CSS}}</style>
+</head>
+<body>
+<header>
+  <div class="bar"><strong class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>RelayMap</strong>
+  <span class="crumb">Mixed collection</span><span class="offline">Offline report</span>
+  <a href="jobs.csv" download="jobs.csv">Export CSV ↓</a></div>
+</header>
+<main>
+  <div class="title">
+    <div><div class="kicker" id="sub"></div><h1>Collection overview</h1>
+    <p id="note"></p></div>
+    <a class="primary" id="inventory" href="inventory/report.html">Open combined inventory →</a>
+  </div>
+  <div id="caution" role="status" hidden></div>
+  <section id="metrics" aria-label="Coverage summary"></section>
+  <div class="group">
+    <section class="panel">
+      <div class="split"><h2>Source jobs</h2><span id="range"></span></div>
+      <div class="controls">
+        <input type="search" id="query" aria-label="Search source jobs" placeholder="Search label or provider" autocomplete="off">
+        <select id="filter" aria-label="Filter source jobs">
+          <option value="">All results</option><option value="review">Needs review</option>
+          <option value="clear">Complete</option><option value="eligible">Has a report</option><option value="gap">No usable report</option>
+        </select>
+        <button id="clear">Reset</button>
+      </div>
+      <div class="head grid"><span>Source</span><span>Dispatch interval</span><span>Tables</span><span>Result</span></div>
+      <div id="jobs"></div>
+      <div class="legend" id="timing"></div>
+    </section>
+    <article class="panel" id="inspect" aria-label="Selected job" tabindex="-1"></article>
+  </div>
+  <details><summary>Verification and scope</summary>
+    <p>Table counts include direct device selections and the controller tables derived from receipts. Network and stack observations remain separate from device records. Controller receipts count requests or imported exports. A job can have complete receipt coverage and still have findings.</p>
+    <p>Review rows combine the general evidence review, including Catalyst Center, with Cisco access, Dashboard and SD-WAN Manager review records where available. Several rows can describe the same issue. Check the individual reports for other specialist analysis.</p>
+    <p>Source labels remain distinct. Equal addresses, inventory labels and serials are candidates to inspect in the combined inventory. No automatic merge or new connection follows an overlap. Dispatch times include the local worker and receipt processing and do not measure network latency.</p>
+    <p>The source report links point to regenerated local copies. Use the original batch directory and a separately retained digest to check this report. A missing or unsealed source contributes no inventory. Keep the folder private.</p>
+    <p id="version"></p>
+    <h3>Reviewed plan SHA-256</h3><code id="proof"></code>
+  </details>
+</main>
+<noscript>Open this report with JavaScript enabled or use the local jobs.csv file.</noscript>
+<script type="application/json" id="data">{{DATA}}</script>
+<script>{{SCRIPT}}</script>
+</body>
+</html>

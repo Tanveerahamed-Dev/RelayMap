@@ -20,4 +20,5 @@ recursive-include examples/routeros *.json *.md *.txt
 recursive-include examples/xr *.json *.md *.txt
 recursive-include examples/route-limits *.json *.md *.txt
 recursive-include examples/campus-access *.json *.md *.txt
+recursive-include examples/batch *.json *.md
 recursive-include third_party/ntc-templates LICENSE NOTICE

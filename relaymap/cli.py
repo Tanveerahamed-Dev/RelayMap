@@ -99,6 +99,8 @@ def _parser():
     parser.add_argument("--activity",action="store_true",help="stream redacted collection stages to stderr, before a collection subcommand")
     parser.add_argument("--activity-report",type=Path,metavar="FILE.html",help="save a separate offline stage log for this collection")
     sub = parser.add_subparsers(dest="action", required=True)
+    from .batch_cli import configure as configure_batch
+    configure_batch(sub)
     sources=sub.add_parser("sources",help="trace reviewed CLI and controller bindings offline")
     tasks=sources.add_subparsers(dest="operation",required=True)
     lookup=tasks.add_parser("show",help="return source definitions for a profile and optional key")
@@ -583,6 +585,16 @@ def _bound_source(devices,args,retained):
     """Prompt only for current assignments after validation of an optional parent."""
     if args.username is not None:
         raise ValueError("omit --username for named accounts and SSH keys")
+    logins=_prompt_logins(devices,retained)
+    try:
+        return BoundNetwork(devices,logins,args.known_hosts,args.timeout,ca_file=args.ca_file,
+                            login_timeout=args.login_timeout,retained=retained,ssh_policy=args.ssh_policy)
+    except BaseException:
+        close_logins(logins)
+        raise
+
+
+def _prompt_logins(devices,retained):
     logins={}
     try:
         with warnings.catch_warnings():
@@ -602,14 +614,16 @@ def _bound_source(devices,args,retained):
                                               key_file=key_file)
                 else:
                     logins[group.label]=Login(user,getpass.getpass("Password (hidden): "))
-        return BoundNetwork(devices,logins,args.known_hosts,args.timeout,ca_file=args.ca_file,
-                            login_timeout=args.login_timeout,retained=retained,ssh_policy=args.ssh_policy)
+        return logins
     except BaseException:
         close_logins(logins)
         raise
 
 
 def _execute(args):
+    if args.action=="batch":
+        from .batch_cli import execute as execute_batch
+        return execute_batch(args,_print,_prompt_logins)
     if args.action=="sources":
         from . import operation_sources
         if args.operation=="show":

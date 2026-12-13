@@ -1,5 +1,7 @@
 # Start a collection
 
+For multiple sources choose **Mixed collection**. The [four-source example and batch builder](batch.md) demonstrate separate approvals, parallel work, partial returns and recovery.
+
 For controller APs, DHCP snooping or disabled-port reports, see [Cisco access evidence](campus-access.md). Verify the selected device family before using these optional tables.
 
 Open **Activity** during collection or **Last activity** afterward. Review pending commands and saved controller receipts before investigating individual gaps. See [activity and offline export](activity.md).

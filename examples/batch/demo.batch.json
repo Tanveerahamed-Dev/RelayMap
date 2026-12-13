@@ -1,0 +1,29 @@
+{
+  "parallel": 2,
+  "jobs": [
+    {
+      "name": "Access",
+      "type": "devices",
+      "plan": "../campus-access/inventory.json",
+      "files": "../campus-access/responses",
+      "workers": 3
+    },
+    {
+      "name": "Wireless",
+      "type": "dashboard",
+      "plan": "../dashboard/scope.json",
+      "files": "../dashboard/responses"
+    },
+    {
+      "name": "WAN",
+      "type": "manager_export",
+      "files": "../manager/export.json"
+    },
+    {
+      "name": "Fabric",
+      "type": "catalyst",
+      "plan": "../catalyst/scope.json",
+      "files": "../catalyst"
+    }
+  ]
+}

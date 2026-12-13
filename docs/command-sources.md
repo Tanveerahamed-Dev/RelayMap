@@ -6,6 +6,8 @@ Choose **Command sources** in the Windows launcher, leave **Plan** empty and sel
 
 ## Review a plan before providing credentials
 
+A [batch plan](batch.md) shows a source picker. Each job retains its local or live mode. File jobs show reference operations for identifying inputs. In an export-only Manager job the six table definitions describe possible columns without requesting any endpoints. Searching for GET or POST alone filters by the defined method.
+
 Use **Browse** to select a direct inventory in JSON or CSV, a saved [collection scope](collection-scope.md), a [site assignment](sites.md), or a [Dashboard](meraki.md), [Manager](manager.md) or [Catalyst Center](catalyst-center.md) scope. After selecting a file in a collection pane, open **Command sources** and choose **Use selected inventory** or the corresponding scope button. Select **Clear plan** to return to the full catalog. Building an inventory in this pane keeps you in offline review.
 
 **My plan** groups identical selections by one-based row number in the effective inventory. Two rows can use different accounts, hosts or session limits even when their command selections are identical. The view deliberately omits addresses, credentials, account names, device names, tenant IDs and paths. It can reveal VRF names, VLANs, conditional discovery criteria and thresholds. Save the report privately.

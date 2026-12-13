@@ -14,6 +14,7 @@ from pathlib import Path
 from . import (
     activity,
     activity_window,
+    batch_desktop,
     catalyst_desktop,
     collection_scope,
     history,
@@ -88,6 +89,7 @@ ROUTEROS_DEMO = "MikroTik RouterOS"
 XR_DEMO = "Cisco IOS XR"
 LIMIT_DEMO = "Route limits demo"
 ACCESS_DEMO = "Cisco access demo"
+BATCH=batch_desktop.NAME
 SOURCES = "Command sources"
 WIRELESS_DEMO = "Wireless campus"
 IDENTIFICATION_DEMO = "Profile selection"
@@ -105,6 +107,7 @@ SEED_DEMO = "Historical seeds example"
 HISTORY="Discovery history"
 HISTORY_PICK="Use verified snapshots"
 MODES = {
+    BATCH:(batch_desktop.TEXT[batch_desktop.DEMO],batch_desktop.ACTION[batch_desktop.DEMO]),
     ACCESS_DEMO: ("Follow five simulated access points to controller, DHCP and switch evidence. Two reported ports show conflicting states. No network access.", "Run example"),
     SOURCES: ("Find CLI commands, fields and API sources offline. Choose a plan to highlight its selections or leave it blank for the full catalog.", "Open source browser"),
     LIMIT_DEMO: ("Compare six IPv4 tables on IOS, NX-OS and IOS XR. Two meet their limits and four are held out. This example uses local files.", "Run example"),
@@ -420,6 +423,9 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
         events.put(("comparison",(folder,summary["paired"],summary["inventory"],summary["review"])))
     temp = None
     try:
+        if existing is None and plan is None and request[0]==BATCH:
+            batch_desktop.process(events,stop,request,credentials,_output)
+            return
         if existing is None and plan is None and request[0]==SOURCES:
             from . import operation_sources
             if stop.is_set():
@@ -876,7 +882,7 @@ class Desktop:
         tk.Label(rail, text="RelayMap", font=("Segoe UI", 20, "bold"), fg="white",
                  bg=NAVY, padx=9).pack(anchor="w", pady=(0, 6))
         self.tabs = {}
-        for label, actions in (("EXPLORE", (DEMO, LAB, ROUTING_DEMO, LIMIT_DEMO, ACCESS_DEMO, MERAKI_DEMO)), ("DEVICES", (SOURCES,LIVE, RAW, TOOLKIT,SCOPE)),
+        for label, actions in (("EXPLORE", (DEMO, LAB, ROUTING_DEMO, LIMIT_DEMO, ACCESS_DEMO, MERAKI_DEMO)), ("DEVICES", (BATCH,SOURCES,LIVE, RAW, TOOLKIT,SCOPE)),
                                ("CONTROLLERS", (MERAKI_LIVE, MERAKI_FILES,MANAGER,CATALYST)),
                                ("ANALYZE", (HISTORY, ANALYZE, RECOVER))):
             tk.Label(rail, text=label, bg=NAVY, fg="#aec7d1", padx=10,
@@ -948,7 +954,8 @@ class Desktop:
                                                          "scope", MERAKI_FILES,HISTORY,
                                                          "manager_scope","manager_file","manager_folder","manager_ca",
                                                          "catalyst_scope","catalyst_folder","catalyst_ca",
-                                                           "ref_inventory","ref_files","site_plan","site_returns","source_plan")}
+                                                           "ref_inventory","ref_files","site_plan","site_returns","source_plan",
+                                                           "batch_plan","batch_folder","batch_parent","batch_digest","batch_approval")}
         self.values["out"].set(str(Path.home()))
         self.ref_files=()
         self.comparison_kind=tk.StringVar(root,PAIR)
@@ -958,6 +965,16 @@ class Desktop:
                                               values=(PAIR,REFERENCE,REFERENCE_DEMO,*SITE_VIEWS),state="readonly",width=36)
         self.comparison_picker.grid(row=3,column=1,columnspan=2,sticky="ew",pady=6)
         self.comparison_picker.bind("<<ComboboxSelected>>",lambda _:self.select(ANALYZE))
+        self.batch_kind=tk.StringVar(root,batch_desktop.DEMO)
+        self.batch_picker=ttk.Combobox(frame,textvariable=self.batch_kind,values=batch_desktop.OPTIONS,state="readonly",width=34)
+        self.batch_picker.grid(row=3,column=1,columnspan=2,sticky="ew",pady=6)
+        self.batch_picker.bind("<<ComboboxSelected>>",lambda _:self.select(BATCH))
+        self.batch_frames={}
+        self.batch_position=ttk.Combobox(frame,state="readonly",width=27)
+        self.batch_position.grid(row=6,column=1,sticky="ew",padx=8,pady=4)
+        self.batch_position.bind("<<ComboboxSelected>>",lambda _:self.show_activity())
+        self.batch_note=tk.Label(frame,text="Source activity",bg="white",fg=NAVY,anchor="w")
+        self.batch_note.grid(row=6,column=0,sticky="w")
         self.manager_kind=tk.StringVar(root,manager_desktop.DEMO)
         self.manager_label=tk.Label(frame,text="Data source",bg="white",fg=NAVY,anchor="w")
         self.manager_label.grid(row=3,column=0,sticky="w",pady=6)
@@ -1097,6 +1114,8 @@ class Desktop:
             last=getattr(self,"mode",None)
             if last in REFRESH_MODES or last==SCOPE:
                 self.source_input=("inventory","Use selected inventory")
+            elif last==BATCH and self.batch_kind.get()==batch_desktop.RUN:
+                self.source_input=("batch_plan","Use selected batch")
             elif last in (MERAKI_FILES,MERAKI_LIVE):
                 self.source_input=("scope","Use selected Dashboard scope")
             elif last==MANAGER and self.manager_kind.get() in (manager_desktop.FOLDER,manager_desktop.LIVE):
@@ -1339,9 +1358,21 @@ class Desktop:
         if mode in CONTROLLER_MODES:
             entries = [("scope", "Dashboard scope JSON"), (MERAKI_FILES if mode == MERAKI_FILES else None, "Responses"),
                        (None, ""), (None, ""), ("out", "Save under")]
+        if mode==BATCH:
+            self.manager_label.grid()
+            self.batch_picker.grid()
+            selected=self.batch_kind.get()
+            self.info.configure(text=batch_desktop.TEXT[selected])
+            self.action.configure(text=batch_desktop.ACTION[selected])
+            self.edit.configure(text="Build batch…")
+            self.tip.configure(text="Each source keeps its own evidence. Keep the entire batch private. Approval applies only to the reviewed plans.")
+            entries=batch_desktop.entries(selected)
+        else:
+            self.batch_picker.grid_remove()
         if mode==SOURCES:
             entries=[("source_plan","Plan (optional)"),(None,""),(None,""),(None,""),("out","Save under")]
-            self.tip.configure(text="Use an inventory, site job or controller scope. Reports show selected VRF and VLAN values. Keep plan reports private.")
+            self.tip.configure(text="Use an inventory, site job, batch or controller scope. Reports show selected VRF and VLAN values. Keep plan reports private.")
+        self.activity_controls()
         for (key, title), widgets in zip(entries, self.fields, strict=True):
             if (key is None or (mode in (DEMO, LAB, ROUTING_DEMO, LIMIT_DEMO, ACCESS_DEMO, MERAKI_DEMO) and key != "out")
                     or (mode != LIVE and key == "ca") or (choice and key=="resume")):
@@ -1353,13 +1384,23 @@ class Desktop:
             label, entry, button = widgets
             label.configure(text=title)
             entry.configure(textvariable=self.values[key],
-                            state="normal" if key in {"ca", "before", "rules", "resume", "scope","manager_ca","catalyst_ca"} else "readonly")
+                            state="normal" if key in {"ca", "before", "rules", "resume", "scope","manager_ca","catalyst_ca","batch_digest","batch_approval"} else "readonly")
             button.configure(text="Clear files" if key=="ref_files" and self.ref_files else "Browse…",
                              command=lambda k=key: self.pick(k))
             if key=="source_plan" and self.values[key].get():
                 button.configure(text="Clear plan")
+            if key in ("batch_digest","batch_approval"):
+                button.configure(text="Clear",command=lambda k=key:self.values[k].set(""))
 
     def edit_devices(self):
+        if self.mode==BATCH:
+            plan=batch_desktop.build(self.root)
+            if plan:
+                self.values["batch_plan"].set(str(plan))
+                self.batch_kind.set(batch_desktop.RUN)
+                self.select(BATCH)
+                self.status.configure(text="Batch saved. No connections opened.")
+            return
         if self.mode==SOURCES:
             path=edit_inventory(self.root,"")
             if path:
@@ -1414,13 +1455,16 @@ class Desktop:
             self.values[key].set(f"{len(self.ref_files)} selected" if self.ref_files else "")
             self.select(ANALYZE)
             return
-        if key in ("inventory", LIVE, "ca", "rules", "scope","manager_scope","manager_file","manager_ca","ref_inventory",
+        if key in ("inventory", LIVE, "ca", "rules", "scope","manager_scope","manager_file","manager_ca","ref_inventory","batch_plan",
                    "catalyst_scope","catalyst_ca"):
             path = filedialog.askopenfilename(parent=self.root)
         else:
             path = filedialog.askdirectory(parent=self.root, mustexist=True)
         if path:
             self.values[key].set(path)
+            if key=="batch_folder":
+                self.values["batch_digest"].set("")
+                self.values["batch_approval"].set("")
             if key=="inventory" and self.mode in REFRESH_MODES:
                 self.select(self.mode)
 
@@ -1567,6 +1611,7 @@ class Desktop:
         self.manager_picker.configure(state="disabled")
         self.catalyst_picker.configure(state="disabled")
         self.comparison_picker.configure(state="disabled")
+        self.batch_picker.configure(state="disabled")
         self.seed_button.configure(state="disabled")
         self.ssh_button.configure(state="disabled")
         self.seed_example.configure(state="disabled")
@@ -1598,6 +1643,13 @@ class Desktop:
             request=(REVIEW_SEEDS,self.mode,self.values["inventory"].get(),*seed_review)
         elif history_request:
             request=history_request
+        elif self.mode==BATCH:
+            digest_key="batch_approval" if self.batch_kind.get()==batch_desktop.RECOVER else "batch_digest"
+            request=(BATCH,self.batch_kind.get(),*(self.values[k].get() for k in (
+                "batch_plan","batch_folder","batch_parent",digest_key,"out")))
+            if self.batch_kind.get()==batch_desktop.DEMO and existing is None:
+                self.batch_frames.clear()
+                self.activity_controls()
         elif self.mode == CATALYST:
             request = (CATALYST, self.catalyst_kind.get(), self.values["catalyst_scope"].get(),
                        self.values["catalyst_folder"].get(), self.values["out"].get(), self.values["catalyst_ca"].get())
@@ -1651,15 +1703,46 @@ class Desktop:
         threading.Thread(target=activity.run_with, args=(self.activity_board,worker,self.events,self.stop),kwargs=kwargs).start()
         self.root.after(80, self.poll)
 
+    def activity_controls(self):
+        mixed=self.mode==BATCH
+        visible=mixed and self.batch_frames and self.batch_kind.get() in (batch_desktop.DEMO,batch_desktop.RUN)
+        if visible:
+            old=self.batch_position.current()
+            values=[f"{k} · {activity_window.NAMES.get(v.frame().provider,'Preparing')}" for k,v in self.batch_frames.items()]
+            self.batch_position.configure(values=values)
+            self.batch_position.current(old if 0<=old<len(values) else 0)
+            self.batch_position.grid()
+            self.batch_note.grid()
+        else:
+            self.batch_position.grid_remove()
+            self.batch_note.grid_remove()
+        if visible or (not mixed and self.last_board is not None):
+            self.tip.grid_configure(columnspan=2)
+            self.tip.configure(wraplength=420)
+            self.activity_button.master.rowconfigure(8,minsize=self.activity_button.winfo_reqheight()+8)
+            self.activity_button.grid(pady=4)
+            self.activity_button.configure(text=("Activity…" if self.busy else "Last activity…"))
+        else:
+            self.activity_button.grid_remove()
+            self.tip.grid_configure(columnspan=3)
+            self.tip.configure(wraplength=510)
+
     def show_activity(self):
-        if self.last_board is None:return
+        board=self.last_board
+        if self.mode==BATCH:
+            index=self.batch_position.current()
+            if index<0 or index>=len(self.batch_frames):return
+            board=list(self.batch_frames.values())[index]
+        if board is None:return
         popup=self.activity_popup
         if popup is None or not popup.window.winfo_exists():
-            self.activity_popup=activity_window.Window(self.root,self.last_board)
+            self.activity_popup=activity_window.Window(self.root,board)
         else:
-            popup.use(self.last_board)
+            popup.use(board)
             popup.window.deiconify()
             popup.window.lift()
+        name=self.batch_position.get() if self.mode==BATCH else "Collection activity"
+        self.activity_popup.window.title("RelayMap · "+name)
 
     def activity_tick(self):
         if self.activity_board is None:return
@@ -1667,12 +1750,10 @@ class Desktop:
         if not view.run and not view.degraded:return
         if self.last_board is not self.activity_board:
             self.last_board=self.activity_board
-            self.tip.grid_configure(columnspan=2)
-            self.tip.configure(wraplength=420)
-            self.activity_button.master.rowconfigure(8,minsize=self.activity_button.winfo_reqheight()+8)
-            self.activity_button.grid(pady=4)
+            self.activity_controls()
             if self.activity_popup is not None and self.activity_popup.window.winfo_exists():
                 self.activity_popup.use(self.last_board)
+                self.activity_popup.window.title("RelayMap · Collection activity")
         self.activity_button.configure(text="Activity…" if view.phase=="collecting" else "Last activity…")
         key=(view.sequence,view.elapsed_ms//500,view.degraded)
         if self.stop.is_set() or key==self.activity_key:return
@@ -1684,6 +1765,45 @@ class Desktop:
         self.activity_tick()
         while not self.events.empty():
             kind, data = self.events.get_nowait()
+            if kind=="batch_progress":
+                number,stage,done,processed,accepted,frame=data
+                if frame.run:
+                    if number not in self.batch_frames:
+                        self.batch_frames[number]=batch_desktop.Latest(frame)
+                        self.activity_controls()
+                    else:
+                        self.batch_frames[number].value=frame
+                if not self.stop.is_set():
+                    self.status.configure(text=f"Source {number} · {stage} · {done} sources finished\n{accepted} accepted of {processed} steps")
+                continue
+            if kind=="batch_check":
+                self.status.configure(text="Replaying individual source receipts…")
+                continue
+            if kind=="batch_review" and not self.stop.is_set():
+                plan,out=data
+                try:answers=batch_desktop.approve(self.root,plan)
+                except (OSError,TypeError,ValueError):
+                    return self.finish("Review unavailable. Recheck the plan and trust files.")
+                if answers is None:return self.finish("Cancelled. No connections opened.")
+                self.batch_frames.clear()
+                self.activity_controls()
+                return self.launch(request=(BATCH,batch_desktop.PROCEED,plan,out),credentials=answers)
+            if kind=="batch_done":
+                folder,summary,stamp,method=data
+                self.gauge.configure(value=1,maximum=1)
+                if method==batch_desktop.RECOVER:
+                    self.values["batch_parent"].set(self.values["batch_folder"].get())
+                    self.batch_kind.set(batch_desktop.CHECK_COPY)
+                    self.select(BATCH)
+                self.values["batch_folder"].set(str(folder))
+                self.values["batch_digest"].set(stamp)
+                opened=False
+                if not self.stop.is_set():
+                    try:opened=webbrowser.open_new_tab((folder/"report.html").as_uri())
+                    except (webbrowser.Error,OSError,RuntimeError,ValueError):pass
+                reason="Stopped" if self.stop.is_set() else "Review needed" if summary["review"] else "Verified"
+                return self.finish(f"{summary['reports']}/{summary['jobs']} sources · {reason}"+
+                                   ("\n" if opened else "\nOpen report.html in ")+folder.name)
             if kind == "starting":
                 self.running_path = data
                 continue
@@ -1840,6 +1960,7 @@ class Desktop:
         self.activity_tick()
         self.activity_board=None
         self.use_selected.configure(state="normal")
+        self.activity_controls()
         for widget in [self.open,self.edit,self.refresh_button,self.partial_toggle,self.account_toggle,self.vedge_toggle,self.wireless_toggle,self.query_toggle,
                        self.history_button,self.history_toggle,self.limits_button,self.limit_toggle,self.network_toggle,self.profile_toggle,self.switching_toggle,self.scope_toggle,
                        *self.tabs.values(), *(row[2] for row in self.fields)]:
@@ -1848,6 +1969,9 @@ class Desktop:
         self.manager_picker.configure(state="readonly")
         self.catalyst_picker.configure(state="readonly")
         self.comparison_picker.configure(state="readonly")
+        self.batch_picker.configure(state="readonly")
+        if self.mode==BATCH:
+            self.action.configure(text=batch_desktop.ACTION[self.batch_kind.get()])
         self.seed_button.configure(state="normal")
         self.ssh_button.configure(state="normal")
         self.seed_example.configure(state="normal")

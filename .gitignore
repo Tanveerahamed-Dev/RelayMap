@@ -45,6 +45,13 @@ inventory*.json
 **/report.html
 **/relaymap-activity.html
 *.activity.html
+*.batch.json
+!examples/batch/demo.batch.json
+**/batch-plan.json
+**/batch-launch.json
+**/returns/
+**/batch-result.json
+**/batch.sha256
 **/journal/
 **/requests/
 **/responses/

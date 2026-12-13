@@ -246,6 +246,60 @@ def _controller(document):
     }
 
 
+def _batch(path):
+    from . import batch_plan
+
+    plan = batch_plan.load(path)
+    grouped = []
+    devices = 0
+    for number, job in enumerate(plan.items, 1):
+        if job.kind in batch_plan.DIRECT:
+            schedule = _devices(job.devices, job=job.assignment)
+            devices += len(job.devices)
+            rows = schedule["groups"]
+        elif job.kind == "manager_export":
+            steps = [
+                _step(
+                    [entry_id("controller", manager.PROFILE, key)],
+                    key,
+                    "Saved export · " + key,
+                    ["Table definition only. Its presence depends on the export."],
+                )
+                for key in manager.PROPERTIES
+            ]
+            rows = [
+                {
+                    "platform": manager.PROFILE,
+                    "start": "Local export · no GET",
+                    "via": "File",
+                    "adapter": None,
+                    "rows": [],
+                    "steps": steps,
+                }
+            ]
+        else:
+            rows = _controller(job.scope.record())["groups"]
+        for group in rows:
+            grouped.append(
+                {
+                    **group,
+                    "source_position": number,
+                    "adapter_kind": job.kind,
+                    "live": job.live,
+                }
+            )
+    scope = {
+        "type": "batch",
+        "method": None,
+        "sha256": plan.digest,
+        "devices": devices,
+        "groups": grouped,
+    }
+    if len(encode(scope)) > 12 << 20:
+        raise ValueError("batch selection index too large")
+    return scope
+
+
 def read_plan(path):
     if path is None:
         return None
@@ -260,6 +314,8 @@ def read_plan(path):
         data = read_json(path, 8 << 20)
         if not isinstance(data, dict):
             raise TypeError
+        if set(data) == {"jobs", "parallel"}:
+            return _batch(path)
         if "scope_format" in data:
             return _devices(collection_scope.verify_document(data))
         if "devices" in data:
@@ -267,7 +323,7 @@ def read_plan(path):
         return _controller(data)
     except (LookupError, ValueError, TypeError, OverflowError, RecursionError):
         raise ValueError(
-            "check the inventory, site job or controller scope and its size"
+            "check the inventory, site job, batch or controller scope and its size"
         ) from None
 
 
@@ -306,9 +362,18 @@ def check(plan, records):
                     ):
                         raise ValueError("source selector mismatch")
                 elif target.startswith("controller/"):
-                    if record["method"] != "GET":
+                    if group.get("adapter_kind") == "manager_export":
+                        if (
+                            p != manager.PROFILE
+                            or group["live"]
+                            or s["dataset"] not in manager.PROPERTIES
+                        ):
+                            raise ValueError("invalid export-only selection")
+                        expected = "Saved export · " + s["dataset"]
+                    elif record["method"] != "GET":
                         raise ValueError("unavailable controller method")
-                    expected = "GET " + record["path"]
+                    else:
+                        expected = "GET " + record["path"]
                 else:
                     expected = record.get("command")
                 if record["dataset"] != s["dataset"] and not target.startswith(

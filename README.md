@@ -2,11 +2,13 @@
 
 Collect read-only network evidence from a reviewed inventory. Open an offline report, trace a result to the original response and compare snapshots without reconnecting.
 
-[Try the campus example](#try-the-offline-campus) · [Build for Windows](windows/README.md) · [Choose a profile](#choose-a-collection-profile) · [Collect over SSH](#collect-over-ssh) · [Find a workflow](#examples-by-workflow)
+[Run four sources together](docs/batch.md) · [Try the campus example](#try-the-offline-campus) · [Build for Windows](windows/README.md) · [Choose a profile](#choose-a-collection-profile) · [Collect over SSH](#collect-over-ssh) · [Find a workflow](#examples-by-workflow)
 
 **Status** — Independent implementation. Tested with local SSH and TLS simulators and pinned public parser fixtures. Physical-device compatibility, production scale and full IP Fabric parity remain unverified. The offline demo needs no appliance, credentials or production data.
 
-**New in 0.28** — [Compare Cisco AP and switch observations](docs/campus-access.md). Five opt-in CLI choices add controller APs, AP neighbors, DHCP snooping bindings and disabled ports. The example shows a connected port that is also reported disabled.
+**New in 0.29** — [Review and run mixed collections](docs/batch.md). Combine independent CLI, Dashboard, SD-WAN Manager and Catalyst Center jobs with bounded concurrency. Open **Mixed collection → Four-source example** to replay all four locally.
+
+[Compare Cisco AP and switch observations](docs/campus-access.md). Five opt-in CLI choices add controller APs, AP neighbors, DHCP snooping bindings and disabled ports. The example shows a connected port that is also reported disabled.
 
 [Follow a running collection](docs/activity.md). Open **Activity** to see pending work, withheld selections and committed controller receipts. Save the displayed state to a private offline HTML file.
 
@@ -196,6 +198,7 @@ The examples below run locally. Each link opens a worked sequence and its expect
 | Goal | Walkthroughs |
 | --- | --- |
 | Inspect a planned request | [Trace commands, properties and parser fields](docs/command-sources.md) |
+| Run several sources | [Plan, collect, verify and recover a mixed batch](docs/batch.md) · [Sample input](examples/batch/demo.batch.json) |
 | Check AP and switch records | [Compare controller, DHCP and switch evidence](docs/campus-access.md) |
 | Follow a collection | [Inspect active positions, display progress on the CLI and save an offline activity report](docs/activity.md) |
 | Limit route downloads | [Check routing table limits](#check-routing-table-limits) · [Review summary evidence](docs/route-limits.md) |

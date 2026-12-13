@@ -68,8 +68,11 @@
       const make=(step,num,adapter=false)=>{
         const base=source.get(step.sources[0]);
         const profile=step.branch || group.platform;
-        const row={id:"plan/"+gi+"/"+num,section:base.section,r:base.r,profile,key:step.dataset,request:step.request,
-          step,group,gi,num,adapter,search:[profile,display(profile),step.dataset,step.request,group.via,
+        const saved=group.adapter_kind==="manager_export";
+        const projection=saved?{...base.r,method:null,path:null,query:[],fields:base.r.fields.map(parts=>[parts.at(-1)])}:base.r;
+        const row={id:"plan/"+gi+"/"+num,section:base.section,r:projection,profile,key:step.dataset,request:step.request,
+          step,group,gi,num,adapter,saved,search:[profile,display(profile),step.dataset,step.request,group.via,
+            group.source_position?"job "+group.source_position:"",group.adapter_kind,group.source_position?(group.live?"live":"files"):"",
             group.start,...step.conditions].join(" ").toLowerCase()};
         if(row.section==="selection" && step.dataset.includes(".")) {
           row.scope=step.dataset.slice(step.dataset.indexOf(".")+1).toLowerCase();
@@ -84,7 +87,9 @@
       group.steps.forEach((step,j)=>make(step,j+1));
     });
     all.plan=planRows;
-    el("subtitle").textContent=plan.type==="controller"?
+    el("subtitle").textContent=plan.type==="batch"?
+      "Review the source number, method and selections. File jobs send no requests.":
+      plan.type==="controller"?
       "Review selected GET patterns. No identifiers or authentication data are shown.":
       "Review possible requests by inventory row. Branches are alternatives. No commands were sent.";
   }
@@ -136,6 +141,14 @@
     const platforms=el("platform"), filter=el("filter");
     platforms.replaceChildren();
     filter.replaceChildren();
+    const jobs=el("job");
+    jobs.replaceChildren();
+    jobs.hidden=kind!=="plan" || plan?.type!=="batch";
+    if(!jobs.hidden){
+      const unique=new Map(plan.groups.map(g=>[g.source_position,g]));
+      option(jobs,"All sources","");
+      for(const [number,job] of unique)option(jobs,"Job "+number+" · "+job.adapter_kind.replaceAll("_"," ")+(job.live?" · live":" · files"),String(number));
+    }
     option(platforms,"All platforms","");
     const sorted=[...new Set(all[kind].map(i=>i.profile))].sort((a,b)=>display(a).localeCompare(display(b)));
     for(const p of sorted) option(platforms,display(p),p);
@@ -149,9 +162,13 @@
     termsNow=el("search").value.toLowerCase().trim().split(/\s+/).filter(Boolean);
     exactScope=mode==="plan" && termsNow.length===1 && scopedValues.has(termsNow[0]);
     results=all[mode].filter(row=>(!p || row.profile===p)
+      && (!el("job").value || String(row.group?.source_position)===el("job").value)
       && (k==="" || rules[mode][Number(k)][1](row))
       && (exactScope ? row.scope===termsNow[0] :
-          termsNow.every(t=>row.search.includes(t) || (row.step && row.step.sources.some(id=>source.get(id).planSearch.includes(t))))));
+          termsNow.every(t=>{
+            if(t==="get"||t==="post")return row.r.method===t.toUpperCase();
+            return row.search.includes(t) || (row.step && (row.saved?terms(row.r).includes(t):row.step.sources.some(id=>source.get(id).planSearch.includes(t))));
+          })));
     page=0;
     drawPage();
   }
@@ -183,11 +200,11 @@
       button.dataset.record=row.id;
       const top=add(button,"div",null,"rowtitle");
       add(top,"span",display(row.profile));
-      add(top,"small",row.step?"Group "+(row.gi+1)+(row.adapter?"":" · "+row.num):row.key);
+      add(top,"small",row.step?(row.group.source_position?"Job "+row.group.source_position:"Group "+(row.gi+1))+(row.adapter?"":" · "+row.num):row.key);
       add(button,"strong",row.request);
       const info=add(button,"div",null,"countrow");
       add(info,"span",note(row),row.section==="fixed"&&!row.step?(exact(row.r)?"pass":"red"):"");
-      if(row.step) add(info,"span",row.group.via==="ssh"?"SSH":row.group.via);
+      if(row.step) add(info,"span",row.group.source_position?(row.group.live?"Live":"Files"):row.group.via==="ssh"?"SSH":row.group.via);
       else if(row.r.fields) add(info,"span",row.r.fields.length+" fields");
     }
     if(count>perPage) {
@@ -206,7 +223,7 @@
     }
   }
   el("search").oninput=apply;
-  el("platform").onchange=el("filter").onchange=apply;
+  el("job").onchange=el("platform").onchange=el("filter").onchange=apply;
   el("clear").onclick=()=>{switchTo(mode);el("search").focus()};
   function showSource(id) {
     const row=source.get(id);
@@ -324,9 +341,10 @@
   function scopeInfo(parent,row) {
     const g=row.group, s=row.step;
     const box=add(parent,"div",null,"notice");
-    const groupText=(plan.type==="controller"?"Controller scope":"Group "+(row.gi+1)+" · "+g.rows.length+(g.rows.length===1?" device":" devices"))+
+    const groupText=(g.source_position?"Job "+g.source_position+(g.live?" · live selection":" · local files"):(plan.type==="controller"?"Controller scope":"Group "+(row.gi+1)+" · "+g.rows.length+(g.rows.length===1?" device":" devices")))+
       " · "+g.start;
     add(box,"strong",groupText);
+    if(g.source_position&&!g.live&&!row.saved)add(box,"p","File import only. The operation identifies the expected input. No connection is planned.");
     if(plan.type==="site")add(box,"p","Site job method · "+plan.method+". These are plan references, not a record of network traffic.");
     if(g.rows.length) {
       if(g.rows.length<=10)add(box,"p",(g.rows.length===1?"Inventory row ":"Inventory rows ")+g.rows.join(", "));
@@ -351,6 +369,10 @@
   function describe(parent,row) {
     const r=row.r;
     if(row.section==="controller") {
+      if(row.saved){
+        add(parent,"div","This job reads one locally selected Manager export. The fields are possible properties of the exported table. No controller request is planned.","notice");
+        return;
+      }
       if(!r.method) {
         add(parent,"div","Saved DevNet exports only. No live history path is enabled. The public examples disagree on the path.","notice warn");
         return;
@@ -384,7 +406,7 @@
     const heading=add(view,"div",null,"heading");
     add(heading,"div",display(row.profile)+"  /  "+(row.step?"Plan · "+titles[row.section]:titles[row.section]),"kicker");
     const warn=row.section==="fixed"&&!exact(r)&&!row.step || row.section==="controller"&&!r.method;
-    add(heading,"span",row.step?(row.adapter?"Adapter":"Step "+row.num):note(row),"chip "+(warn?"red":"pass"));
+    add(heading,"span",row.step?(row.adapter?"Adapter":(row.saved?"Table ":"Step ")+row.num):note(row),"chip "+(warn?"red":"pass"));
     add(view,"h2",row.request,"head");
     const sub=add(view,"div",null,"subtitle");
     add(sub,"code",row.profile+" / "+row.key);

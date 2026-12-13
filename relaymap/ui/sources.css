@@ -48,6 +48,7 @@ input::placeholder{color:#617583}
 .filters{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:10px 0 12px}
 select{min-width:0;width:100%;padding:7px 5px;font-size:13px}
 .listnum{justify-content:space-between;font-size:12px;color:var(--muted)}
+#job{margin:0 0 12px}
 #clear,.back{color:var(--accent);font-weight:600}
 #results,article{overflow:auto;scrollbar-width:thin;scrollbar-color:#bbcbd1 transparent}
 .result{display:block;width:100%;text-align:left;border-bottom:1px solid #e5ecee;padding:13px 18px;background:white;position:relative}

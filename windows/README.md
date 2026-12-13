@@ -1,5 +1,7 @@
 # Run RelayMap on Windows
 
+Choose **Mixed collection → Four-source example** for a local run across the device collector and three controller adapters. [The batch guide](../docs/batch.md) covers plan review, verification, credentials and recovery.
+
 Choose **Cisco access demo** and open **Cisco access** to see a reported port conflict. Select **Review 7 source rows** to trace the evidence. See the [access guide](../docs/campus-access.md) for model and syntax limits.
 
 After a local example, select **Last activity**. Choose **Review events** to find withheld steps. **Save HTML** exports the displayed state separately. The [activity guide](../docs/activity.md) also covers CLI progress and limits.
@@ -62,6 +64,6 @@ uv pip install --python $python pyinstaller==6.22.3
 .\dist\RelayMap\RelayMap-CLI.exe --check-desktop
 ```
 
-The spec takes public examples from `examples/demo`, `examples/lab`, `examples/controller`, `examples/dashboard`, `examples/routing`, `examples/accounts`, `examples/wireless`, `examples/identification`, `examples/switching`, `examples/vedge`, `examples/manager`, `examples/routeros`, `examples/catalyst`, `examples/xr`, `examples/route-limits` and `examples/campus-access`. Keep these folders free of private files. The unsigned executables share a runtime and 244 selected template resources. This build does not imply code signing, hardware qualification or validation on another Windows host.
+The spec takes public examples from `examples/demo`, `examples/lab`, `examples/controller`, `examples/dashboard`, `examples/routing`, `examples/accounts`, `examples/wireless`, `examples/identification`, `examples/switching`, `examples/vedge`, `examples/manager`, `examples/routeros`, `examples/catalyst`, `examples/xr`, `examples/route-limits`, `examples/campus-access` and `examples/batch`. Keep these folders free of private files. The unsigned executables share a runtime and 244 selected template resources. This build does not imply code signing, hardware qualification or validation on another Windows host.
 
 The source launcher can also run with `uv run --locked python -m relaymap.desktop` if the selected interpreter has Tk. The CLI works without Tk.

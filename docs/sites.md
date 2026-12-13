@@ -1,5 +1,7 @@
 # Collect and review separate sites
 
+For several collectors running on the same machine, [mixed collection](batch.md) can use local inventories, issued jobs and controller scopes. The combined inventory keeps each job's label as its scope.
+
 Use site jobs to coordinate direct collectors in separate management networks. Sites can reuse an address or device name. The normal per-inventory duplicate checks still apply. A site here is an operator label. No topology, shared credentials or connectivity between sites is inferred.
 
 IP Fabric describes [site separation](https://docs.ipfabric.io/main/IP_Fabric_Settings/Discovery_and_Snapshots/Discovery_Settings/site_separation/) and [duplicate-address discovery](https://docs.ipfabric.io/latest/IP_Fabric_Settings/Discovery_and_Snapshots/Discovery_Settings/discovery/duplicate_ips_discovery/). RelayMap uses its own explicit assignments, local receipts and file exchange. It runs no remote job service.

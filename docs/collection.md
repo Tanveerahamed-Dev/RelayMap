@@ -1,5 +1,7 @@
 # Collection engine
 
+[Mixed collection](batch.md) coordinates these independent pipelines within one local process. It validates source selections before dispatch and replays each eligible result before linking it into the combined inventory.
+
 Use the [offline source browser](command-sources.md) to check selected operations before collection. It maps a validated plan to the command and parser references. It cannot grant permission to send requests.
 
 This page describes the direct-device pipeline. The [Dashboard](meraki.md), [Cisco SD-WAN Manager](manager.md) and [Cisco Catalyst Center](catalyst-center.md) adapters each use a separate explicit scope, GET selection and receipt format. All four pipelines support offline review, verification and recovery.
