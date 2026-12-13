@@ -8,6 +8,7 @@ import hashlib
 import os
 from pathlib import Path
 
+from . import apic_contract as apic
 from . import catalyst_contract as catalyst
 from . import (
     collection_scope,
@@ -198,6 +199,17 @@ def _controller(document):
                 note += " of type vedge"
             add(profile, key, manager.PATHS[key], note)
         start = f"{len(scope.system_ips)} selected system IDs"
+    elif "controller" in document and "classes" in document:
+        scope = apic.parse_scope(document)
+        profile = apic.PROFILE
+        for key in scope.classes:
+            note = (
+                "Tenant list without child policies"
+                if key == "fvTenant"
+                else "One selected class, no automatic paging"
+            )
+            add(profile, key, apic.PATHS[key], note)
+        start = f"At most {len(scope.classes)} requests"
     elif "controller" in document:
         scope = catalyst.parse_scope(document)
         plan = catalyst.plan(scope)
@@ -257,19 +269,24 @@ def _batch(path):
             schedule = _devices(job.devices, job=job.assignment)
             devices += len(job.devices)
             rows = schedule["groups"]
-        elif job.kind == "manager_export":
+        elif job.kind in batch_plan.EXPORTS:
+            profile, fields = (
+                (apic.PROFILE, apic.FIELDS)
+                if job.kind == "apic_export"
+                else (manager.PROFILE, manager.PROPERTIES)
+            )
             steps = [
                 _step(
-                    [entry_id("controller", manager.PROFILE, key)],
+                    [entry_id("controller", profile, key)],
                     key,
                     "Saved export · " + key,
                     ["Table definition only. Its presence depends on the export."],
                 )
-                for key in manager.PROPERTIES
+                for key in fields
             ]
             rows = [
                 {
-                    "platform": manager.PROFILE,
+                    "platform": profile,
                     "start": "Local export · no GET",
                     "via": "File",
                     "adapter": None,
@@ -362,11 +379,16 @@ def check(plan, records):
                     ):
                         raise ValueError("source selector mismatch")
                 elif target.startswith("controller/"):
-                    if group.get("adapter_kind") == "manager_export":
+                    export_kinds = {
+                        "manager_export": (manager.PROFILE, manager.PROPERTIES),
+                        "apic_export": (apic.PROFILE, apic.FIELDS),
+                    }
+                    if group.get("adapter_kind") in export_kinds:
+                        profile, properties = export_kinds[group["adapter_kind"]]
                         if (
-                            p != manager.PROFILE
-                            or group["live"]
-                            or s["dataset"] not in manager.PROPERTIES
+                            p != profile
+                            or group["live"] is not False
+                            or s["dataset"] not in properties
                         ):
                             raise ValueError("invalid export-only selection")
                         expected = "Saved export · " + s["dataset"]

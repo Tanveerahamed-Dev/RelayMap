@@ -36,7 +36,7 @@ class CommandEvidence(Offline):
 
     def test_reference_coverage_and_separate_family_matches(self):
         fixed = self.data["fixed"]
-        self.assertEqual(len(self.records), 283)
+        self.assertEqual(len(self.records), 313)
         self.assertEqual(len(fixed), 239)
         self.assertEqual(
             sum(i["default"] for i in fixed), sum(map(len, DEFAULT_DATASETS.values()))
@@ -123,8 +123,18 @@ class CommandEvidence(Offline):
     def test_controller_paths_and_inert_transport_property_lists(self):
         rows = self.data["controller"]
         get = [r for r in rows if r["method"] == "GET"]
-        self.assertEqual(len(get), 26)
-        (export,) = [r for r in rows if r not in get]
+        self.assertEqual(len(get), 37)
+        self.assertEqual(len([r for r in get if r["profile"] != "cisco_apic"]), 26)
+        (export,) = [r for r in rows if r not in get and r["profile"] != "cisco_apic"]
+        from relaymap import apic_contract as apic
+
+        nested = [r for r in rows if r["profile"] == "cisco_apic" and r not in get]
+        self.assertEqual({r["dataset"] for r in nested}, set(apic.PARENT))
+        self.assertEqual(len(nested), 19)
+        self.assertTrue(all(r["path"] is None and r["method"] is None for r in nested))
+        self.assertEqual(
+            sum(len(r["fields"]) for r in rows if r["profile"] == "cisco_apic"), 82
+        )
         self.assertIsNone(export["path"])
         self.assertIsNone(export["method"])
         self.assertEqual(export["dataset"], HISTORY)

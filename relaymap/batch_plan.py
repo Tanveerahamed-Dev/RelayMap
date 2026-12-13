@@ -14,6 +14,7 @@ from pathlib import Path
 
 from . import (
     __version__,
+    apic_input,
     catalyst_input,
     collection_scope,
     manager_input,
@@ -22,6 +23,7 @@ from . import (
     scheduling,
     site_jobs,
 )
+from . import apic_contract as apic
 from . import catalyst_contract as center
 from . import manager_contract as manager
 from . import meraki_contract as dashboard
@@ -35,9 +37,19 @@ from .vendor_api import tls_context
 
 MAX_JOBS = 32
 MAX_BYTES = 64 << 20
-KINDS = ("devices", "toolkit", "dashboard", "manager", "manager_export", "catalyst")
+KINDS = (
+    "devices",
+    "toolkit",
+    "dashboard",
+    "manager",
+    "manager_export",
+    "catalyst",
+    "apic",
+    "apic_export",
+)
 DIRECT = ("devices", "toolkit")
-OFFLINE_ONLY = ("toolkit", "manager_export")
+EXPORTS = ("manager_export", "apic_export")
+OFFLINE_ONLY = ("toolkit", *EXPORTS)
 FORMAT = 1
 LABELS = {
     "devices": "Devices",
@@ -46,6 +58,8 @@ LABELS = {
     "manager": "SD-WAN Manager",
     "manager_export": "Manager export",
     "catalyst": "Catalyst Center",
+    "apic": "Cisco APIC",
+    "apic_export": "APIC export",
 }
 
 
@@ -222,7 +236,16 @@ def _controller(kind, raw, live, ca):
     authority = read_file(ca, 4 << 20) if ca else None
     if authority is not None:
         tls_context(authority)
-    if kind == "manager_export":
+    if kind == "apic":
+        scope = apic.parse_scope(raw)
+        if live:
+            apic.live_host(scope)
+        info = apic.review(scope)
+        mode = apic.LIVE if live else apic.FILES
+    elif kind == "apic_export":
+        scope = info = None
+        mode = apic.EXPORT
+    elif kind == "manager_export":
         scope = None
         info = None
         mode = manager_input.Export.mode
@@ -264,7 +287,7 @@ def _source(base, data):
     name = site_jobs.label(data.get("name"))
     _check(not live or kind not in OFFLINE_ONLY, "this source is offline only")
     permitted = {"type", "name", "live"}
-    if kind != "manager_export":
+    if kind not in EXPORTS:
         permitted.add("plan")
     if not live:
         permitted.add("files")
@@ -278,11 +301,9 @@ def _source(base, data):
         data.keys() <= permitted and None not in data.values(),
         "unsupported or empty source setting",
     )
-    spec = None if kind == "manager_export" else _local(base, data.get("plan"))
+    spec = None if kind in EXPORTS else _local(base, data.get("plan"))
     origin = (
-        None
-        if live
-        else _local(base, data.get("files"), folder=kind != "manager_export")
+        None if live else _local(base, data.get("files"), folder=kind not in EXPORTS)
     )
     pins = _local(base, data["known_hosts"]) if "known_hosts" in data else None
     ca = _local(base, data["ca_file"]) if "ca_file" in data else None
@@ -314,6 +335,8 @@ def _source(base, data):
         "input_reference": _digest_path(origin),
         **details,
     }
+    if kind == "apic_export":
+        record["export_sha256"] = sha(read_file(origin, apic.CAPTURE_LIMIT))
     if kind == "manager_export":
         record["export_sha256"] = sha(read_file(origin, manager.MAX_EXPORT))
     return Source(
@@ -599,6 +622,10 @@ def validate_record(doc):
             }
             kind = job["type"]
             live = job["live"]
+            if kind in ("apic", "apic_export"):
+                from . import APIC
+
+                _check(doc["collector"] in APIC, "APIC was unavailable in this version")
             _check(not live or kind not in OFFLINE_ONLY, "invalid live assignment")
             _check(
                 (
@@ -611,7 +638,7 @@ def validate_record(doc):
             _check(
                 (
                     _sha(job["configuration_sha256"])
-                    if kind != "manager_export"
+                    if kind not in EXPORTS
                     else job["configuration_sha256"] is None
                 ),
                 "invalid selection digest",
@@ -638,7 +665,7 @@ def validate_record(doc):
                     ),
                     "controller review changed",
                 )
-                if kind == "manager_export":
+                if kind in EXPORTS:
                     keys.add("export_sha256")
                     _check(_sha(job["export_sha256"]), "invalid export reference")
                 slots.append(1)
@@ -676,6 +703,14 @@ def _client(item, answer):
         return BoundNetwork(item.devices, answer, item.pins, 20, ca_file=item.ca)
     if item.kind in DIRECT:
         return Files(item.files, toolkit=item.kind == "toolkit")
+    if item.kind == "apic_export":
+        return apic_input.Export(item.files)
+    if item.kind == "apic":
+        return (
+            apic_input.Controller(item.scope, answer, ca_file=item.ca)
+            if item.live
+            else apic_input.Responses(item.files)
+        )
     if item.kind == "manager_export":
         return manager_input.Export(item.files)
     if item.kind == "dashboard":

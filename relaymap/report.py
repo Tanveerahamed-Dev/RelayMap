@@ -112,6 +112,9 @@ def _project(snapshot, checks):
         data["provider"]="sdwan_manager"
         data["manager"]={**snapshot["manager"],"selection":snapshot["scope"],
                          "view":manager_tables(snapshot,compact=True)}
+    if snapshot.get("provider") == "apic":
+        data.update(provider=snapshot["provider"], scope=snapshot["scope"],
+                    apic=snapshot["apic"], plan_sha256=snapshot["plan_sha256"])
     if snapshot.get("provider") == "catalyst_center":
         data.update(provider=snapshot["provider"], scope=snapshot["scope"],
                     catalyst=snapshot["catalyst"], plan_sha256=snapshot["plan_sha256"])
@@ -132,7 +135,7 @@ def _project(snapshot, checks):
                 result["routing_scope"]=decision(original["platform"],raw["dataset"],original["results"])
             if "controller" in data or "manager" in data:
                 result.update(_select(raw, "operation request source_rows"))
-            if "catalyst" in data:
+            if "catalyst" in data or "apic" in data:
                 result.update(_select(raw, "request source_rows digest_kind"))
             if raw.get("api"):
                 result["api"] = _select(raw["api"], "request_sha256 response_sha256")
@@ -310,7 +313,7 @@ def workspace(snapshot, baseline=None, *, checks=None, reference=None):
     if any("ssh_reads" in item for item in payload["runs"]):
         script += "\n"+_asset("ssh-reads.js")
         style += "\n"+_asset("ssh-reads.css")
-    if (any(item.get("provider") in ("catalyst_center", "sdwan_manager")
+    if (any(item.get("provider") in ("catalyst_center", "sdwan_manager", "apic")
             and item.get("collector") in CATALYST for item in snapshots)
             and not any(item.get("provider") == "meraki" for item in snapshots)):
         # The click must consult the selected provider at the time of the event.
@@ -387,6 +390,38 @@ def workspace(snapshot, baseline=None, *, checks=None, reference=None):
     if any("access" in item for item in payload["runs"]):
         script+="\n"+_asset("campus-access.js")
         style+="\n"+_asset("campus-access.css")
+    if any("apic" in item for item in payload["runs"]):
+        # Preserve existing report bytes whenever APIC is absent.
+        bindings = {
+            "'Login address',device.host]": "source.apic?'OOB management':'Login address',device.host]",
+            "'Session','@session')": "source.apic?'Identity':'Session','@session')",
+            "'Login or verified API result',session.authenticated": (
+                "source.apic?'Direct device login':'Login or verified API result',session.authenticated"),
+            "label(result.command),'command'": (
+                "source.apic?(aciSource(source)==='apic_export'?'Local export':"
+                "aciSource(source)==='apic_files'?'File reference · '+label(result.command):label(result.command)):"
+                "label(result.command),'command'"),
+            "if (result.api) panel.append(": (
+                "const aciHolder=source.apic?element('div',null,'aciTools'):null;\n"
+                "    if(aciHolder)panel.append(aciHolder);\n    if (result.api) panel.append("),
+            "grid(list,bar,fields.map(k=>col(k,k)),items);": (
+                "if(aciHolder)aciTrace(aciHolder,result,items,runIndex);\n"
+                "      grid(list,bar,fields.map(k=>col(k,k)),items);"),
+            "const items=r.evidence.slice(0,3).map(": (
+                "if(run.apic&&r.objects?.length)return button('Inspect →',()=>aciIssue({reason:r.detail,evidence:r.objects}));\n"
+                "      const items=r.evidence.slice(0,3).map("),
+        }
+        if not any("catalyst" in item for item in payload["runs"]):
+            bindings["panel.append(meta,element('code','SHA-256   '+"] = (
+                "panel.append(meta,element('code',(source.apic?'Projection SHA-256   ':'SHA-256   ')+")
+        if "function attachRawProof()" in script:
+            bindings["d.name!==name || !d.results.some"] = "snapshot.apic || d.name!==name || !d.results.some"
+        for old, new in bindings.items():
+            if script.count(old) != 1:
+                raise RuntimeError("unexpected APIC report template")
+            script = script.replace(old,new)
+        script += "\n"+_asset("apic.js")
+        style += "\n"+_asset("apic.css")
     if packed_size:
         initializer = "const payload = JSON.parse($('snapshot').textContent);"
         if script.count(initializer) != 1:

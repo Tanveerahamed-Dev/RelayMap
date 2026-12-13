@@ -25,6 +25,7 @@ Expect exit code 2 from the first two collections and 3 from the paired example.
 | Report | What to check |
 | --- | --- |
 | Route limits | Eleven accepted results and five skipped selections. There are four withheld full routes. The absent routing instance also blocks its summary. |
+| Cisco APIC | The [synthetic export](apic.md) creates one file receipt. Five nodes are visible, but three endpoints lack path observations. No session is opened. |
 | Catalyst Center | Ten clean request receipts. The [verified controller report](catalyst-center.md) has four review findings. Successful receipt does not resolve topology conflicts. |
 | Selective refresh | Choose **Run 2** and search for `retained`. Four earlier devices had no new session. The two refreshed devices supplied 19 accepted tables. |
 

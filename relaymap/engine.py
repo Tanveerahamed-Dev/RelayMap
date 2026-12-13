@@ -793,6 +793,9 @@ def recover(root: Path, out: Path):
         if original.get("provider")=="sdwan_manager":
             from .manager_capture import recover as recover_manager
             return recover_manager(root,original,out)
+        if original.get("provider") == "apic":
+            from .apic_capture import recover as recover_apic
+            return recover_apic(root, original, out)
         if original.get("provider") == "catalyst_center":
             from .catalyst_capture import recover as recover_catalyst
             return recover_catalyst(root, original, out)
@@ -844,6 +847,9 @@ def verify(root: Path, *, expected=None, check_report=True):
         elif plan.get("provider")=="sdwan_manager":
             from .manager_capture import replay as replay_manager
             replay = replay_manager(root,plan,snapshot["finished"])
+        elif plan.get("provider") == "apic":
+            from .apic_capture import replay as replay_apic
+            replay = replay_apic(root, plan, snapshot["finished"])
         elif plan.get("provider") == "catalyst_center":
             from .catalyst_capture import replay as replay_catalyst
             replay = replay_catalyst(root, plan, snapshot["finished"])

@@ -90,5 +90,6 @@ def connections(snapshot):
             "incomplete": legacy or snapshot["source"] == "recovery" or bool(previous(snapshot)) or
                           snapshot.get("manager",{}).get("incomplete",False) or
                           snapshot.get("catalyst", {}).get("incomplete", False) or
+                          snapshot.get("apic", {}).get("incomplete", False) or
                           snapshot.get("controller", {}).get("incomplete", False) or any(r["gaps"] for r in rows),
             "outcomes": dict(summary), "devices": rows}

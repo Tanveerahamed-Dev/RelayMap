@@ -8,6 +8,7 @@ import json
 from importlib.resources import files
 
 from . import __version__, route_limits, source_plan
+from . import apic_contract as apic
 from . import catalyst_contract as center
 from . import manager_contract as manager
 from . import meraki_contract as dashboard
@@ -18,7 +19,7 @@ from .inventory import API_PROFILES, PAGING
 from .storage import create_local_folder, local_folder, local_read
 from .vendor_api import ENDPOINTS
 
-INDEX_SHA256 = "514d6b2e78c98a6ad77e70aed62a4d6e32a41807115de4a4ea64b7dee9b2599c"
+INDEX_SHA256 = "76f113dd9208fd188a6fa7618fa5fea2fb6c9f9df94e5be0a68ab6e3a7761a0b"
 SECTIONS = ("fixed", "controller", "transport", "selection")
 RECEIPT = "source-receipt.json"
 
@@ -59,12 +60,17 @@ def _controllers(data):
     }
     live.update({(manager.PROFILE, k): v for k, v in manager.PATHS.items()})
     live.update({(center.PROFILE, k): v for k, v in center.PATHS.items()})
+    live.update({(apic.PROFILE, k): v for k, v in apic.PATHS.items()})
     exported = [r for r in data["controller"] if r["method"] is None]
     _require(
-        len(exported) == 1
-        and exported[0]["profile"] == manager.PROFILE
-        and exported[0]["dataset"] == manager.HISTORY
-        and exported[0]["path"] is None
+        len(exported) == len(apic.PARENT) + 1
+        and all(r["path"] is None for r in exported)
+        and {(r["profile"], r["dataset"]) for r in exported}
+        == {
+            (manager.PROFILE, manager.HISTORY),
+            *((apic.PROFILE, key) for key in apic.PARENT),
+        }
+        and len(data["controller"]) == len(live) + len(exported)
     )
     _require(
         live
@@ -93,6 +99,14 @@ def _controllers(data):
             _require(expected == r["fields"])
         elif r["profile"] == manager.PROFILE:
             _require([p[-1] for p in r["fields"]] == manager.PROPERTIES[key])
+        elif r["profile"] == apic.PROFILE:
+            path = [key, "attributes"]
+            while path[0] in apic.PARENT:
+                path = [apic.PARENT[path[0]], "children", *path]
+            _require(
+                r["fields"] == [["imdata", *path, f] for f in apic.FIELDS[key]]
+                and not r["query"]
+            )
         elif key in center.COUNT_KEYS:
             _require([p[-1] for p in r["fields"] if len(p) > 1] == center.FIELDS[key])
         elif key == "topology":

@@ -31,6 +31,7 @@ NAMES = {
     "meraki": "Meraki Dashboard",
     "sdwan_manager": "SD-WAN Manager",
     "catalyst_center": "Catalyst Center",
+    "apic": "Cisco APIC",
 }
 STAGES = {
     "begin": "Started",

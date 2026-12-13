@@ -14,6 +14,7 @@ from pathlib import Path
 from . import (
     activity,
     activity_window,
+    apic_desktop,
     batch_desktop,
     catalyst_desktop,
     collection_scope,
@@ -97,6 +98,7 @@ SWITCHING_DEMO = "VLAN evidence"
 SCOPE = "Collection scope"
 MANAGER = manager_desktop.NAME
 CATALYST = catalyst_desktop.NAME
+APIC = apic_desktop.NAME
 RECOVER = "Recover collection"
 MERAKI_DEMO, MERAKI_FILES, MERAKI_LIVE = "Meraki demo", "Dashboard files", "Live Dashboard"
 CONTROLLER_MODES = {MERAKI_DEMO, MERAKI_FILES, MERAKI_LIVE}
@@ -111,6 +113,7 @@ MODES = {
     ACCESS_DEMO: ("Follow five simulated access points to controller, DHCP and switch evidence. Two reported ports show conflicting states. No network access.", "Run example"),
     SOURCES: ("Find CLI commands, fields and API sources offline. Choose a plan to highlight its selections or leave it blank for the full catalog.", "Open source browser"),
     LIMIT_DEMO: ("Compare six IPv4 tables on IOS, NX-OS and IOS XR. Two meet their limits and four are held out. This example uses local files.", "Run example"),
+    APIC: ("Use Cisco’s synthetic ACI example to compare five endpoint records with their reported paths and three groups. No connection needed.", "Run example"),
     CATALYST: ("Open a simulated Catalyst Center inventory and check two supported links and one conflicting interface owner.", "Run example"),
     MANAGER: ("Read a local export or review a single Manager origin. Device system IPs are not login targets.", "Run example"),
     SCOPE: ("Review exclusions before loading credentials. The example filters six simulated devices offline.", "Run scope demo"),
@@ -282,6 +285,8 @@ def prepare(mode, config, source, destination, ca_file=None, resume=None, select
 
 
 def preview(plan):
+    if isinstance(plan, apic_desktop.Plan):
+        return apic_desktop.describe(plan)
     if isinstance(plan, catalyst_desktop.Plan):
         return catalyst_desktop.describe(plan)
     if isinstance(plan,manager_desktop.Plan):
@@ -501,6 +506,20 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
             events.put(("checking",None))
             comparison(out,verify_reference(out,*data,expected=receipt["receipt_sha256"]))
             return
+        if existing is None and (isinstance(plan, apic_desktop.Plan) or
+                                 plan is None and request[0] == APIC):
+            if stop.is_set():
+                raise InterruptedError
+            error = "Check the APIC selection, source and CA file. Example addresses are offline only."
+            if plan is None:
+                _, kind, config, source, destination, ca = request
+                plan = apic_desktop.prepare(kind, _output(destination), config, source, ca)
+                if plan.kind == apic_desktop.LIVE:
+                    events.put(("review", plan))
+                    return
+            error = "APIC stopped. Check the reviewed scope, CA file, output location and source."
+            apic_desktop.run(plan, credentials, stop, events)
+            existing = plan.output
         if existing is None and (isinstance(plan, catalyst_desktop.Plan) or
                                  plan is None and request[0] == CATALYST):
             if stop.is_set():
@@ -779,6 +798,9 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
         if "manager" in snapshot:
             data=snapshot["manager"]
             events.put(("manager_summary",(len(data["receipts"]),data["halt"],data["incomplete"])))
+        if "apic" in snapshot:
+            data = snapshot["apic"]
+            events.put(("apic_summary", (len(data["objects"]),len(data["review"]),data["halt"],data["incomplete"])))
         if "catalyst" in snapshot:
             data = snapshot["catalyst"]
             events.put(("catalyst_summary", (len(data["receipts"]), data["review"], data["halt"], data["incomplete"])))
@@ -796,8 +818,9 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
 
 
 def approve(root, plan):
-    controller = isinstance(plan, (ControllerPlan,manager_desktop.Plan,catalyst_desktop.Plan))
+    controller = isinstance(plan, (ControllerPlan,manager_desktop.Plan,catalyst_desktop.Plan,apic_desktop.Plan))
     catalyst = isinstance(plan, catalyst_desktop.Plan)
+    apic = isinstance(plan, apic_desktop.Plan)
     if not controller and plan.job:
         digest_text=simpledialog.askstring("Check site assignment",
             f"Site {plan.job.site} · Batch {plan.job.batch[:12]}\nEnter the job SHA-256 from the separately reviewed manifest.",
@@ -810,7 +833,8 @@ def approve(root, plan):
 
     class Review(simpledialog.Dialog):
         def body(self, frame):
-            heading = ("Cisco Catalyst Center    ·    Read-only HTTPS" if catalyst else
+            heading = ("Cisco APIC    ·    Read-only HTTPS" if apic else
+                       "Cisco Catalyst Center    ·    Read-only HTTPS" if catalyst else
                        "Cisco SD-WAN Manager    ·    Read-only HTTPS" if isinstance(plan,manager_desktop.Plan) else
                        f"{len(plan.scope.networks)} networks    ·    Cisco Meraki Dashboard" if controller else
                        f"{len(plan.devices)} listed devices    ·    Review connection limits")
@@ -827,7 +851,7 @@ def approve(root, plan):
             self.note.grid(row=2, columnspan=2, sticky="w", pady=10)
             self.secret = ttk.Entry(frame, show="*", exportselection=False)
             self.user = None if controller else ttk.Entry(frame)
-            token_label = "Access token" if catalyst else "Bearer token"
+            token_label = "APIC session cookie value" if apic else "Access token" if catalyst else "Bearer token"
             fields = ((token_label, self.secret),) if controller else (("Username", self.user), ("Password", self.secret))
             for i, (label, field) in enumerate(fields, 3):
                 ttk.Label(frame, text=label).grid(row=i, sticky="w")
@@ -845,7 +869,7 @@ def approve(root, plan):
         def validate(self):
             if (controller or self.user.get().strip()) and self.secret.get():
                 return True
-            text = "Enter the read-only access token." if controller else "Enter both a username and a password to connect."
+            text = "Enter an existing APIC session cookie value." if apic else "Enter the read-only access token." if controller else "Enter both a username and a password to connect."
             self.note.configure(text=text, foreground="#a23d14")
             return False
 
@@ -883,7 +907,7 @@ class Desktop:
                  bg=NAVY, padx=9).pack(anchor="w", pady=(0, 6))
         self.tabs = {}
         for label, actions in (("EXPLORE", (DEMO, LAB, ROUTING_DEMO, LIMIT_DEMO, ACCESS_DEMO, MERAKI_DEMO)), ("DEVICES", (BATCH,SOURCES,LIVE, RAW, TOOLKIT,SCOPE)),
-                               ("CONTROLLERS", (MERAKI_LIVE, MERAKI_FILES,MANAGER,CATALYST)),
+                               ("CONTROLLERS", (MERAKI_LIVE, MERAKI_FILES,MANAGER,CATALYST,APIC)),
                                ("ANALYZE", (HISTORY, ANALYZE, RECOVER))):
             tk.Label(rail, text=label, bg=NAVY, fg="#aec7d1", padx=10,
                      font=("Segoe UI", 8, "bold")).pack(anchor="w", pady=(9, 3))
@@ -954,6 +978,7 @@ class Desktop:
                                                          "scope", MERAKI_FILES,HISTORY,
                                                          "manager_scope","manager_file","manager_folder","manager_ca",
                                                          "catalyst_scope","catalyst_folder","catalyst_ca",
+                                                         "apic_scope","apic_file","apic_folder","apic_ca",
                                                            "ref_inventory","ref_files","site_plan","site_returns","source_plan",
                                                            "batch_plan","batch_folder","batch_parent","batch_digest","batch_approval")}
         self.values["out"].set(str(Path.home()))
@@ -982,6 +1007,11 @@ class Desktop:
                                           state="readonly",width=36)
         self.manager_picker.grid(row=3,column=1,columnspan=2,sticky="ew",pady=6)
         self.manager_picker.bind("<<ComboboxSelected>>",lambda _:self.select(MANAGER))
+        self.apic_kind = tk.StringVar(root, apic_desktop.DEMO)
+        self.apic_picker = ttk.Combobox(frame, textvariable=self.apic_kind, values=apic_desktop.KINDS,
+                                        state="readonly", width=36)
+        self.apic_picker.grid(row=3, column=1, columnspan=2, sticky="ew", pady=6)
+        self.apic_picker.bind("<<ComboboxSelected>>", lambda _: self.select(APIC))
         self.catalyst_kind = tk.StringVar(root, catalyst_desktop.DEMO)
         self.catalyst_picker = ttk.Combobox(frame, textvariable=self.catalyst_kind,
                                             values=catalyst_desktop.KINDS, state="readonly", width=36)
@@ -1120,6 +1150,8 @@ class Desktop:
                 self.source_input=("scope","Use selected Dashboard scope")
             elif last==MANAGER and self.manager_kind.get() in (manager_desktop.FOLDER,manager_desktop.LIVE):
                 self.source_input=("manager_scope","Use selected Manager scope")
+            elif last==APIC and self.apic_kind.get() in (apic_desktop.FILES, apic_desktop.LIVE):
+                self.source_input=("apic_scope","Use selected APIC scope")
             elif last==CATALYST and self.catalyst_kind.get()!=catalyst_desktop.DEMO:
                 self.source_input=("catalyst_scope","Use selected Catalyst scope")
             elif last!=SOURCES:
@@ -1200,6 +1232,8 @@ class Desktop:
             self.edit.configure(text="Build Manager plan…")
         elif mode == CATALYST:
             self.edit.configure(text="Build Catalyst plan…")
+        elif mode == APIC:
+            self.edit.configure(text="Build APIC plan…")
         for key, button in self.tabs.items():
             button.configure(bg="#1f5b5b" if key == mode else NAVY, fg="white" if key == mode else "#d7e8ef")
         self.headline.configure(text=mode)
@@ -1301,6 +1335,27 @@ class Desktop:
                 self.info.configure(text="Read saved JSON pages and counts. No token or network access is required.")
         else:
             self.catalyst_picker.grid_remove()
+        if mode == APIC:
+            self.manager_label.grid()
+            self.apic_picker.grid()
+            method = self.apic_kind.get()
+            live = method == apic_desktop.LIVE
+            files = method == apic_desktop.FILES
+            single = method == apic_desktop.FILE
+            entries = [(None,""),("apic_scope" if live or files else None,"APIC scope JSON"),
+                       ("apic_file" if single else "apic_folder" if files else "apic_ca" if live else None,
+                        "ACI export JSON" if single else "Responses" if files else "HTTPS CA (optional)"),
+                       (None,""),("out","Save under")]
+            if live:
+                self.action.configure(text="Review APIC plan")
+                self.status.configure(text="Ready for review")
+                self.info.configure(text="Review fixed GETs for one controller before entering an existing APIC session value. A class can include every visible object.")
+            elif single or files:
+                self.action.configure(text="Import offline")
+                self.info.configure(text="Read one saved export with nested policy or a folder of selected class responses. No network access.")
+            self.tip.configure(text="The tenant list GET has no policy children. Only the local export can match an endpoint path to group configuration.")
+        else:
+            self.apic_picker.grid_remove()
         if mode==SCOPE:
             self.scope_toggle.grid()
             example=self.scope_example.get()
@@ -1384,7 +1439,7 @@ class Desktop:
             label, entry, button = widgets
             label.configure(text=title)
             entry.configure(textvariable=self.values[key],
-                            state="normal" if key in {"ca", "before", "rules", "resume", "scope","manager_ca","catalyst_ca","batch_digest","batch_approval"} else "readonly")
+                            state="normal" if key in {"ca", "before", "rules", "resume", "scope","manager_ca","catalyst_ca","apic_ca","batch_digest","batch_approval"} else "readonly")
             button.configure(text="Clear files" if key=="ref_files" and self.ref_files else "Browse…",
                              command=lambda k=key: self.pick(k))
             if key=="source_plan" and self.values[key].get():
@@ -1407,6 +1462,15 @@ class Desktop:
                 self.values["source_plan"].set(str(path))
                 self.select(SOURCES)
                 self.status.configure(text="Inventory saved for offline review. No connection made.")
+            return
+        if self.mode == APIC:
+            path = apic_desktop.edit(self.root, self.values["apic_scope"].get())
+            if path:
+                self.values["apic_scope"].set(str(path))
+                if self.apic_kind.get() in (apic_desktop.DEMO,apic_desktop.FILE):
+                    self.apic_kind.set(apic_desktop.FILES)
+                self.select(APIC)
+                self.status.configure(text="APIC plan saved. No connection made.")
             return
         if self.mode == CATALYST:
             path = catalyst_desktop.edit(self.root, self.values["catalyst_scope"].get())
@@ -1456,7 +1520,7 @@ class Desktop:
             self.select(ANALYZE)
             return
         if key in ("inventory", LIVE, "ca", "rules", "scope","manager_scope","manager_file","manager_ca","ref_inventory","batch_plan",
-                   "catalyst_scope","catalyst_ca"):
+                   "catalyst_scope","catalyst_ca","apic_scope","apic_file","apic_ca"):
             path = filedialog.askopenfilename(parent=self.root)
         else:
             path = filedialog.askdirectory(parent=self.root, mustexist=True)
@@ -1607,9 +1671,11 @@ class Desktop:
         self.controller_summary = None
         self.manager_summary=None
         self.catalyst_summary = None
+        self.apic_summary = None
         self.ssh_attention=0
         self.manager_picker.configure(state="disabled")
         self.catalyst_picker.configure(state="disabled")
+        self.apic_picker.configure(state="disabled")
         self.comparison_picker.configure(state="disabled")
         self.batch_picker.configure(state="disabled")
         self.seed_button.configure(state="disabled")
@@ -1650,6 +1716,11 @@ class Desktop:
             if self.batch_kind.get()==batch_desktop.DEMO and existing is None:
                 self.batch_frames.clear()
                 self.activity_controls()
+        elif self.mode == APIC:
+            method = self.apic_kind.get()
+            key = "apic_file" if method == apic_desktop.FILE else "apic_folder"
+            request = (APIC, method, self.values["apic_scope"].get(), self.values[key].get(),
+                       self.values["out"].get(), self.values["apic_ca"].get())
         elif self.mode == CATALYST:
             request = (CATALYST, self.catalyst_kind.get(), self.values["catalyst_scope"].get(),
                        self.values["catalyst_folder"].get(), self.values["out"].get(), self.values["catalyst_ca"].get())
@@ -1817,6 +1888,13 @@ class Desktop:
             if kind=="manager_summary":
                 self.manager_summary=data
                 continue
+            if kind == "apic_progress":
+                if not self.stop.is_set():
+                    self.status.configure(text=f"{data[0]} processed\n{data[1]}")
+                continue
+            if kind == "apic_summary":
+                self.apic_summary = data
+                continue
             if kind == "catalyst_summary":
                 self.catalyst_summary = data
                 continue
@@ -1943,6 +2021,10 @@ class Desktop:
                     count,halt,incomplete=self.manager_summary
                     state="Stopped" if halt else "Partial coverage" if incomplete else "Evidence checked"
                     summary=f"{state}  ·  {count} receipts  ·  {gap}"
+                if self.apic_summary:
+                    count, issues, halt, incomplete = self.apic_summary
+                    state = "Stopped" if halt else "Review needed" if incomplete else "Evidence checked"
+                    summary = f"{state}  ·  {count} objects  ·  {issues} review items"
                 if self.catalyst_summary:
                     count, issues, halt, incomplete = self.catalyst_summary
                     state = "Stopped" if halt else "Review needed" if incomplete else "Evidence checked"
@@ -1968,6 +2050,7 @@ class Desktop:
         self.action.configure(text=MODES[self.mode][1], state="normal")
         self.manager_picker.configure(state="readonly")
         self.catalyst_picker.configure(state="readonly")
+        self.apic_picker.configure(state="readonly")
         self.comparison_picker.configure(state="readonly")
         self.batch_picker.configure(state="readonly")
         if self.mode==BATCH:
@@ -1983,6 +2066,8 @@ class Desktop:
             self.action.configure(text=SITE_ACTION[self.comparison_kind.get()])
         if self.mode==MANAGER and self.manager_kind.get()!=manager_desktop.DEMO:
             self.action.configure(text="Review Manager plan" if self.manager_kind.get()==manager_desktop.LIVE else "Import offline")
+        if self.mode == APIC and self.apic_kind.get() != apic_desktop.DEMO:
+            self.action.configure(text="Review APIC plan" if self.apic_kind.get()==apic_desktop.LIVE else "Import offline")
         if self.mode == CATALYST and self.catalyst_kind.get() != catalyst_desktop.DEMO:
             self.action.configure(text="Review Catalyst plan" if self.catalyst_kind.get()==catalyst_desktop.LIVE else "Import offline")
         if self.mode==ROUTING_DEMO and self.vedge_example.get():

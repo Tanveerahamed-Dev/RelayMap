@@ -21,6 +21,7 @@ import yaml
 from textfsm import clitable
 
 from relaymap import access_tables, route_limits, scopes, tree_scopes, vedge_tables
+from relaymap import apic_contract as apic
 from relaymap import catalyst_contract as center
 from relaymap import manager_contract as manager
 from relaymap import meraki_contract as dashboard
@@ -460,6 +461,42 @@ def controllers():
             }
         )
     assert len(items) == 27 and sum(i["method"] == "GET" for i in items) == 26
+    for key, properties in apic.FIELDS.items():
+        path = apic.PATHS.get(key)
+        (line,) = [
+            s
+            for s in guide("apic").splitlines()
+            if s.startswith("| " + chr(96) + key + chr(96) + " |")
+        ]
+        assert line.split("|")[2].strip().strip(chr(96)) == (path or apic.PARENT[key])
+        assert [
+            v.strip().strip(chr(96)) for v in line.split("|")[3].split(",")
+        ] == properties
+        links = named("apic", "synthetic ACI example", "REST API guide")
+        if path:
+            links += named("apic", "request construction")
+            links += (
+                named("apic", "tenant list request")
+                if key == "fvTenant"
+                else named("apic", "class reader", "class selection")
+            )
+        prefix = [key, "attributes"]
+        owner = key
+        while owner in apic.PARENT:
+            owner = apic.PARENT[owner]
+            prefix = [owner, "children", *prefix]
+        items.append(
+            {
+                "profile": apic.PROFILE,
+                "dataset": key,
+                "method": "GET" if path else None,
+                "path": path,
+                "references": links,
+                "query": [],
+                "fields": [["imdata", *prefix, attr] for attr in properties],
+            }
+        )
+    assert len(items) == 57 and sum(i["method"] == "GET" for i in items) == 37
     assert len({(i["profile"], i["dataset"]) for i in items}) == len(items)
     return items
 
@@ -693,7 +730,7 @@ def main():
         "187 exact CLI matches in the corresponding 8.2.0 family pages. 52 without an exact match."
     )
     print(
-        "26 GETs, one export-only table, two POST transports, four session settings and eleven selector examples."
+        "37 GETs, 20 export-only selections, two POST transports, four session settings and eleven selector examples."
     )
     print(sha(raw), len(raw), "bytes")
 

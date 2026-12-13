@@ -26,6 +26,11 @@ OPERATORS = {"equals", "not_equals", "contains", "one_of", "at_least", "at_most"
 def columns(platform, dataset):
     if route_limits.special(platform,dataset):
         return route_limits.columns(platform,dataset)
+    if platform == "cisco_apic":
+        from . import apic_contract
+        if dataset not in apic_contract.DATASETS:
+            raise ValueError("unknown APIC node dataset")
+        return tuple(apic_contract.FIELDS[apic_contract.DATASETS[dataset]])
     if platform == "cisco_catalyst_center":
         if dataset not in ("devices", "interfaces", "catalyst_links"):
             raise ValueError("unknown Catalyst Center dataset")
@@ -204,7 +209,11 @@ def assurance(snapshot, facts=None, *, wireless=None):
             issues.append({"check": "bgp_transitional_state", "devices": [peer["device"]],
                            "subject": peer["peer"], "detail": peer["state"], "evidence": [_ref(peer)]})
     # Controller link assertions are not direct discovery advertisements.
-    if "catalyst" in snapshot:
+    if "apic" in snapshot:
+        from .apic_model import review
+        issues.extend(review(snapshot))
+        pairs = []
+    elif "catalyst" in snapshot:
         from .catalyst_model import review
         issues.extend(review(snapshot))
         pairs = []

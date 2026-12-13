@@ -12,6 +12,7 @@ from pathlib import Path
 
 from . import (
     activity,
+    apic_capture,
     catalyst_capture,
     collection_scope,
     manager_capture,
@@ -60,6 +61,15 @@ def _capture(entry, source, path, stop):
             site_job=entry.assignment,
         )
     code = entry.kind
+    if code in ("apic", "apic_export"):
+        expected = (
+            entry.record["operations"]["plan_sha256"]
+            if code == "apic"
+            else apic_capture.EXPORT_PLAN
+        )
+        return apic_capture.collect(
+            entry.scope, source, path, stop=stop, expected=expected
+        )
     if code == "catalyst":
         expected = entry.record["operations"]["plan_sha256"]
         return catalyst_capture.collect(
@@ -259,11 +269,20 @@ def _scope(job, snap):
         "manager": "sdwan_manager",
         "manager_export": "sdwan_manager",
         "catalyst": "catalyst_center",
+        "apic": "apic",
+        "apic_export": "apic",
     }[kind]
     if snap.get("provider") != provider or encoded(snap["scope"]) != encoded(
         job["scope"]
     ):
         return False
+    if kind == "apic_export":
+        receipts = snap["apic"]["receipts"]
+        if len(receipts) != 1 or receipts[0]["input_sha256"] not in (
+            None,
+            job["export_sha256"],
+        ):
+            return False
     if kind == "manager_export":
         receipts = snap["manager"]["receipts"]
         if len(receipts) != 1:
@@ -274,7 +293,10 @@ def _scope(job, snap):
             and reply["response_sha256"] != job["export_sha256"]
         ):
             return False
-    if kind == "catalyst" and snap["plan_sha256"] != job["operations"]["plan_sha256"]:
+    if (
+        kind in ("apic", "catalyst")
+        and snap["plan_sha256"] != job["operations"]["plan_sha256"]
+    ):
         return False
     if kind != "dashboard":
         controls = {"ca_sha256": job["ca_sha256"], "timeout": 20} if job["live"] else {}
@@ -308,6 +330,8 @@ def _facts(snap):
         reviewed = observations(snap, compact=True)
         finding_groups["manager"] = reviewed["counts"]["review"]
         incomplete = incomplete or reviewed["limited"]
+    elif provider == "apic":
+        receipts = snap["apic"]["receipts"]
     elif provider == "catalyst_center":
         receipts = snap["catalyst"]["receipts"]
     if direct:
@@ -328,7 +352,12 @@ def _facts(snap):
         "table_records": len(tasks),
         "parsed": usable,
         "receipts": len(receipts),
-        "stored_replies": sum(bool(r.get("response_sha256")) for r in receipts),
+        "stored_replies": sum(
+            bool(
+                r.get("projection_sha256" if provider == "apic" else "response_sha256")
+            )
+            for r in receipts
+        ),
         "attempts": sessions["attempted"] if direct else None,
         "authenticated": sessions["authenticated"] if direct else None,
         "findings": issues,
@@ -644,10 +673,10 @@ def recover(folder, out, *, plan_digest):
     if not plan_digest:
         raise ValueError("a reviewed batch plan digest is required for recovery")
     plan, _ = _review(root, plan_digest)
-    target=plans.destination(out)
+    target = plans.destination(out)
     if Path(os.path.normpath(target)).is_relative_to(Path(os.path.normpath(root))):
         raise ValueError("choose a recovery folder outside the original batch")
-    _launch(root,plan_digest)
+    _launch(root, plan_digest)
     new = create_local_folder(target)
     site_jobs._write(new / PLAN, encoded(plan))
     return _gather(root, new, dispatch=None, write=True, plan_digest=plan_digest)

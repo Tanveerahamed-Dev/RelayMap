@@ -229,6 +229,8 @@ def _parser():
             task.add_argument("--expected",help="separately retained history digest")
         if name=="trace":
             task.add_argument("query")
+    from .apic_cli import configure as configure_apic
+    configure_apic(sub)
     from .catalyst_cli import configure
     configure(sub)
     from .manager_analysis import TABLES as MANAGER_TABLES
@@ -460,6 +462,9 @@ def _summary(path, snapshot):
                     selected_devices=current["current_devices"],selected_datasets=current["requested"],
                     selected_parsed=current["parsed"])
     controller = snapshot.get("controller", {})
+    if "apic" in snapshot:
+        from .apic_model import summary
+        info.update(summary(snapshot))
     if "catalyst" in snapshot:
         from .catalyst_model import summary
         info.update(summary(snapshot))
@@ -477,6 +482,7 @@ def _summary(path, snapshot):
     _print(info)
     return 0 if (ok == len(results) and snapshot["source"] != "recovery" and
                  not controller.get("incomplete") and not snapshot.get("manager",{}).get("incomplete")
+                 and not snapshot.get("apic", {}).get("incomplete")
                  and not snapshot.get("catalyst", {}).get("incomplete")
                  and not previous(snapshot)) else 2
 
@@ -777,6 +783,9 @@ def _execute(args):
             report["sources_replayed"]=args.source is not None
         _print(report)
         return 2 if report.get("issues") or report.get("matches")==0 else 0
+    if args.action == "apic":
+        from .apic_cli import execute
+        return execute(args, _print, _summary)
     if args.action == "catalyst":
         from .catalyst_cli import execute
         return execute(args, _print, _summary)
@@ -845,13 +854,13 @@ def _execute(args):
         if result["summary"].get("fail"):
             return 3
         return 2 if (result["summary"].get("unknown") or result["source"] == "recovery"
-                     or any(snap.get(k, {}).get("incomplete") for k in ("controller", "catalyst", "manager"))) else 0
+                     or any(snap.get(k, {}).get("incomplete") for k in ("controller", "catalyst", "manager", "apic"))) else 0
     if args.action == "assurance":
         snap = verify(args.snapshot)
         result = assurance(snap)
         _print(result)
         return 2 if (result["gaps"] or result["review"] or result["source"] == "recovery"
-                     or any(snap.get(k, {}).get("incomplete") for k in ("controller", "catalyst", "manager"))) else 0
+                     or any(snap.get(k, {}).get("incomplete") for k in ("controller", "catalyst", "manager", "apic"))) else 0
     if args.action == "inventory":
         snap = verify(args.snapshot)
         facts = inventory_facts(snap)

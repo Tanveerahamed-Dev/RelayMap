@@ -32,6 +32,8 @@ def _multiset(result, without):
 
 
 def _binding(device):
+    if device.get("transport") == "apic":
+        return ("apic", device["apic_origin"], device["name"], device["platform"])
     if device.get("transport") == "catalyst":
         return ("catalyst", device["catalyst_origin"], device["name"], device["platform"])
     if device.get("transport")=="manager":
@@ -42,6 +44,8 @@ def _binding(device):
 
 
 def _index(snapshot):
+    if snapshot.get("provider") == "apic":
+        return {("apic", d["name"]): d for d in snapshot["devices"]}
     if snapshot.get("provider") == "catalyst_center":
         return {("catalyst", d["name"]): d for d in snapshot["devices"]}
     if snapshot.get("provider")=="sdwan_manager":
@@ -83,7 +87,7 @@ def changes(before, after):
     inventory, comparisons = [], []
     retained=retained_names(after)
     limited=any(s.get("controller",{}).get("incomplete") for s in (before,after))
-    if any(s.get(key, {}).get("incomplete") for s in (before, after) for key in ("manager", "catalyst")):
+    if any(s.get(key, {}).get("incomplete") for s in (before, after) for key in ("manager", "catalyst", "apic")):
         limited=True
     for address in sorted(old.keys() | new.keys()):
         first, second = old.get(address), new.get(address)

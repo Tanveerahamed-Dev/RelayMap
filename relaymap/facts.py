@@ -134,8 +134,15 @@ def _serials(value):
 def identity(device):
     names, versions, models, serials, evidence = [], [], [], [], []
     profile = device["platform"]
-    for row, ref in observed(device, "version", "hostname", "inventory", "assigned","system","devices"):
-        if profile == "cisco_catalyst_center" and ref["dataset"] == "devices":
+    for row, ref in observed(device, "version", "hostname", "inventory", "assigned","system","devices","systems"):
+        if profile == "cisco_apic":
+            names.extend(_strings(row.get("name")))
+            if ref["dataset"] == "devices":
+                models.extend(_strings(row.get("model")))
+                serials.extend(_serials(row.get("serial")))
+            if ref["dataset"] == "systems":
+                versions.extend(_strings(row.get("version")))
+        elif profile == "cisco_catalyst_center" and ref["dataset"] == "devices":
             names.extend(_strings(row.get("hostname")))
             versions.extend(_strings(row.get("softwareVersion")))
             models.extend(_strings(row.get("platformId")))
@@ -169,7 +176,7 @@ def identity(device):
         else:
             continue
         evidence.append(ref)
-    controller = profile in (PROFILE, "cisco_sdwan_manager", "cisco_catalyst_center")
+    controller = profile in (PROFILE, "cisco_sdwan_manager", "cisco_catalyst_center", "cisco_apic")
     return {"device": device["name"], "login_ip": None if controller else device["host"], "platform": profile,
             "reported_names": _distinct(names), "software": _distinct(versions),
             "models": _distinct(models), "serials": _distinct(serials), "evidence": evidence}
@@ -356,6 +363,15 @@ def inventory_facts(snapshot):
                           "vrf":None, "mtu":None, "addresses":[]})
     ips = list(addresses(ports))
     for d in devices:
+        if d["platform"] == "cisco_apic":
+            from .apic_model import observed_ip
+            for row, ref in observed(d, "systems"):
+                for field in ("oobMgmtAddr", "address"):
+                    value = observed_ip(row.get(field))
+                    if value:
+                        address = _address(value, {})
+                        ips.append({**ref, **address, "interface": None, "vrf": None, "field": field})
+            continue
         if d["platform"] == "cisco_catalyst_center":
             for row, ref in observed(d, "devices"):
                 for value in _strings(row.get("managementIpAddress")):

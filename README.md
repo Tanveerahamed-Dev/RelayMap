@@ -2,11 +2,13 @@
 
 Collect read-only network evidence from a reviewed inventory. Open an offline report, trace a result to the original response and compare snapshots without reconnecting.
 
-[Run four sources together](docs/batch.md) · [Try the campus example](#try-the-offline-campus) · [Build for Windows](windows/README.md) · [Choose a profile](#choose-a-collection-profile) · [Collect over SSH](#collect-over-ssh) · [Find a workflow](#examples-by-workflow)
+[Try ACI](docs/apic.md) · [Run four sources together](docs/batch.md) · [Try the campus example](#try-the-offline-campus) · [Build for Windows](windows/README.md) · [Choose a profile](#choose-a-collection-profile) · [Collect over SSH](#collect-over-ssh) · [Find a workflow](#examples-by-workflow)
 
 **Status** — Independent implementation. Tested with local SSH and TLS simulators and pinned public parser fixtures. Physical-device compatibility, production scale and full IP Fabric parity remain unverified. The offline demo needs no appliance, credentials or production data.
 
-**New in 0.29** — [Review and run mixed collections](docs/batch.md). Combine independent CLI, Dashboard, SD-WAN Manager and Catalyst Center jobs with bounded concurrency. Open **Mixed collection → Four-source example** to replay all four locally.
+**New in 0.30** — [Inspect Cisco ACI through APIC](docs/apic.md). Open **Cisco APIC → Cisco DevNet example** to trace an endpoint to a group, path and original objects. Eleven fixed GETs cover selected classes. Nested tenant policies require a local export.
+
+[Review and run mixed collections](docs/batch.md). Combine independent CLI, Dashboard, SD-WAN Manager, Catalyst Center and APIC jobs with bounded concurrency. Open **Mixed collection → Four-source example** to replay device, Dashboard, Manager and Catalyst Center inputs locally.
 
 [Compare Cisco AP and switch observations](docs/campus-access.md). Five opt-in CLI choices add controller APs, AP neighbors, DHCP snooping bindings and disabled ports. The example shows a connected port that is also reported disabled.
 
@@ -51,11 +53,11 @@ In this example, replay and both lookups return 2. The IP lookup finds one ARP o
 | Input | Where to start |
 | --- | --- |
 | Direct devices | [Prepare an inventory](docs/operator.md), [choose read-only commands](docs/catalog.md) and review [SSH settings](docs/sessions.md) or [NX-API and eAPI](docs/vendor-api.md). |
-| Controllers | Review one [Cisco Catalyst Center](docs/catalyst-center.md), [SD-WAN Manager](docs/manager.md) or [Meraki Dashboard](docs/meraki.md) selection. Start with the file examples. |
+| Controllers | Review one [Cisco APIC](docs/apic.md), [Cisco Catalyst Center](docs/catalyst-center.md), [SD-WAN Manager](docs/manager.md) or [Meraki Dashboard](docs/meraki.md) selection. Start with the file examples. |
 | Saved responses | [Import indexed Cisco toolkit captures](docs/toolkit.md), read local response files or [compare IP Fabric exports](docs/reference.md). |
 | Independent sites | [Issue a site plan](docs/sites.md) or combine named snapshots. Reused addresses stay separate. |
 
-The collector supports 239 fixed platform and dataset combinations across 22 device profiles, [named VRF routes](docs/routing-scopes.md) on four profiles, 16 [Meraki Dashboard GET operations](docs/meraki.md), five [Cisco SD-WAN Manager GET operations](docs/manager.md) and five [Cisco Catalyst Center GET operations](docs/catalyst-center.md).
+The collector supports 239 fixed platform and dataset combinations across 22 device profiles, [named VRF routes](docs/routing-scopes.md) on four profiles, 16 [Meraki Dashboard GET operations](docs/meraki.md), five [Cisco SD-WAN Manager GET operations](docs/manager.md), five [Cisco Catalyst Center GET operations](docs/catalyst-center.md) and 11 [Cisco APIC GET operations](docs/apic.md).
 
 [Review history](docs/history.md) · [Refresh selected devices](docs/refresh.md) · [Assign account groups](docs/accounts.md) · [Follow discovery](docs/discovery.md) · [Recover interrupted work](docs/recovery.md) · [Inspect large tables](docs/large-tables.md)
 
@@ -143,6 +145,9 @@ Review the [base command references](docs/catalog.md), [extended commands and de
 | Inspect [local trust and account assignments](docs/accounts.md) without a connection | `preflight INVENTORY --known-hosts FILE` |
 | Review a [selective refresh](docs/refresh.md) without connecting | `plan INVENTORY --refresh-from BASE --select DEVICE` |
 | Check device origins and the immediate parent | `freshness RUN --parent BASE` |
+| Review Cisco APIC classes | `apic plan SCOPE_JSON` |
+| Inspect APIC coverage or original object references | `apic evidence RUN --table coverage` or `apic evidence RUN --object NUMBER` |
+| Recheck an APIC input file | `apic check-input RUN REQUEST_NUMBER FILE --expected SHA256` |
 | Review a Catalyst Center selection | `catalyst plan SCOPE_JSON` |
 | Inspect one Catalyst Center response | `catalyst evidence RUN --request NUMBER [--expected SHA256]` |
 | Preview SD-WAN Manager GET operations | `manager plan SCOPE_JSON` |
@@ -183,7 +188,7 @@ Use a new output directory for each run. A plain import reads `FOLDER/<device na
 
 The raw response files, parsed values and generated HTML can contain sensitive network details. Restrict access to the output folder. RelayMap does not encrypt files at rest. The report embeds parsed data and hashes. Raw device text stays out of the HTML. Choose a matching local file to verify its SHA-256 before viewing a bounded preview.
 
-Device reports use a local plan, per-device journals, raw response bodies and SHA-256 digests. Dashboard runs retain selected native fields, request records and separate input and projection hashes. Replay checks the applicable version and parsing contract. Older snapshots verify only when their replay and stored report still match exactly. Controller responses may include additional devices and unprojected fields. Retain the reported snapshot digest separately when custody matters. Adjacent checksums alone cannot establish authenticity. Recovered journals lack a verified original seal.
+Device reports use a local plan, per-device journals, raw response bodies and SHA-256 digests. Dashboard and APIC runs retain selected native fields, request records and separate input and projection hashes. Replay checks the applicable version and parsing contract. Older snapshots verify only when their replay and stored report still match exactly. Controller responses may include additional devices and unprojected fields. Retain the reported snapshot digest separately when custody matters. Adjacent checksums alone cannot establish authenticity. Recovered journals lack a verified original seal.
 
 Comparison preserves duplicate rows and flags changed identity bindings and missing evidence separately. Volatile values such as ages and uptimes can appear as changes. A longest-prefix result describes captured routing information. It cannot prove packet delivery. A neighbor report describes one direction of observation.
 
@@ -203,7 +208,7 @@ The examples below run locally. Each link opens a worked sequence and its expect
 | Follow a collection | [Inspect active positions, display progress on the CLI and save an offline activity report](docs/activity.md) |
 | Limit route downloads | [Check routing table limits](#check-routing-table-limits) · [Review summary evidence](docs/route-limits.md) |
 | Prepare a collection | [Review collection scope](#review-collection-scope) · [Inspect automatic profile decisions](#inspect-automatic-profile-decisions) · [Control collection load](#control-collection-load) |
-| Verify a source | [Inspect a Catalyst Center link](#inspect-a-catalyst-center-link) · [Review a Manager export](#review-a-manager-export) · [Try the Dashboard collector](#try-the-dashboard-collector) |
+| Verify a source | [Trace an ACI endpoint](#trace-an-aci-endpoint) · [Inspect a Catalyst Center link](#inspect-a-catalyst-center-link) · [Review a Manager export](#review-a-manager-export) · [Try the Dashboard collector](#try-the-dashboard-collector) |
 | Understand a device session | [Check a slow SSH response](#check-a-slow-ssh-response) · [Check discovery decisions](#check-discovery-decisions) · [Review separate sites](#review-separate-sites) |
 | Investigate IOS XR routing | [Compare XR routing instances](#compare-xr-routing-instances) · [Trace a named route](docs/routing-scopes.md) |
 | Review endpoint and path evidence | [Collect only the VLANs you select](#collect-only-the-vlans-you-select) · [Trace two VLANs across the same switches](#trace-two-vlans-across-the-same-switches) · [Try the routing demo](#try-the-routing-demo) |
@@ -234,6 +239,18 @@ uv run --locked relaymap route runs/xr metro-01 203.0.113.77 --vrf blue
 ```
 
 Expect 15 accepted selections of 17 and two gaps. The [XR guide](docs/ios-xr.md) covers source references, role changes, limitations and live review.
+
+### Trace an ACI endpoint
+
+Use **Cisco APIC → Cisco DevNet example** or run the following offline.
+
+```powershell
+$aci = uv run --locked relaymap apic demo --out runs/aci | ConvertFrom-Json
+uv run --locked relaymap apic evidence runs/aci --table endpoints --expected $aci.sha256
+Invoke-Item -LiteralPath .\runs\aci\report.html
+```
+
+Select the first endpoint to review its ten supporting objects. Two reported paths match a configured binding and explicit pair. The other three paths are unknown, so both CLI commands return 2. [The APIC guide](docs/apic.md) covers original file checks, archived class replies and the separate limits of a live selection.
 
 ### Inspect a Catalyst Center link
 

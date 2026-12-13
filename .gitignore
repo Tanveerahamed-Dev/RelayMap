@@ -54,6 +54,7 @@ inventory*.json
 **/batch.sha256
 **/journal/
 **/requests/
+**/projections/
 **/responses/
 !examples/**/responses/
 **/scope.json
@@ -61,6 +62,7 @@ inventory*.json
 !examples/dashboard/scope.json
 !examples/manager/scope.json
 !examples/catalyst/scope.json
+!examples/apic/scope.json
 **/tables/
 **/changes.json
 **/workspace.json

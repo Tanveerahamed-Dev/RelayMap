@@ -1,0 +1,17 @@
+{
+  "controller": "192.0.2.11",
+  "port": 443,
+  "classes": [
+    "fabricNode",
+    "fabricNodeIdentP",
+    "topSystem",
+    "lldpAdjEp",
+    "fabricExplicitGEp",
+    "fabricNodePEp",
+    "vpcDom",
+    "fvTenant",
+    "fvCEp",
+    "fvIp",
+    "fvRsCEpToPathEp"
+  ]
+}

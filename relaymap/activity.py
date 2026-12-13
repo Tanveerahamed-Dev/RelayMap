@@ -42,12 +42,15 @@ MEDIA = frozenset(
         "manager_export",
         "meraki_https",
         "meraki_files",
+        "apic_https",
+        "apic_files",
+        "apic_export",
         "catalyst_https",
         "catalyst_files",
     )
 )
 DELIVERY = frozenset(("sent", "not_sent", "uncertain", "offline"))
-PROVIDERS = ("devices", "meraki", "sdwan_manager", "catalyst_center")
+PROVIDERS = ("devices", "meraki", "sdwan_manager", "catalyst_center", "apic")
 
 
 @dataclass(frozen=True, slots=True)
@@ -144,7 +147,12 @@ def best_effort(method):
 
 class Board:
     def __init__(self):
-        from . import catalyst_contract, manager_contract, meraki_contract
+        from . import (
+            apic_contract,
+            catalyst_contract,
+            manager_contract,
+            meraki_contract,
+        )
         from .catalog import COMMANDS
 
         self.profiles = frozenset((*COMMANDS, "auto"))
@@ -155,6 +163,7 @@ class Board:
             ),
             "meraki": frozenset(meraki_contract.PATHS),
             "catalyst_center": frozenset(catalyst_contract.PATHS),
+            "apic": frozenset((*apic_contract.PATHS, "export")),
             "sdwan_manager": frozenset((*manager_contract.PATHS, "export")),
         }
         self.lock = threading.Lock()

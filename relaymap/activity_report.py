@@ -83,6 +83,7 @@ def execute(args, command):
     }
     operation = getattr(args, "operation", None)
     demo = operation == "demo" and args.action in {
+        "apic",
         "catalyst",
         "meraki",
         "manager",
@@ -92,7 +93,7 @@ def execute(args, command):
         "xr",
         "routeros",
     }
-    controller = args.action in {"meraki", "manager", "catalyst"} and operation in (
+    controller = args.action in {"meraki", "manager", "catalyst", "apic"} and operation in (
         "import",
         "import-export",
         "collect",

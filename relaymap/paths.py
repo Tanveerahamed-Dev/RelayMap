@@ -43,6 +43,9 @@ def adjacency(snapshot, source, target, *, one_sided=False):
     if snapshot.get("provider") == "catalyst_center":
         result["scope"] = ("Reported Catalyst Center associations only. Direct neighbor reports, "
                            "current forwarding and packet delivery are unknown.")
+    if snapshot.get("provider") == "apic":
+        return {**result, "scope": "APIC reports include descriptions only. A direct port pair is unknown.",
+                "status": "no_observed_chain", "devices": [], "hops": []}
     if target not in predecessors:
         return {**result, "status": "no_observed_chain", "devices": [], "hops": []}
     chain, hops = [target], []

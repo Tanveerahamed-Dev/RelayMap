@@ -104,6 +104,10 @@ def execute(args, printer, ask_accounts):
                     return ask_accounts(job.devices, ())
                 with warnings.catch_warnings():
                     warnings.simplefilter("error", getpass.GetPassWarning)
+                    if job.kind == "apic":
+                        return getpass.getpass(
+                            "Existing APIC session cookie value (hidden) "
+                        )
                     return getpass.getpass("Read-only controller token (hidden): ")
 
             result = batch.collect(

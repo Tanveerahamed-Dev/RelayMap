@@ -85,6 +85,15 @@ def job_status(root):
         return {"state":"preparing","id":plan["id"],"source":plan["source"],"incomplete":True,
                 "scope":"The retained copy has no committed plan. No collection session is authorized yet."}
     metadata = read_json(root / "plan.json", 8 << 20)
+    if metadata.get("provider") == "apic":
+        from .apic_capture import count, validate
+        from .apic_model import summary
+        validate(metadata)
+        if not (root / "snapshot.sha256").exists(follow_symlinks=False):
+            return {"state": "unsealed", "committed_requests": count(root),
+                    "scope": "Unverified APIC receipt count. No network call made."}
+        snapshot = verify(root)
+        return {"state": "verified", "id": snapshot["id"], "source": snapshot["source"], **summary(snapshot)}
     if metadata.get("provider") == "catalyst_center":
         from .catalyst_capture import count, validate
         validate(metadata)
@@ -166,6 +175,8 @@ def inspect_result(root, name, key, *, offset=0, limit=100, raw_out=None):
         if result is None:
             raise ValueError("dataset was not requested on this device")
         if raw_out is not None:
+            if snap.get("provider") == "apic":
+                raise ValueError("APIC retains selected properties only. See source_rows and projections.")
             if snap.get("provider") == "catalyst_center":
                 raise ValueError("Catalyst Center pages are stored in responses. Check source_rows.")
             if snap.get("provider") == "meraki":
@@ -187,12 +198,12 @@ def inspect_result(root, name, key, *, offset=0, limit=100, raw_out=None):
         routing_limit = for_result(snap, device, key)
         return {"snapshot": snap["id"], "device": name,
                 **({"route_limit":routing_limit} if routing_limit else {}),
-                **({"source_rows": result["source_rows"][offset:end]} if "catalyst" in snap else {}),
+                **({"source_rows": result["source_rows"][offset:end]} if ("catalyst" in snap or "apic" in snap) else {}),
                 **({"vlan_selection":tree_scope} if tree_scope else {}),
                 **({"prior_origin":prior_origin(snap,index)} if "refresh" in snap else {}),
                 **({"routing_scope":routing_scope} if routing_scope else {}),
                 **{k: v for k, v in result.items()
-                   if k != "rows" and not (k == "source_rows" and "catalyst" in snap)},
+                   if k != "rows" and not (k == "source_rows" and ("catalyst" in snap or "apic" in snap))},
                 "total": total, "offset": offset, "next_offset": end if end < total else None,
                 "rows": result["rows"][offset:end]}
     raise ValueError("unknown inventory device")

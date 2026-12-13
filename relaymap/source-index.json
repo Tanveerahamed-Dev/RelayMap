@@ -1840,6 +1840,1382 @@
         }
       ],
       "sdk": "get_physical_topology"
+    },
+    {
+      "dataset": "fabricNode",
+      "fields": [
+        [
+          "imdata",
+          "fabricNode",
+          "attributes",
+          "dn"
+        ],
+        [
+          "imdata",
+          "fabricNode",
+          "attributes",
+          "id"
+        ],
+        [
+          "imdata",
+          "fabricNode",
+          "attributes",
+          "name"
+        ],
+        [
+          "imdata",
+          "fabricNode",
+          "attributes",
+          "role"
+        ],
+        [
+          "imdata",
+          "fabricNode",
+          "attributes",
+          "model"
+        ],
+        [
+          "imdata",
+          "fabricNode",
+          "attributes",
+          "serial"
+        ]
+      ],
+      "method": "GET",
+      "path": "/api/class/fabricNode.json",
+      "profile": "cisco_apic",
+      "query": [],
+      "references": [
+        {
+          "label": "synthetic ACI example",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/Input_data/sample_export.json"
+        },
+        {
+          "label": "REST API guide",
+          "url": "https://www.cisco.com/c/en/us/td/docs/dcn/aci/apic/all/apic-rest-api-configuration-guide/cisco-apic-rest-api-configuration-guide-42x-and-later/m_using_the_rest_api.html"
+        },
+        {
+          "label": "request construction",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/src/fetch_from_apic.py#L57-L71"
+        },
+        {
+          "label": "class reader",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/src/fetch_from_apic.py#L93-L114"
+        },
+        {
+          "label": "class selection",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/src/fetch_from_apic.py#L128-L152"
+        }
+      ]
+    },
+    {
+      "dataset": "fabricNodeIdentP",
+      "fields": [
+        [
+          "imdata",
+          "fabricNodeIdentP",
+          "attributes",
+          "dn"
+        ],
+        [
+          "imdata",
+          "fabricNodeIdentP",
+          "attributes",
+          "nodeId"
+        ],
+        [
+          "imdata",
+          "fabricNodeIdentP",
+          "attributes",
+          "name"
+        ],
+        [
+          "imdata",
+          "fabricNodeIdentP",
+          "attributes",
+          "role"
+        ],
+        [
+          "imdata",
+          "fabricNodeIdentP",
+          "attributes",
+          "serial"
+        ]
+      ],
+      "method": "GET",
+      "path": "/api/class/fabricNodeIdentP.json",
+      "profile": "cisco_apic",
+      "query": [],
+      "references": [
+        {
+          "label": "synthetic ACI example",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/Input_data/sample_export.json"
+        },
+        {
+          "label": "REST API guide",
+          "url": "https://www.cisco.com/c/en/us/td/docs/dcn/aci/apic/all/apic-rest-api-configuration-guide/cisco-apic-rest-api-configuration-guide-42x-and-later/m_using_the_rest_api.html"
+        },
+        {
+          "label": "request construction",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/src/fetch_from_apic.py#L57-L71"
+        },
+        {
+          "label": "class reader",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/src/fetch_from_apic.py#L93-L114"
+        },
+        {
+          "label": "class selection",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/src/fetch_from_apic.py#L128-L152"
+        }
+      ]
+    },
+    {
+      "dataset": "topSystem",
+      "fields": [
+        [
+          "imdata",
+          "topSystem",
+          "attributes",
+          "dn"
+        ],
+        [
+          "imdata",
+          "topSystem",
+          "attributes",
+          "name"
+        ],
+        [
+          "imdata",
+          "topSystem",
+          "attributes",
+          "role"
+        ],
+        [
+          "imdata",
+          "topSystem",
+          "attributes",
+          "podId"
+        ],
+        [
+          "imdata",
+          "topSystem",
+          "attributes",
+          "version"
+        ],
+        [
+          "imdata",
+          "topSystem",
+          "attributes",
+          "oobMgmtAddr"
+        ],
+        [
+          "imdata",
+          "topSystem",
+          "attributes",
+          "address"
+        ]
+      ],
+      "method": "GET",
+      "path": "/api/class/topSystem.json",
+      "profile": "cisco_apic",
+      "query": [],
+      "references": [
+        {
+          "label": "synthetic ACI example",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/Input_data/sample_export.json"
+        },
+        {
+          "label": "REST API guide",
+          "url": "https://www.cisco.com/c/en/us/td/docs/dcn/aci/apic/all/apic-rest-api-configuration-guide/cisco-apic-rest-api-configuration-guide-42x-and-later/m_using_the_rest_api.html"
+        },
+        {
+          "label": "request construction",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/src/fetch_from_apic.py#L57-L71"
+        },
+        {
+          "label": "class reader",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/src/fetch_from_apic.py#L93-L114"
+        },
+        {
+          "label": "class selection",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/src/fetch_from_apic.py#L128-L152"
+        }
+      ]
+    },
+    {
+      "dataset": "lldpAdjEp",
+      "fields": [
+        [
+          "imdata",
+          "lldpAdjEp",
+          "attributes",
+          "dn"
+        ],
+        [
+          "imdata",
+          "lldpAdjEp",
+          "attributes",
+          "sysName"
+        ],
+        [
+          "imdata",
+          "lldpAdjEp",
+          "attributes",
+          "portDesc"
+        ]
+      ],
+      "method": "GET",
+      "path": "/api/class/lldpAdjEp.json",
+      "profile": "cisco_apic",
+      "query": [],
+      "references": [
+        {
+          "label": "synthetic ACI example",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/Input_data/sample_export.json"
+        },
+        {
+          "label": "REST API guide",
+          "url": "https://www.cisco.com/c/en/us/td/docs/dcn/aci/apic/all/apic-rest-api-configuration-guide/cisco-apic-rest-api-configuration-guide-42x-and-later/m_using_the_rest_api.html"
+        },
+        {
+          "label": "request construction",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/src/fetch_from_apic.py#L57-L71"
+        },
+        {
+          "label": "class reader",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/src/fetch_from_apic.py#L93-L114"
+        },
+        {
+          "label": "class selection",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/src/fetch_from_apic.py#L128-L152"
+        }
+      ]
+    },
+    {
+      "dataset": "fabricExplicitGEp",
+      "fields": [
+        [
+          "imdata",
+          "fabricExplicitGEp",
+          "attributes",
+          "dn"
+        ],
+        [
+          "imdata",
+          "fabricExplicitGEp",
+          "attributes",
+          "name"
+        ]
+      ],
+      "method": "GET",
+      "path": "/api/class/fabricExplicitGEp.json",
+      "profile": "cisco_apic",
+      "query": [],
+      "references": [
+        {
+          "label": "synthetic ACI example",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/Input_data/sample_export.json"
+        },
+        {
+          "label": "REST API guide",
+          "url": "https://www.cisco.com/c/en/us/td/docs/dcn/aci/apic/all/apic-rest-api-configuration-guide/cisco-apic-rest-api-configuration-guide-42x-and-later/m_using_the_rest_api.html"
+        },
+        {
+          "label": "request construction",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/src/fetch_from_apic.py#L57-L71"
+        },
+        {
+          "label": "class reader",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/src/fetch_from_apic.py#L93-L114"
+        },
+        {
+          "label": "class selection",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/src/fetch_from_apic.py#L128-L152"
+        }
+      ]
+    },
+    {
+      "dataset": "fabricNodePEp",
+      "fields": [
+        [
+          "imdata",
+          "fabricNodePEp",
+          "attributes",
+          "dn"
+        ],
+        [
+          "imdata",
+          "fabricNodePEp",
+          "attributes",
+          "id"
+        ]
+      ],
+      "method": "GET",
+      "path": "/api/class/fabricNodePEp.json",
+      "profile": "cisco_apic",
+      "query": [],
+      "references": [
+        {
+          "label": "synthetic ACI example",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/Input_data/sample_export.json"
+        },
+        {
+          "label": "REST API guide",
+          "url": "https://www.cisco.com/c/en/us/td/docs/dcn/aci/apic/all/apic-rest-api-configuration-guide/cisco-apic-rest-api-configuration-guide-42x-and-later/m_using_the_rest_api.html"
+        },
+        {
+          "label": "request construction",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/src/fetch_from_apic.py#L57-L71"
+        },
+        {
+          "label": "class reader",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/src/fetch_from_apic.py#L93-L114"
+        },
+        {
+          "label": "class selection",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/src/fetch_from_apic.py#L128-L152"
+        }
+      ]
+    },
+    {
+      "dataset": "vpcDom",
+      "fields": [
+        [
+          "imdata",
+          "vpcDom",
+          "attributes",
+          "dn"
+        ],
+        [
+          "imdata",
+          "vpcDom",
+          "attributes",
+          "id"
+        ]
+      ],
+      "method": "GET",
+      "path": "/api/class/vpcDom.json",
+      "profile": "cisco_apic",
+      "query": [],
+      "references": [
+        {
+          "label": "synthetic ACI example",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/Input_data/sample_export.json"
+        },
+        {
+          "label": "REST API guide",
+          "url": "https://www.cisco.com/c/en/us/td/docs/dcn/aci/apic/all/apic-rest-api-configuration-guide/cisco-apic-rest-api-configuration-guide-42x-and-later/m_using_the_rest_api.html"
+        },
+        {
+          "label": "request construction",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/src/fetch_from_apic.py#L57-L71"
+        },
+        {
+          "label": "class reader",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/src/fetch_from_apic.py#L93-L114"
+        },
+        {
+          "label": "class selection",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/src/fetch_from_apic.py#L128-L152"
+        }
+      ]
+    },
+    {
+      "dataset": "fvTenant",
+      "fields": [
+        [
+          "imdata",
+          "fvTenant",
+          "attributes",
+          "dn"
+        ],
+        [
+          "imdata",
+          "fvTenant",
+          "attributes",
+          "name"
+        ]
+      ],
+      "method": "GET",
+      "path": "/api/node/class/fvTenant.json",
+      "profile": "cisco_apic",
+      "query": [],
+      "references": [
+        {
+          "label": "synthetic ACI example",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/Input_data/sample_export.json"
+        },
+        {
+          "label": "REST API guide",
+          "url": "https://www.cisco.com/c/en/us/td/docs/dcn/aci/apic/all/apic-rest-api-configuration-guide/cisco-apic-rest-api-configuration-guide-42x-and-later/m_using_the_rest_api.html"
+        },
+        {
+          "label": "request construction",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/src/fetch_from_apic.py#L57-L71"
+        },
+        {
+          "label": "tenant list request",
+          "url": "https://github.com/CiscoDevNet/netprog_basics/blob/a8c75a16c30889f723d094e8df0bb5decb06f0f7/postman_config/Network%20Programmability%20Basics.postman_collection.json#L43-L56"
+        }
+      ]
+    },
+    {
+      "dataset": "fvCtx",
+      "fields": [
+        [
+          "imdata",
+          "fvTenant",
+          "children",
+          "fvCtx",
+          "attributes",
+          "rn"
+        ],
+        [
+          "imdata",
+          "fvTenant",
+          "children",
+          "fvCtx",
+          "attributes",
+          "name"
+        ]
+      ],
+      "method": null,
+      "path": null,
+      "profile": "cisco_apic",
+      "query": [],
+      "references": [
+        {
+          "label": "synthetic ACI example",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/Input_data/sample_export.json"
+        },
+        {
+          "label": "REST API guide",
+          "url": "https://www.cisco.com/c/en/us/td/docs/dcn/aci/apic/all/apic-rest-api-configuration-guide/cisco-apic-rest-api-configuration-guide-42x-and-later/m_using_the_rest_api.html"
+        }
+      ]
+    },
+    {
+      "dataset": "fvBD",
+      "fields": [
+        [
+          "imdata",
+          "fvTenant",
+          "children",
+          "fvBD",
+          "attributes",
+          "rn"
+        ],
+        [
+          "imdata",
+          "fvTenant",
+          "children",
+          "fvBD",
+          "attributes",
+          "name"
+        ]
+      ],
+      "method": null,
+      "path": null,
+      "profile": "cisco_apic",
+      "query": [],
+      "references": [
+        {
+          "label": "synthetic ACI example",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/Input_data/sample_export.json"
+        },
+        {
+          "label": "REST API guide",
+          "url": "https://www.cisco.com/c/en/us/td/docs/dcn/aci/apic/all/apic-rest-api-configuration-guide/cisco-apic-rest-api-configuration-guide-42x-and-later/m_using_the_rest_api.html"
+        }
+      ]
+    },
+    {
+      "dataset": "fvRsCtx",
+      "fields": [
+        [
+          "imdata",
+          "fvTenant",
+          "children",
+          "fvBD",
+          "children",
+          "fvRsCtx",
+          "attributes",
+          "rn"
+        ],
+        [
+          "imdata",
+          "fvTenant",
+          "children",
+          "fvBD",
+          "children",
+          "fvRsCtx",
+          "attributes",
+          "tnFvCtxName"
+        ]
+      ],
+      "method": null,
+      "path": null,
+      "profile": "cisco_apic",
+      "query": [],
+      "references": [
+        {
+          "label": "synthetic ACI example",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/Input_data/sample_export.json"
+        },
+        {
+          "label": "REST API guide",
+          "url": "https://www.cisco.com/c/en/us/td/docs/dcn/aci/apic/all/apic-rest-api-configuration-guide/cisco-apic-rest-api-configuration-guide-42x-and-later/m_using_the_rest_api.html"
+        }
+      ]
+    },
+    {
+      "dataset": "fvSubnet",
+      "fields": [
+        [
+          "imdata",
+          "fvTenant",
+          "children",
+          "fvBD",
+          "children",
+          "fvSubnet",
+          "attributes",
+          "rn"
+        ],
+        [
+          "imdata",
+          "fvTenant",
+          "children",
+          "fvBD",
+          "children",
+          "fvSubnet",
+          "attributes",
+          "ip"
+        ],
+        [
+          "imdata",
+          "fvTenant",
+          "children",
+          "fvBD",
+          "children",
+          "fvSubnet",
+          "attributes",
+          "scope"
+        ]
+      ],
+      "method": null,
+      "path": null,
+      "profile": "cisco_apic",
+      "query": [],
+      "references": [
+        {
+          "label": "synthetic ACI example",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/Input_data/sample_export.json"
+        },
+        {
+          "label": "REST API guide",
+          "url": "https://www.cisco.com/c/en/us/td/docs/dcn/aci/apic/all/apic-rest-api-configuration-guide/cisco-apic-rest-api-configuration-guide-42x-and-later/m_using_the_rest_api.html"
+        }
+      ]
+    },
+    {
+      "dataset": "fvAp",
+      "fields": [
+        [
+          "imdata",
+          "fvTenant",
+          "children",
+          "fvAp",
+          "attributes",
+          "rn"
+        ],
+        [
+          "imdata",
+          "fvTenant",
+          "children",
+          "fvAp",
+          "attributes",
+          "name"
+        ]
+      ],
+      "method": null,
+      "path": null,
+      "profile": "cisco_apic",
+      "query": [],
+      "references": [
+        {
+          "label": "synthetic ACI example",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/Input_data/sample_export.json"
+        },
+        {
+          "label": "REST API guide",
+          "url": "https://www.cisco.com/c/en/us/td/docs/dcn/aci/apic/all/apic-rest-api-configuration-guide/cisco-apic-rest-api-configuration-guide-42x-and-later/m_using_the_rest_api.html"
+        }
+      ]
+    },
+    {
+      "dataset": "fvAEPg",
+      "fields": [
+        [
+          "imdata",
+          "fvTenant",
+          "children",
+          "fvAp",
+          "children",
+          "fvAEPg",
+          "attributes",
+          "rn"
+        ],
+        [
+          "imdata",
+          "fvTenant",
+          "children",
+          "fvAp",
+          "children",
+          "fvAEPg",
+          "attributes",
+          "name"
+        ]
+      ],
+      "method": null,
+      "path": null,
+      "profile": "cisco_apic",
+      "query": [],
+      "references": [
+        {
+          "label": "synthetic ACI example",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/Input_data/sample_export.json"
+        },
+        {
+          "label": "REST API guide",
+          "url": "https://www.cisco.com/c/en/us/td/docs/dcn/aci/apic/all/apic-rest-api-configuration-guide/cisco-apic-rest-api-configuration-guide-42x-and-later/m_using_the_rest_api.html"
+        }
+      ]
+    },
+    {
+      "dataset": "fvRsBd",
+      "fields": [
+        [
+          "imdata",
+          "fvTenant",
+          "children",
+          "fvAp",
+          "children",
+          "fvAEPg",
+          "children",
+          "fvRsBd",
+          "attributes",
+          "rn"
+        ],
+        [
+          "imdata",
+          "fvTenant",
+          "children",
+          "fvAp",
+          "children",
+          "fvAEPg",
+          "children",
+          "fvRsBd",
+          "attributes",
+          "tnFvBDName"
+        ]
+      ],
+      "method": null,
+      "path": null,
+      "profile": "cisco_apic",
+      "query": [],
+      "references": [
+        {
+          "label": "synthetic ACI example",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/Input_data/sample_export.json"
+        },
+        {
+          "label": "REST API guide",
+          "url": "https://www.cisco.com/c/en/us/td/docs/dcn/aci/apic/all/apic-rest-api-configuration-guide/cisco-apic-rest-api-configuration-guide-42x-and-later/m_using_the_rest_api.html"
+        }
+      ]
+    },
+    {
+      "dataset": "fvRsCons",
+      "fields": [
+        [
+          "imdata",
+          "fvTenant",
+          "children",
+          "fvAp",
+          "children",
+          "fvAEPg",
+          "children",
+          "fvRsCons",
+          "attributes",
+          "rn"
+        ],
+        [
+          "imdata",
+          "fvTenant",
+          "children",
+          "fvAp",
+          "children",
+          "fvAEPg",
+          "children",
+          "fvRsCons",
+          "attributes",
+          "tnVzBrCPName"
+        ]
+      ],
+      "method": null,
+      "path": null,
+      "profile": "cisco_apic",
+      "query": [],
+      "references": [
+        {
+          "label": "synthetic ACI example",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/Input_data/sample_export.json"
+        },
+        {
+          "label": "REST API guide",
+          "url": "https://www.cisco.com/c/en/us/td/docs/dcn/aci/apic/all/apic-rest-api-configuration-guide/cisco-apic-rest-api-configuration-guide-42x-and-later/m_using_the_rest_api.html"
+        }
+      ]
+    },
+    {
+      "dataset": "fvRsPathAtt",
+      "fields": [
+        [
+          "imdata",
+          "fvTenant",
+          "children",
+          "fvAp",
+          "children",
+          "fvAEPg",
+          "children",
+          "fvRsPathAtt",
+          "attributes",
+          "rn"
+        ],
+        [
+          "imdata",
+          "fvTenant",
+          "children",
+          "fvAp",
+          "children",
+          "fvAEPg",
+          "children",
+          "fvRsPathAtt",
+          "attributes",
+          "tDn"
+        ],
+        [
+          "imdata",
+          "fvTenant",
+          "children",
+          "fvAp",
+          "children",
+          "fvAEPg",
+          "children",
+          "fvRsPathAtt",
+          "attributes",
+          "encap"
+        ]
+      ],
+      "method": null,
+      "path": null,
+      "profile": "cisco_apic",
+      "query": [],
+      "references": [
+        {
+          "label": "synthetic ACI example",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/Input_data/sample_export.json"
+        },
+        {
+          "label": "REST API guide",
+          "url": "https://www.cisco.com/c/en/us/td/docs/dcn/aci/apic/all/apic-rest-api-configuration-guide/cisco-apic-rest-api-configuration-guide-42x-and-later/m_using_the_rest_api.html"
+        }
+      ]
+    },
+    {
+      "dataset": "fvRsProv",
+      "fields": [
+        [
+          "imdata",
+          "fvTenant",
+          "children",
+          "fvAp",
+          "children",
+          "fvAEPg",
+          "children",
+          "fvRsProv",
+          "attributes",
+          "rn"
+        ],
+        [
+          "imdata",
+          "fvTenant",
+          "children",
+          "fvAp",
+          "children",
+          "fvAEPg",
+          "children",
+          "fvRsProv",
+          "attributes",
+          "tnVzBrCPName"
+        ]
+      ],
+      "method": null,
+      "path": null,
+      "profile": "cisco_apic",
+      "query": [],
+      "references": [
+        {
+          "label": "synthetic ACI example",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/Input_data/sample_export.json"
+        },
+        {
+          "label": "REST API guide",
+          "url": "https://www.cisco.com/c/en/us/td/docs/dcn/aci/apic/all/apic-rest-api-configuration-guide/cisco-apic-rest-api-configuration-guide-42x-and-later/m_using_the_rest_api.html"
+        }
+      ]
+    },
+    {
+      "dataset": "vzFilter",
+      "fields": [
+        [
+          "imdata",
+          "fvTenant",
+          "children",
+          "vzFilter",
+          "attributes",
+          "rn"
+        ],
+        [
+          "imdata",
+          "fvTenant",
+          "children",
+          "vzFilter",
+          "attributes",
+          "name"
+        ]
+      ],
+      "method": null,
+      "path": null,
+      "profile": "cisco_apic",
+      "query": [],
+      "references": [
+        {
+          "label": "synthetic ACI example",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/Input_data/sample_export.json"
+        },
+        {
+          "label": "REST API guide",
+          "url": "https://www.cisco.com/c/en/us/td/docs/dcn/aci/apic/all/apic-rest-api-configuration-guide/cisco-apic-rest-api-configuration-guide-42x-and-later/m_using_the_rest_api.html"
+        }
+      ]
+    },
+    {
+      "dataset": "vzEntry",
+      "fields": [
+        [
+          "imdata",
+          "fvTenant",
+          "children",
+          "vzFilter",
+          "children",
+          "vzEntry",
+          "attributes",
+          "rn"
+        ],
+        [
+          "imdata",
+          "fvTenant",
+          "children",
+          "vzFilter",
+          "children",
+          "vzEntry",
+          "attributes",
+          "name"
+        ],
+        [
+          "imdata",
+          "fvTenant",
+          "children",
+          "vzFilter",
+          "children",
+          "vzEntry",
+          "attributes",
+          "etherType"
+        ],
+        [
+          "imdata",
+          "fvTenant",
+          "children",
+          "vzFilter",
+          "children",
+          "vzEntry",
+          "attributes",
+          "prot"
+        ],
+        [
+          "imdata",
+          "fvTenant",
+          "children",
+          "vzFilter",
+          "children",
+          "vzEntry",
+          "attributes",
+          "dFromPort"
+        ],
+        [
+          "imdata",
+          "fvTenant",
+          "children",
+          "vzFilter",
+          "children",
+          "vzEntry",
+          "attributes",
+          "dToPort"
+        ]
+      ],
+      "method": null,
+      "path": null,
+      "profile": "cisco_apic",
+      "query": [],
+      "references": [
+        {
+          "label": "synthetic ACI example",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/Input_data/sample_export.json"
+        },
+        {
+          "label": "REST API guide",
+          "url": "https://www.cisco.com/c/en/us/td/docs/dcn/aci/apic/all/apic-rest-api-configuration-guide/cisco-apic-rest-api-configuration-guide-42x-and-later/m_using_the_rest_api.html"
+        }
+      ]
+    },
+    {
+      "dataset": "vzBrCP",
+      "fields": [
+        [
+          "imdata",
+          "fvTenant",
+          "children",
+          "vzBrCP",
+          "attributes",
+          "rn"
+        ],
+        [
+          "imdata",
+          "fvTenant",
+          "children",
+          "vzBrCP",
+          "attributes",
+          "name"
+        ],
+        [
+          "imdata",
+          "fvTenant",
+          "children",
+          "vzBrCP",
+          "attributes",
+          "scope"
+        ]
+      ],
+      "method": null,
+      "path": null,
+      "profile": "cisco_apic",
+      "query": [],
+      "references": [
+        {
+          "label": "synthetic ACI example",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/Input_data/sample_export.json"
+        },
+        {
+          "label": "REST API guide",
+          "url": "https://www.cisco.com/c/en/us/td/docs/dcn/aci/apic/all/apic-rest-api-configuration-guide/cisco-apic-rest-api-configuration-guide-42x-and-later/m_using_the_rest_api.html"
+        }
+      ]
+    },
+    {
+      "dataset": "vzSubj",
+      "fields": [
+        [
+          "imdata",
+          "fvTenant",
+          "children",
+          "vzBrCP",
+          "children",
+          "vzSubj",
+          "attributes",
+          "rn"
+        ],
+        [
+          "imdata",
+          "fvTenant",
+          "children",
+          "vzBrCP",
+          "children",
+          "vzSubj",
+          "attributes",
+          "name"
+        ]
+      ],
+      "method": null,
+      "path": null,
+      "profile": "cisco_apic",
+      "query": [],
+      "references": [
+        {
+          "label": "synthetic ACI example",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/Input_data/sample_export.json"
+        },
+        {
+          "label": "REST API guide",
+          "url": "https://www.cisco.com/c/en/us/td/docs/dcn/aci/apic/all/apic-rest-api-configuration-guide/cisco-apic-rest-api-configuration-guide-42x-and-later/m_using_the_rest_api.html"
+        }
+      ]
+    },
+    {
+      "dataset": "vzRsSubjFiltAtt",
+      "fields": [
+        [
+          "imdata",
+          "fvTenant",
+          "children",
+          "vzBrCP",
+          "children",
+          "vzSubj",
+          "children",
+          "vzRsSubjFiltAtt",
+          "attributes",
+          "rn"
+        ],
+        [
+          "imdata",
+          "fvTenant",
+          "children",
+          "vzBrCP",
+          "children",
+          "vzSubj",
+          "children",
+          "vzRsSubjFiltAtt",
+          "attributes",
+          "tnVzFilterName"
+        ]
+      ],
+      "method": null,
+      "path": null,
+      "profile": "cisco_apic",
+      "query": [],
+      "references": [
+        {
+          "label": "synthetic ACI example",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/Input_data/sample_export.json"
+        },
+        {
+          "label": "REST API guide",
+          "url": "https://www.cisco.com/c/en/us/td/docs/dcn/aci/apic/all/apic-rest-api-configuration-guide/cisco-apic-rest-api-configuration-guide-42x-and-later/m_using_the_rest_api.html"
+        }
+      ]
+    },
+    {
+      "dataset": "l3extOut",
+      "fields": [
+        [
+          "imdata",
+          "fvTenant",
+          "children",
+          "l3extOut",
+          "attributes",
+          "rn"
+        ],
+        [
+          "imdata",
+          "fvTenant",
+          "children",
+          "l3extOut",
+          "attributes",
+          "name"
+        ]
+      ],
+      "method": null,
+      "path": null,
+      "profile": "cisco_apic",
+      "query": [],
+      "references": [
+        {
+          "label": "synthetic ACI example",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/Input_data/sample_export.json"
+        },
+        {
+          "label": "REST API guide",
+          "url": "https://www.cisco.com/c/en/us/td/docs/dcn/aci/apic/all/apic-rest-api-configuration-guide/cisco-apic-rest-api-configuration-guide-42x-and-later/m_using_the_rest_api.html"
+        }
+      ]
+    },
+    {
+      "dataset": "l3extRsEctx",
+      "fields": [
+        [
+          "imdata",
+          "fvTenant",
+          "children",
+          "l3extOut",
+          "children",
+          "l3extRsEctx",
+          "attributes",
+          "rn"
+        ],
+        [
+          "imdata",
+          "fvTenant",
+          "children",
+          "l3extOut",
+          "children",
+          "l3extRsEctx",
+          "attributes",
+          "tnFvCtxName"
+        ]
+      ],
+      "method": null,
+      "path": null,
+      "profile": "cisco_apic",
+      "query": [],
+      "references": [
+        {
+          "label": "synthetic ACI example",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/Input_data/sample_export.json"
+        },
+        {
+          "label": "REST API guide",
+          "url": "https://www.cisco.com/c/en/us/td/docs/dcn/aci/apic/all/apic-rest-api-configuration-guide/cisco-apic-rest-api-configuration-guide-42x-and-later/m_using_the_rest_api.html"
+        }
+      ]
+    },
+    {
+      "dataset": "l3extLNodeP",
+      "fields": [
+        [
+          "imdata",
+          "fvTenant",
+          "children",
+          "l3extOut",
+          "children",
+          "l3extLNodeP",
+          "attributes",
+          "rn"
+        ],
+        [
+          "imdata",
+          "fvTenant",
+          "children",
+          "l3extOut",
+          "children",
+          "l3extLNodeP",
+          "attributes",
+          "name"
+        ]
+      ],
+      "method": null,
+      "path": null,
+      "profile": "cisco_apic",
+      "query": [],
+      "references": [
+        {
+          "label": "synthetic ACI example",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/Input_data/sample_export.json"
+        },
+        {
+          "label": "REST API guide",
+          "url": "https://www.cisco.com/c/en/us/td/docs/dcn/aci/apic/all/apic-rest-api-configuration-guide/cisco-apic-rest-api-configuration-guide-42x-and-later/m_using_the_rest_api.html"
+        }
+      ]
+    },
+    {
+      "dataset": "l3extRsNodeL3OutAtt",
+      "fields": [
+        [
+          "imdata",
+          "fvTenant",
+          "children",
+          "l3extOut",
+          "children",
+          "l3extLNodeP",
+          "children",
+          "l3extRsNodeL3OutAtt",
+          "attributes",
+          "rn"
+        ],
+        [
+          "imdata",
+          "fvTenant",
+          "children",
+          "l3extOut",
+          "children",
+          "l3extLNodeP",
+          "children",
+          "l3extRsNodeL3OutAtt",
+          "attributes",
+          "tDn"
+        ],
+        [
+          "imdata",
+          "fvTenant",
+          "children",
+          "l3extOut",
+          "children",
+          "l3extLNodeP",
+          "children",
+          "l3extRsNodeL3OutAtt",
+          "attributes",
+          "rtrId"
+        ]
+      ],
+      "method": null,
+      "path": null,
+      "profile": "cisco_apic",
+      "query": [],
+      "references": [
+        {
+          "label": "synthetic ACI example",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/Input_data/sample_export.json"
+        },
+        {
+          "label": "REST API guide",
+          "url": "https://www.cisco.com/c/en/us/td/docs/dcn/aci/apic/all/apic-rest-api-configuration-guide/cisco-apic-rest-api-configuration-guide-42x-and-later/m_using_the_rest_api.html"
+        }
+      ]
+    },
+    {
+      "dataset": "fvCEp",
+      "fields": [
+        [
+          "imdata",
+          "fvCEp",
+          "attributes",
+          "dn"
+        ],
+        [
+          "imdata",
+          "fvCEp",
+          "attributes",
+          "mac"
+        ],
+        [
+          "imdata",
+          "fvCEp",
+          "attributes",
+          "encap"
+        ]
+      ],
+      "method": "GET",
+      "path": "/api/class/fvCEp.json",
+      "profile": "cisco_apic",
+      "query": [],
+      "references": [
+        {
+          "label": "synthetic ACI example",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/Input_data/sample_export.json"
+        },
+        {
+          "label": "REST API guide",
+          "url": "https://www.cisco.com/c/en/us/td/docs/dcn/aci/apic/all/apic-rest-api-configuration-guide/cisco-apic-rest-api-configuration-guide-42x-and-later/m_using_the_rest_api.html"
+        },
+        {
+          "label": "request construction",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/src/fetch_from_apic.py#L57-L71"
+        },
+        {
+          "label": "class reader",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/src/fetch_from_apic.py#L93-L114"
+        },
+        {
+          "label": "class selection",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/src/fetch_from_apic.py#L128-L152"
+        }
+      ]
+    },
+    {
+      "dataset": "fvIp",
+      "fields": [
+        [
+          "imdata",
+          "fvIp",
+          "attributes",
+          "dn"
+        ],
+        [
+          "imdata",
+          "fvIp",
+          "attributes",
+          "addr"
+        ]
+      ],
+      "method": "GET",
+      "path": "/api/class/fvIp.json",
+      "profile": "cisco_apic",
+      "query": [],
+      "references": [
+        {
+          "label": "synthetic ACI example",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/Input_data/sample_export.json"
+        },
+        {
+          "label": "REST API guide",
+          "url": "https://www.cisco.com/c/en/us/td/docs/dcn/aci/apic/all/apic-rest-api-configuration-guide/cisco-apic-rest-api-configuration-guide-42x-and-later/m_using_the_rest_api.html"
+        },
+        {
+          "label": "request construction",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/src/fetch_from_apic.py#L57-L71"
+        },
+        {
+          "label": "class reader",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/src/fetch_from_apic.py#L93-L114"
+        },
+        {
+          "label": "class selection",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/src/fetch_from_apic.py#L128-L152"
+        }
+      ]
+    },
+    {
+      "dataset": "fvRsCEpToPathEp",
+      "fields": [
+        [
+          "imdata",
+          "fvRsCEpToPathEp",
+          "attributes",
+          "dn"
+        ],
+        [
+          "imdata",
+          "fvRsCEpToPathEp",
+          "attributes",
+          "tDn"
+        ]
+      ],
+      "method": "GET",
+      "path": "/api/class/fvRsCEpToPathEp.json",
+      "profile": "cisco_apic",
+      "query": [],
+      "references": [
+        {
+          "label": "synthetic ACI example",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/Input_data/sample_export.json"
+        },
+        {
+          "label": "REST API guide",
+          "url": "https://www.cisco.com/c/en/us/td/docs/dcn/aci/apic/all/apic-rest-api-configuration-guide/cisco-apic-rest-api-configuration-guide-42x-and-later/m_using_the_rest_api.html"
+        },
+        {
+          "label": "request construction",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/src/fetch_from_apic.py#L57-L71"
+        },
+        {
+          "label": "class reader",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/src/fetch_from_apic.py#L93-L114"
+        },
+        {
+          "label": "class selection",
+          "url": "https://github.com/CiscoDevNet/network-sketcher-cisco-extension/blob/97bfd108cb0b16aa2d35cd2991d60de7af551d7a/aci_converter/src/fetch_from_apic.py#L128-L152"
+        }
+      ]
     }
   ],
   "families": {

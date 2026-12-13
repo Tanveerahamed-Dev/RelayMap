@@ -102,6 +102,8 @@ def _family(snapshot):
 
 
 def _binding(family, d):
+    if d.get("transport") == "apic":
+        return [family, d["apic_origin"], d["name"]]
     if d.get("transport") == "catalyst":
         return [family, d["catalyst_origin"], d["name"]]
     if d.get("transport")=="manager":
@@ -147,7 +149,7 @@ def _table(t):
 
 def _device(snapshot, index, device, session):
     method = device.get("transport", "ssh")
-    controller = method in ("meraki","manager","catalyst")
+    controller = method in ("meraki","manager","catalyst","apic")
     asset = identity(device)
     family = _family(snapshot)
     binding=_binding(family,device)
@@ -238,6 +240,11 @@ def summarize(snapshot, folder):
         metadata=snapshot["manager"]
         calls=metadata["receipts"] if _family(snapshot)=="manager_https" else []
         ctrl={"requests":calls,"halt":metadata["halt"],"issues":metadata["withheld"]}
+    if "apic" in snapshot:
+        from .apic_model import origin as apic_origin
+        metadata = snapshot["apic"]
+        calls = metadata["receipts"] if _family(snapshot) == "apic_https" else []
+        ctrl = {"requests": calls, "halt": metadata["halt"], "issues": metadata["review"]}
     if "catalyst" in snapshot:
         metadata = snapshot["catalyst"]
         calls = metadata["receipts"] if _family(snapshot) == "catalyst_https" else []
@@ -248,6 +255,7 @@ def summarize(snapshot, folder):
         **({"site_job":snapshot["site_job"]} if "site_job" in snapshot else {}),
         **({"managed_by":"sdwan_manager"} if "manager" in snapshot else {}),
         **({"managed_by": "catalyst_center"} if "catalyst" in snapshot else {}),
+        **({"managed_by": "apic", "apic_origin": list(apic_origin(snapshot)[1:])} if "apic" in snapshot else {}),
         "id": snapshot["id"],
         "sha256": digest(encode(snapshot)),
         "started": snapshot["started"],
@@ -364,7 +372,7 @@ def _bindings(runs):
             family = entry["family"]
             if row["host"]:
                 address[family, row["host"]].add(slot)
-            if row["transport"] not in ("meraki","manager","catalyst"):
+            if row["transport"] not in ("meraki","manager","catalyst","apic"):
                 labels[family, row["device"].casefold()].add(slot)
             for serial in row["serials"]:
                 seen_serials[family, serial].add(slot)
@@ -523,7 +531,7 @@ def render(model):
             if script.count(old)!=1:
                 raise RuntimeError("unexpected history template")
             script=script.replace(old,new)
-    if any(row.get("managed_by") == "catalyst_center" for row in model["runs"]):
+    if any(row.get("managed_by") in ("catalyst_center","apic") for row in model["runs"]):
         updates = {
             "const names=new Map([": (
                 "const names=new Map([['catalyst_files','Catalyst Center files'],"
@@ -539,6 +547,20 @@ def render(model):
             if script.count(old) != 1:
                 raise RuntimeError("unexpected controller history template")
             script = script.replace(old,new)
+    if any(row.get("managed_by") == "apic" for row in model["runs"]):
+        updates = {
+            "const names=new Map([": (
+                "const names=new Map([['apic_files','APIC files'],['apic_export','APIC export'],"
+                "['apic_https','APIC HTTPS'],['cisco_apic','Cisco APIC'],"),
+            "...(d.transport==='catalyst'?": (
+                "...(d.transport==='apic'?[['Source','Cisco APIC'],['Controller',r.scope?.controller||'Unspecified export'],"
+                "['Management',d.host]]:d.transport==='catalyst'?"),
+            "!['catalyst','manager'].includes(d.transport)": "!['catalyst','manager','apic'].includes(d.transport)",
+        }
+        for old, new in updates.items():
+            if script.count(old) != 1:
+                raise RuntimeError("unexpected APIC history template")
+            script = script.replace(old, new)
     markup = _asset("history.html")
     data = json.dumps(
         model, sort_keys=True, separators=(",", ":"), ensure_ascii=True, allow_nan=False
@@ -636,7 +658,8 @@ def _structure(model):
             and r["tied_time"] is (times[r["sort_time"]] > 1)
             and r["family"]
             in ("live", "files", "toolkit", "meraki_files", "meraki_https",
-                "manager_export","manager_files","manager_https","catalyst_files","catalyst_https")
+                "manager_export","manager_files","manager_https","catalyst_files","catalyst_https",
+                "apic_files","apic_https","apic_export")
             and (r["source"]=="recovery" or _family(r)==r["family"])
         )
         order = (r["sort_time"], r["id"])
@@ -644,6 +667,17 @@ def _structure(model):
         last = order
         observed[r["id"]] = r
         seen_paths.add(r["folder"])
+        if r["family"] in ("apic_files", "apic_https", "apic_export"):
+            from . import apic_contract
+            _require(r.get("managed_by") == "apic" and r.get("site_job") is None)
+            if r["family"] == "apic_export":
+                _require(r["scope"] is None and isinstance(r["apic_origin"], list) and len(r["apic_origin"]) == 1
+                         and re.fullmatch("[0-9a-f]{64}|[0-9a-f]{32}", r["apic_origin"][0]))
+            else:
+                scope = apic_contract.parse_scope(r["scope"])
+                _require(r["apic_origin"] == [scope.controller,scope.port])
+        else:
+            _require(r.get("managed_by") != "apic" and "apic_origin" not in r)
         devices = r["devices"]
         total += len(devices)
         _require(
@@ -661,6 +695,9 @@ def _structure(model):
         )
         for d in devices:
             job=r.get("site_job")
+            if r.get("managed_by") == "apic":
+                _require(d["transport"] == "apic" and d["platform"]=="cisco_apic"
+                         and d["slot"] == digest(encode([r["family"], r["apic_origin"], d["device"]])))
             if r["family"] in ("catalyst_files", "catalyst_https"):
                 scope = r["scope"]
                 _require(r.get("managed_by") == "catalyst_center" and job is None
@@ -808,6 +845,8 @@ def compare_sources(root, before, after, out):
 
 
 def _trace_origin(entry):
+    if entry.get("managed_by") == "apic":
+        return {"apic_origin": entry["apic_origin"]}
     if entry.get("managed_by") != "catalyst_center":
         return {}
     scope = entry["scope"]
@@ -858,7 +897,7 @@ def trace(model, query):
         for key, track in tracks.items():
             if track["family"] != run_["family"] or track.get("site_job")!=run_.get("site_job"):
                 continue
-            if track.get("catalyst_origin") != origin:
+            if track.get("catalyst_origin") != origin or track.get("apic_origin") != run_.get("apic_origin"):
                 continue
             row = indexed.get(key)
             summary = (

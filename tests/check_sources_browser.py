@@ -94,13 +94,25 @@ def exercise(browser, options, width, height):
     expect(chosen.locator(".fields a.match").first).to_have_text("config_register")
     assert "#L" in chosen.locator(".fields a.match").first.get_attribute("href")
     tab("Controllers")
-    expect(matches).to_have_count(27)
+    expect(matches).to_have_count(57)
     select("Export only")
+    expect(matches).to_have_count(20)
+    search.fill("cisco_apic tnFvBDName")
+    expect(matches).to_have_count(1)
+    expect(chosen).to_contain_text("Nested export properties only")
+    expect(chosen).to_contain_text("fvRsBd › attributes › tnFvBDName")
+    search.fill("cisco_sdwan_manager")
     expect(matches).to_have_count(1)
     expect(chosen.locator("h2")).to_have_text("Export only")
     expect(chosen.locator(".fields span")).to_have_count(18)
+    search.fill("")
     select("HTTPS GET")
-    expect(matches).to_have_count(26)
+    expect(matches).to_have_count(37)
+    search.fill("cisco_apic")
+    expect(matches).to_have_count(11)
+    search.fill("/api/node/class/fvTenant.json")
+    expect(matches).to_have_count(1)
+    expect(chosen).to_contain_text("tenant list request")
     search.fill("getDeviceLldpCdp")
     expect(chosen).to_contain_text("ports › lldp › systemName")
     search.fill("get_physical_topology")
@@ -197,7 +209,7 @@ def exhaustive(page, db):
         for group in ["fixed", "controller", "selection", "transport"]
         for r in db[group]
     ]
-    assert len(rows) == len(records) == 283
+    assert len(rows) == len(records) == 313
     base = "https://github.com/networktocode/ntc-templates/blob/" + db["ntc"] + "/"
     bindings = fixtures = links = 0
     for (title, fields, urls), record in zip(rows, records, strict=True):

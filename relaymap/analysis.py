@@ -29,6 +29,12 @@ def comparison_boundary(before, after):
     """Keep unrelated site jobs, controller instances and input families apart."""
     if before.get("site_job") != after.get("site_job"):
         return "site_assignment_changed"
+    if "apic" in before or "apic" in after:
+        from .apic_model import origin as apic_origin
+        if apic_origin(before) != apic_origin(after):
+            return "controller_source_changed"
+        if before["plan_sha256"] != after["plan_sha256"]:
+            return "controller_selection_changed"
     if "catalyst" in before or "catalyst" in after:
         def origin(snapshot):
             if "catalyst" not in snapshot:
@@ -53,7 +59,7 @@ def compare(before, after):
     selection=collection_scope.Difference(before,after)
     retained=retained_names(after)
     limited = any(s.get("controller", {}).get("incomplete") for s in (before, after))
-    if any(s.get(key, {}).get("incomplete") for s in (before, after) for key in ("manager", "catalyst")):
+    if any(s.get(key, {}).get("incomplete") for s in (before, after) for key in ("manager", "catalyst", "apic")):
         limited=True
     if limited:
         gaps.append({"device": None, "reason": "incomplete_controller_scope"})
@@ -71,9 +77,9 @@ def compare(before, after):
             "host", "port", "platform")
         if left.get("transport")=="manager":
             bindings=("host","platform","manager_origin","manager_identity")
-        if left.get("transport") == "catalyst":
+        if left.get("transport") in ("catalyst", "apic"):
             from .facts import identity
-            bindings = ("catalyst_origin", "name", "platform")
+            bindings = (left["transport"] + "_origin", "name", "platform")
             serials = [set(identity(item)["serials"]) for item in (left, right)]
             if all(serials) and serials[0] != serials[1]:
                 gaps.append({"device": name, "reason": "serial_set_changed"})

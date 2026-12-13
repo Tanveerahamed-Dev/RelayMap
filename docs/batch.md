@@ -55,8 +55,10 @@ The required root fields are `parallel` and `jobs`. Choose 1–4 parallel source
 | `manager` | [SD-WAN Manager scope](manager.md) | Saved response folder | Existing Manager HTTPS reader |
 | `manager_export` | Omit | A single [DevNet export](manager.md) | File input only |
 | `catalyst` | [Catalyst Center scope](catalyst-center.md) | Saved response folder | Existing Catalyst Center HTTPS reader |
+| `apic` | [APIC class selection](apic.md) | Saved class responses | One APIC origin with an existing session |
+| `apic_export` | Omit | One [ACI export](apic.md#use-existing-files) | File input only |
 
-Each source defaults to files. For a live source set `live` to true and omit `files`. Select `known_hosts` for live SSH. An optional `ca_file` applies to direct HTTPS, Manager and Catalyst Center. The Dashboard origin and trust behavior come from its adapter.
+Each source defaults to files. For a live source set `live` to true and omit `files`. Select `known_hosts` for live SSH. An optional `ca_file` applies to direct HTTPS, Manager, Catalyst Center and APIC. The Dashboard origin and trust behavior come from its adapter.
 
 Direct file and device jobs can specify `workers` and an optional `limits` path to [session limits](session-limits.md). A `.site.json` assignment requires the corresponding `job_sha256`, label and method. The original assignment supplies workers and limits. A mixed run starts fresh collections. Use individual collectors for selective refresh, historical seeds or continuation.
 
@@ -66,9 +68,9 @@ The runner checks the largest simultaneous combination of approved workers. Each
 
 Use only approved targets, pinned host keys or validated certificates, and accounts authorized for the exact operations. In **Review a saved plan**, inspect the device targets, conditional commands, controller scopes and maximum slots. A live batch requires an explicit authorization check before the credential prompts. Cancelling before dispatch leaves every job unstarted.
 
-On the CLI, inspect `batch plan` on the intended machine, then supply its reviewed digest as `--plan-sha256` to `batch run` along with `--live` and a new destination. An offline job stays offline in a mixed batch. Do not add credentials to JSON, arguments or logs. Each live source requests its own account assignments or token. A reviewed site digest must come from the issuing manifest.
+On the CLI, inspect `batch plan` on the intended machine, then supply its reviewed digest as `--plan-sha256` to `batch run` along with `--live` and a new destination. An offline job stays offline in a mixed batch. Do not add credentials to JSON, arguments or logs. Each live source requests its own account assignments, token or existing APIC session value. A reviewed site digest must come from the issuing manifest.
 
-The runner reloads plans and trust files after credential entry. A changed selection or trust digest prevents dispatch. The review binds the manifest, effective operations, input location references, selected configuration files and any single Manager export. Contents of response directories can change. Per-snapshot receipts and raw hashes describe the actual inputs consumed. No scope review can establish live privileges, device state or response completeness.
+The runner reloads plans and trust files after credential entry. A changed selection or trust digest prevents dispatch. The review binds the manifest, effective operations, input location references, selected configuration files and the exact bytes of any single Manager or APIC export. Contents of response directories can change. Per-snapshot receipts and raw hashes describe the actual inputs consumed. No scope review can establish live privileges, device state or response completeness.
 
 ## Monitor and recover
 

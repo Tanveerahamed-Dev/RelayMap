@@ -127,6 +127,33 @@ def build_identification_demo(out, *, stop=None, progress=None):
 
 
 @contextmanager
+def apic_assets():
+    source = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1])) / "examples" / "apic"
+    if source.is_dir():
+        yield source
+        return
+    with tempfile.TemporaryDirectory() as tmp:
+        copy_wheel_resources(Path(tmp), "relaymap_apic", r"[a-z0-9_-]+\.json")
+        yield Path(tmp)
+
+
+def build_apic_demo(out, *, stop=None, progress=None):
+    from .apic_capture import collect
+    from .apic_contract import CAPTURE_LIMIT, DEMO
+    from .apic_input import Export
+    from .inventory import read_file
+    with apic_assets() as assets:
+        source = assets / "sample_export.json"
+        if digest(read_file(source, CAPTURE_LIMIT)) != DEMO:
+            raise ValueError("APIC demonstration file digest mismatch")
+        collect(None, Export(source), out, stop=stop, progress=progress)
+    snap = verify(out)
+    if not snap["apic"]["sample"]:
+        raise ValueError("APIC demonstration file changed")
+    return snap
+
+
+@contextmanager
 def catalyst_assets():
     source = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1])) / "examples" / "catalyst"
     if source.is_dir():

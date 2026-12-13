@@ -14,7 +14,7 @@
     paloalto_panos:"Palo Alto PAN-OS", checkpoint_gaia:"Check Point Gaia", extreme_exos:"Extreme EXOS",
     alcatel_sros:"Nokia SR OS", alcatel_aos:"Alcatel AOS", brocade_fastiron:"Brocade FastIron",
     meraki_dashboard:"Meraki Dashboard", cisco_sdwan_manager:"Cisco SD-WAN Manager",
-    cisco_catalyst_center:"Cisco Catalyst Center", auto:"Automatic profile"
+    cisco_catalyst_center:"Cisco Catalyst Center", cisco_apic:"Cisco APIC", auto:"Automatic profile"
   };
   const display = p => labels[p] || p;
   function add(parent, tag, text, cls) {
@@ -68,8 +68,8 @@
       const make=(step,num,adapter=false)=>{
         const base=source.get(step.sources[0]);
         const profile=step.branch || group.platform;
-        const saved=group.adapter_kind==="manager_export";
-        const projection=saved?{...base.r,method:null,path:null,query:[],fields:base.r.fields.map(parts=>[parts.at(-1)])}:base.r;
+        const saved=["manager_export","apic_export"].includes(group.adapter_kind);
+        const projection=saved?{...base.r,method:null,path:null,query:[],fields:group.adapter_kind==="apic_export"?base.r.fields:base.r.fields.map(parts=>[parts.at(-1)])}:base.r;
         const row={id:"plan/"+gi+"/"+num,section:base.section,r:projection,profile,key:step.dataset,request:step.request,
           step,group,gi,num,adapter,saved,search:[profile,display(profile),step.dataset,step.request,group.via,
             group.source_position?"job "+group.source_position:"",group.adapter_kind,group.source_position?(group.live?"live":"files"):"",
@@ -369,6 +369,10 @@
   function describe(parent,row) {
     const r=row.r;
     if(row.section==="controller") {
+      if(r.profile==="cisco_apic" && (row.saved||!r.method)){
+        add(parent,"div",row.saved?"Local APIC export. No controller request is planned.":"Nested export properties only. The tenant list GET does not select these children.","notice");
+        return;
+      }
       if(row.saved){
         add(parent,"div","This job reads one locally selected Manager export. The fields are possible properties of the exported table. No controller request is planned.","notice");
         return;
@@ -378,7 +382,7 @@
         return;
       }
       const info=add(parent,"div",null,"notice");
-      add(info,"strong",r.profile==="meraki_dashboard"?"Meraki Dashboard 1.77.0":r.profile==="cisco_catalyst_center"?"Catalyst Center 2.3.7.9":"Cisco SD-WAN Manager");
+      add(info,"strong",r.profile==="meraki_dashboard"?"Meraki Dashboard 1.77.0":r.profile==="cisco_catalyst_center"?"Catalyst Center 2.3.7.9":r.profile==="cisco_apic"?"Cisco APIC":"Cisco SD-WAN Manager");
       add(info,"p","Bodyless GET. The path is shown without query values. Live access and response availability are unverified.");
       if(r.operation)add(info,"p","Operation ID · "+r.operation);
       if(r.sdk)add(info,"p","SDK method · "+r.sdk);

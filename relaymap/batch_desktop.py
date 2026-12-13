@@ -172,7 +172,12 @@ def approve(parent, plan):
             else:
                 value = simpledialog.askstring(
                     "Reviewed controller",
-                    heading + "\nRead-only access token",
+                    heading
+                    + (
+                        "\nExisting APIC session cookie value"
+                        if item.kind == "apic"
+                        else "\nRead-only access token"
+                    ),
                     show="*",
                     parent=parent,
                 )
@@ -402,7 +407,7 @@ def build(parent):
                 kind = kinds[self.kind.get()]
                 live = self.network.get()
                 job = {"type": kind, "name": name, "live": live}
-                if kind != "manager_export":
+                if kind not in batch_plan.EXPORTS:
                     job["plan"] = self.pick(
                         "Choose a device inventory or site assignment"
                         if kind in batch_plan.DIRECT
@@ -436,10 +441,10 @@ def build(parent):
                         job["known_hosts"] = self.pick("Choose SSH known hosts")
                 if not live:
                     job["files"] = self.pick(
-                        "Select the Manager export"
-                        if kind == "manager_export"
+                        f"Select the {batch_plan.LABELS[kind]}"
+                        if kind in batch_plan.EXPORTS
                         else "Choose the response directory",
-                        kind != "manager_export",
+                        kind not in batch_plan.EXPORTS,
                     )
                 elif (
                     kind != "dashboard"
