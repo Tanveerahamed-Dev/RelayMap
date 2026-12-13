@@ -26,6 +26,12 @@ In current direct-device reports, open **Discovery rounds**. Select a round or r
 
 Addresses from these sources are required to be literal IPs. The decision ignores self-references, link-local addresses, loopback, multicast, unspecified values and untrusted names. Address matching is limited to the supplied inventory. It does not establish identity or global routing-instance equivalence. Do not use the same management IP across tenants in one run. A switch's operational table must contain the relevant data. The collector does not add extra source commands to the plan.
 
+## Cisco ASA BGP rows without an outgoing interface
+
+An ASA route can show a BGP prefix, mask, distance, metric, next hop and elapsed time without a port. [Cisco's ASA BGP Routes example](https://www.cisco.com/c/en/us/support/docs/security/asa-5500-x-series-next-generation-firewalls/118050-config-bgp-00.html) documents three such rows. The [pinned ASA template](https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/ntc_templates/templates/cisco_asa_show_route.textfsm#L18-L25) permits this last field to be absent. The comparison checks that each portless row is present in the original display on a single line, with a literal next hop and a complete clock. The source bytes are preserved.
+
+The next hop stays visible in the route table. RelayMap cannot identify the outgoing port from this row and does not let it qualify a conditional collection target. An unrelated observation can still qualify the same device. A capture that ends exactly at a valid clock is indistinguishable from that documented rendering. Check independent capture evidence before concluding whether the display was complete. Older recordings that classified this layout as incomplete may fail strict replay in this version. Keep the original folder.
+
 ## PAN-OS interface routes
 
 The PAN-OS virtual-router table can put the firewall's own interface address in the next-hop column. Before planning another connection, RelayMap checks the flags on each route. The native address and port remain visible in the stored row.

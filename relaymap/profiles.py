@@ -13,6 +13,7 @@ from . import (
     expanded,
     forwarding_tables,
     ios_ip,
+    asa_routes,
     panos_routes,
     routeros_tables,
     s300,
@@ -225,7 +226,7 @@ SIGNATURES = {
         "arp": (r"^\s*\S+\s+[0-9.]+\s+[0-9a-f.]+\s+\d+", "ip_address mac_address interface"),
         "bgp": (r"Neighbor\s+V\s+AS\s+MsgRcvd", "bgp_neigh neigh_as state_pfxrcd"),
         "failover": (r"^Failover ", "state role"),
-        "routes": (r"Codes:|Gateway of last resort", "protocol network netmask nexthopif"),
+        "routes": (r"Codes:|Gateway of last resort", "protocol network netmask"),
     },
     "huawei_vrp": {
         "version": (r"VRP.*software", "vrp_version product_version model"),
@@ -406,6 +407,8 @@ def parse_table(platform, key, text):
         raise ValueError("incomplete_output")
     if vlan_cells is not None:
         s300.restore(rows,vlan_cells)
+    if (platform, key) == (asa_routes.PROFILE, "routes"):
+        asa_routes.check_interfaces(text, rows)
     if any(not row.get(field) for row in rows for field in required.split()):
         raise ValueError("incomplete_output")
     if key in {"version", "hostname", "uptime"} and len(rows) != 1:

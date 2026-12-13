@@ -108,6 +108,9 @@ def _evidence(device, enabled):
                 continue
             if terminal_route(device["platform"], row):
                 continue
+            if device["platform"] == "cisco_asa" and not row["nexthopif"]:
+                # A saved BGP next hop may lack an observed outgoing port.
+                continue
             hops, _ = selectors(device["platform"], row)
             for via in _values(hops):
                 yield "route_next_hop", via, ref, None, None
