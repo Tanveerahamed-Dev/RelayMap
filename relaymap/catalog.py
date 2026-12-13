@@ -394,8 +394,8 @@ def parse(platform: str, dataset: str, body: bytes) -> list[dict[str, object]]:
         raise ValueError("template_unavailable") from None
     except textfsm.TextFSMError:
         raise ValueError("unrecognized_output") from None
-    if ceos:
-        rows = eos_inventory.ceos_rows(text, rows)
+    if (platform, dataset) == ("arista_eos", "inventory"):
+        rows = eos_inventory.inventory_rows(text, rows)
     _verify_shape(platform, dataset, text, rows)
     try:
         _verify_values(platform, dataset, rows)
