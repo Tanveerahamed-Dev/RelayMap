@@ -178,8 +178,101 @@ class EarlierEvidence(unittest.TestCase):
                 accepted, [(sha(encoded("BLUE")), 1), (sha(encoded("RED")), 2)]
             )
 
+    def test_no_partial_route_or_cross_display_survives(self):
+        other = (SUMMARY / "route_summary.RED.txt").read_bytes()
+        red = (EDGE / "routes.RED.txt").read_bytes().splitlines(keepends=True)[-1]
+        route = ROUTES.splitlines(keepends=True)[-1]
+        cut = route.partition(b" via ")[0] + b"\n"
+        heading = other.splitlines(keepends=True)[0]
+        for invalid in (
+            ROUTES + heading,
+            ROUTES + other,
+            ROUTES + ARP,
+            ROUTES + cut,
+            ROUTES.removesuffix(route) + cut,
+            ROUTES + heading + red,
+            ROUTES + REPORT,
+            ROUTES + route,
+            ROUTES.replace(b"\nGateway", b"\n  VRF: RED\nGateway"),
+            ROUTES.replace(b"\nGateway", b"\n  unrelated data\nGateway"),
+            ROUTES.replace(b"via 192.0.2.2", b"via 192.0.2.2 extra"),
+        ):
+            with self.subTest(size=len(invalid)):
+                rows, ctx, reason = check("routes", invalid, receipt())
+                self.assertTrue(reason)
+                self.assertIsNone(rows)
+                self.assertEqual(ctx["basis"], "unconfirmed")
+        note = next(s for s in REPORT.splitlines(keepends=True) if b"External:" in s)
+        for invalid in (
+            REPORT + note,
+            REPORT + other,
+            REPORT + ROUTES,
+            REPORT + heading,
+        ):
+            self.assertIsNone(check("route_summary", invalid, receipt())[0])
+
+    def test_subnet_groups_require_consistent_counts_and_networks(self):
+        start = ROUTES[: ROUTES.index(b"\nB*")] + b"\n"
+        group = b"      192.0.2.0/25 is subnetted, 2 subnets\n"
+        table = (
+            b"C        192.0.2.0 is directly connected, Ethernet0/1\n"
+            b"C        192.0.2.128 is directly connected, Ethernet0/2\n"
+        )
+        rows, context, reason = check("routes", start + group + table, receipt())
+        self.assertIsNone(reason)
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(context["basis"], "native_heading")
+        for part in (
+            group.replace(b"2 subnets", b"3 subnets") + table,
+            group.replace(b"192.0.2.0", b"198.51.100.0") + table,
+            group + table.replace(b"192.0.2.128", b"198.51.100.128"),
+            group + table.splitlines(keepends=True)[0] + group + table,
+        ):
+            self.assertIsNone(check("routes", start + part, receipt())[0])
+
+    def test_legend_columns_complete_next_hop_and_variable_masks(self):
+        # The public NTC example has two-character OSPF legend codes.
+        full = ROUTES.replace(
+            b"\nGateway",
+            b"\n       N1 - OSPF NSSA external type 1, N2 - OSPF NSSA external type 2\nGateway",
+        ).replace(b"via 192.0.2.2,", b"via 192.0.2.2 (RED),")
+        rows, _, reason = check("routes", full, receipt())
+        self.assertIsNone(reason)
+        self.assertEqual(
+            [(r["vrf"], r["nexthop_vrf"]) for r in rows], [("BLUE", "RED")] * 2
+        )
+        self.assertIsNone(check("routes", full.rstrip() + b" extra\n", receipt())[0])
+        start = ROUTES[: ROUTES.index(b"\nB*")] + b"\n"
+        data = (
+            b"      192.0.2.0/24 is variably subnetted, 2 subnets, 2 masks\n"
+            b"C        192.0.2.0/25 is directly connected, Ethernet0/1\n"
+            b"L        192.0.2.1/32 is directly connected, Ethernet0/1\n"
+        )
+        self.assertEqual(len(check("routes", start + data, receipt())[0]), 2)
+        self.assertIsNone(
+            check("routes", start + data.replace(b"2 masks", b"1 mask"), receipt())[0]
+        )
+        self.assertIsNone(
+            check(
+                "routes",
+                start + data.replace(b"192.0.2.1/32", b"192.0.3.1/32"),
+                receipt(),
+            )[0]
+        )
+
 
 class MemberLinks(unittest.TestCase):
+    def test_padded_numbers_can_block_but_not_authenticate_a_port(self):
+        for other in ("Gi01", "GigabitEthernet01"):
+            inventory = [INVENTORY[0], {**INVENTORY[1], "interfaces": [other]}]
+            self.assertEqual(
+                check("arp", ARP, receipt(inventory))[2], "arp_membership_ambiguous"
+            )
+        inventory = [INVENTORY[0], {**INVENTORY[1], "interfaces": ["Gi1.0"]}]
+        self.assertEqual(
+            check("arp", ARP, receipt(inventory))[0], parse(IOS, "arp", ARP)
+        )
+
     def test_exact_and_corroborated_interface_abbreviations(self):
         for short, long in (
             ("Gi1", "GigabitEthernet1"),

@@ -5,6 +5,7 @@ Selection.scope and the returned native rows are sensitive in memory. Only
 the context dictionary and fixed error codes are intended for masked output.
 """
 
+import ipaddress
 import re
 from collections import defaultdict
 from dataclasses import dataclass, field
@@ -34,6 +35,13 @@ _COLLISIONS = {
 }
 _BY_CASE = {k.casefold(): v for k, v in _COLLISIONS.items()}
 _DATASETS = ("routes", "route_summary", "arp")
+_SUBNET = re.compile(
+    r" +([0-9.]+)/([0-9]{1,2}) is (variably )?subnetted, ([0-9]{1,8}) subnets?(?:, ([0-9]{1,3}) masks?)?"
+)
+_GATEWAY = re.compile(
+    r"Gateway of last resort is (?:not set|([0-9.]+) to network ([0-9.]+))"
+)
+_LEGEND = re.compile(r"(?:[a-zA-Z*%+]{1,3}|[NEL][12]) +- +[^:\r\n]+")
 _PARSE_ERRORS = {
     "invalid_encoding",
     "unsupported_control",
@@ -50,6 +58,9 @@ _PARSE_ERRORS = {
     "invalid_route_summary",
     "summary_count_mismatch",
     "summary_scope_unconfirmed",
+    "recorded_route_mismatch",
+    "recorded_route_count_mismatch",
+    "recorded_summary_mismatch",
 }
 
 
@@ -130,7 +141,10 @@ def _port(value):
         return None
     prefix, suffix = found.groups()
     base = _BY_CASE.get(prefix.casefold(), prefix)
-    return (base.casefold(), suffix)
+    # Fold numeric padding only for collision detection. Admission below
+    # still compares the entire suffix literally, including subinterface IDs.
+    blocked = re.sub(r"[0-9]+", lambda m: m[0].lstrip("0") or "0", suffix)
+    return (base.casefold(), blocked)
 
 
 def _arp(lines, rows, inventories, position):
@@ -189,6 +203,136 @@ def _arp(lines, rows, inventories, position):
     return abbreviated
 
 
+def _require(condition, code="recorded_route_mismatch"):
+    if not condition:
+        raise ValueError(code)
+
+
+def _summary(lines, rows, scope):
+    names = [
+        i
+        for i, s in enumerate(lines)
+        if re.match(r"IP\s+routing\s+table\s+name\s+is\s+", s)
+    ]
+    _require(names == [0], "summary_scope_unconfirmed")
+    route_limits._ios(rows, scope)
+    headers = [i for i, s in enumerate(lines) if s.startswith("Route Source")]
+    _require(
+        len(headers) == 1 and lines[-1].startswith("Total "),
+        "recorded_summary_mismatch",
+    )
+    physical = [s for s in lines[headers[0] + 1 :] if not s[0].isspace()]
+    _require(len(physical) == len(rows), "recorded_summary_mismatch")
+    columns = (
+        "route_source",
+        "networks",
+        "subnets",
+        "replicates",
+        "overhead",
+        "memory",
+    )
+    for line, row in zip(physical, rows, strict=True):
+        _require(
+            line.split() == " ".join(row[k] for k in columns).split(),
+            "recorded_summary_mismatch",
+        )
+
+
+def _group(marker):
+    address, length, variable, size, masks = marker.groups()
+    addr = ipaddress.IPv4Address(address)
+    mask = int(length)
+    # A single-mask heading supplies the length of each child, not
+    # necessarily the length of the enclosing major network.
+    first = addr.packed[0]
+    major = 8 if first < 128 else 16 if first < 192 else 24
+    _require(first < 224 and major <= mask <= 32 and str(mask) == length)
+    _require(bool(variable) == bool(masks))
+    count = int(size)
+    distinct = int(masks or 1)
+    _require(0 < distinct <= count, "recorded_route_count_mismatch")
+    bound = ipaddress.IPv4Network((address, mask if variable else major))
+    return bound, None if variable else length, count, distinct
+
+
+def _tail(row):
+    if row["nexthop_ip"]:
+        _require(row["distance"] and row["metric"])
+        value = f"[{row['distance']}/{row['metric']}] via {row['nexthop_ip']}"
+        if row["nexthop_vrf"]:
+            value += f" ({row['nexthop_vrf']})"
+    else:
+        _require(
+            not row["nexthop_vrf"]
+            and not row["distance"]
+            and not row["metric"]
+            and row["nexthop_if"]
+        )
+        value = "is directly connected"
+    for field_name in ("uptime", "nexthop_if"):
+        if row[field_name]:
+            value += ", " + row[field_name]
+    return value
+
+
+def _routes(lines, rows):
+    """Close the complete, single-line-per-route format used by these recordings."""
+    _require(lines[0].startswith("Routing Table:"), "routing_scope_mismatch")
+    _require(len(lines) >= 4 and lines[1].startswith("Codes: "))
+    _require(_LEGEND.fullmatch(lines[1].removeprefix("Codes: ").lstrip()))
+    gateways = [i for i, s in enumerate(lines) if s.startswith("Gateway")]
+    _require(len(gateways) == 1)
+    gate = gateways[0]
+    for description in lines[2:gate]:
+        _require(description[0] == " " and _LEGEND.fullmatch(description.strip()))
+    gateway = _GATEWAY.fullmatch(lines[gate])
+    _require(gateway)
+    for value in gateway.groups():
+        if value:
+            ipaddress.IPv4Address(value)
+
+    count_code = "recorded_route_count_mismatch"
+    remaining = index = 0
+    seen = set()
+    for line in lines[gate + 1 :]:
+        marker = _SUBNET.fullmatch(line)
+        if marker:
+            _require(not remaining, count_code)
+            bound, implicit, remaining, distinct = _group(marker)
+            _require(remaining <= len(rows) - index, count_code)
+            lengths = set()
+            continue
+        _require(index < len(rows) and not line[0].isspace(), count_code)
+        row = rows[index]
+        prefix = ipaddress.IPv4Network(row["network"] + "/" + row["prefix_length"])
+        _require(prefix not in seen, count_code)
+        seen.add(prefix)
+        start = line.find(row["network"])
+        _require(start > 0 and line[start - 1].isspace())
+        _require(
+            "".join(line[:start].split()) == row["protocol"] + row["flag"] + row["type"]
+        )
+        fields = line[start:].split(None, 1)
+        _require(len(fields) == 2 and fields[1] == _tail(row))
+        if fields[0] != str(prefix):
+            _require(
+                remaining
+                and implicit == row["prefix_length"]
+                and fields[0] == row["network"]
+            )
+        if remaining:
+            _require(
+                prefix.subnet_of(bound)
+                and (implicit is None or row["prefix_length"] == implicit),
+                count_code,
+            )
+            lengths.add(prefix.prefixlen)
+            remaining -= 1
+            _require(remaining or len(lengths) == distinct, count_code)
+        index += 1
+    _require(index == len(rows) and not remaining, count_code)
+
+
 def validate(profile, selection, body, prior):
     """Require a single prior verified VRF table from this same device log."""
     context = {
@@ -239,24 +383,16 @@ def validate(profile, selection, body, prior):
             .replace("\r\n", "\n")
             .strip("\n")
         )
-        lines = [line for line in source.split("\n") if line.strip()]
+        lines = [line.rstrip() for line in source.split("\n") if line.strip()]
         if selection.dataset == "arp":
             n = _arp(lines, rows, inventories, context["inventory_row"])
             context.update(basis="interface_membership", abbreviation_rows=n)
         elif selection.dataset == "routes":
             scopes.validate_table(profile, scopes.ROUTE_PREFIX + scope, body, rows)
-            if not lines[0].startswith("Routing Table:"):
-                raise ValueError("routing_scope_mismatch")
+            _routes(lines, rows)
             context["basis"] = "native_heading"
         else:
-            labels = [
-                line
-                for line in lines
-                if re.match(r"IP\s+routing\s+table\s+name\s+is\s+", line)
-            ]
-            if len(labels) != 1 or labels[0] != lines[0]:
-                raise ValueError("summary_scope_unconfirmed")
-            route_limits._ios(rows, scope)
+            _summary(lines, rows, scope)
             context["basis"] = "native_heading"
     except (ValueError, IndexError, KeyError, AttributeError, TypeError) as exc:
         reason = str(exc)
