@@ -13,6 +13,7 @@ from . import (
     expanded,
     forwarding_tables,
     ios_ip,
+    panos_routes,
     routeros_tables,
     s300,
     switch_tables,
@@ -386,6 +387,8 @@ def parse_table(platform, key, text):
         # Always specify exact resources, never an external index or a user path.
         rows=[]
         source = ios_ip.template_input(text) if (platform,key)==(ios_ip.PROFILE,ios_ip.IP) else text
+        if (platform, key) == (panos_routes.PROFILE, "routes"):
+            source = panos_routes.template_input(text)
         for block in switch_tables.blocks(platform,key,source):
             parser = clitable.CliTable(template_dir=str(files("ntc_templates") / "templates"))
             parser.ParseCmd(block, templates=":".join(resources(platform, key)))
@@ -417,6 +420,8 @@ def parse_table(platform, key, text):
         forwarding_tables.validate(platform,key,text,rows)
     if platform==ios_ip.PROFILE and (key==ios_ip.GENERAL or key in ios_ip.COMMANDS):
         ios_ip.validate(key,text,rows)
+    if (platform, key) == (panos_routes.PROFILE, "routes"):
+        panos_routes.validate(text, rows)
     if access is not None:
         access_tables.validate(platform,key,access,rows)
     if (platform, key) == ("cisco_nxos", "ospf"):

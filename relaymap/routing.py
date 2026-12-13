@@ -2,6 +2,7 @@
 
 import ipaddress
 
+from . import panos_routes
 from .scopes import name_of
 
 
@@ -58,6 +59,8 @@ def terminal_route(platform, row):
         return {"C": "connected_route", "L": "local_route"}.get(row["protocol"])
     if platform == "cisco_nxos":
         return {"direct": "connected_route", "local": "local_route"}.get(row["protocol"])
+    if platform == panos_routes.PROFILE:
+        return panos_routes.terminal(row)
     if platform == "huawei_vrp" and row["protocol"] == "Direct":
         return "connected_route"
     if platform == "hp_procurve" and row["type"].casefold()=="connected":

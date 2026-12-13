@@ -26,6 +26,22 @@ In current direct-device reports, open **Discovery rounds**. Select a round or r
 
 Addresses from these sources are required to be literal IPs. The decision ignores self-references, link-local addresses, loopback, multicast, unspecified values and untrusted names. Address matching is limited to the supplied inventory. It does not establish identity or global routing-instance equivalence. Do not use the same management IP across tenants in one run. A switch's operational table must contain the relevant data. The collector does not add extra source commands to the plan.
 
+## PAN-OS interface routes
+
+The PAN-OS virtual-router table can put the firewall's own interface address in the next-hop column. Before planning another connection, RelayMap checks the flags on each route. The native address and port remain visible in the stored row.
+
+| Route flags | Interpretation | Discovery and route trace |
+| --- | --- | --- |
+| `A C` | Connected network | This row cannot qualify a target. The trace ends at the connected network. |
+| `A H` | Local interface host | This row cannot qualify a target. The trace ends at the local host. |
+| `A S` | Active static route | A literal next hop can qualify a listed target that allows `route_next_hop`. A trace still needs evidence of the next-hop interface owner. |
+
+The [PAN-OS route flag definitions](https://docs.paloaltonetworks.com/ngfw/help/12-1/network/network-virtual-routers/more-runtime-stats-for-a-virtual-router/routing-tab) and the [vendor's five-row virtual-router example](https://knowledgebase.paloaltonetworks.com/KCSArticleDetail?id=kA10g000000PNOTCA4) document these cases. They do not establish forwarding or reachability. A different observation can still qualify the same address.
+
+The [pinned template](https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/ntc_templates/templates/paloalto_panos_show_routing_route.textfsm) expects spaces for blank trailing fields. The parser can restore trailing whitespace for these three layouts when the heading and populated columns align with the example and the reported total matches. RelayMap checks the displayed values against each parsed row in order and retains the original bytes. The [public transcript](https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/tests/paloalto_panos/show_routing_route/paloalto_panos_show_routing_route.raw) declares 98 routes and supplies 28. It still fails the count check. A transcript without a total cannot establish completeness.
+
+**Replaying older evidence.** A saved report, paged route index, parser outcome or earlier discovery round may disagree with the corrected interpretation. Strict verification stops on that difference. Keep the original folder and digest. Check the original evidence with the matching collector version and import the original responses into a separate folder to review the new decisions.
+
 ## Reproduce offline
 
 ```powershell
