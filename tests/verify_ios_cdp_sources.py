@@ -99,6 +99,38 @@ GENIE_FILES = (
 )
 
 
+VARIANTS = (
+    (
+        ios_cdp.XR,
+        "cisco_xr_show_cdp_neighbors_detail.raw",
+        "cisco_xr_show_cdp_neighbors_detail.yml",
+        "94655dbbc1796f6a551b1300b87fd567d1b2a60a",
+        "b06f904e7f48e1486146f3b9408d4522b76fd6d7",
+    ),
+    (
+        ios_cdp.WLC,
+        "cisco_wlc_ssh_show_cdp_neighbors_detail.raw",
+        "cisco_wlc_ssh_show_cdp_neighbors_detail.yml",
+        "2ca67fbee3104240725fd2f95e84f4a907321f4f",
+        "c8435df52618d722dd2d87bfdcc9ba312c499537",
+    ),
+    (
+        ios_cdp.XR,
+        "golden_output_1_output.txt",
+        "golden_output_1_expected.py",
+        "5a835ff2075f905a0523b6c64b6dfaa77263f219",
+        "7e2e7ee1b4904798489a3dd22c8a5c2b746cb474",
+    ),
+    (
+        ios_cdp.XR,
+        "golden_output_2_output.txt",
+        "golden_output_2_expected.py",
+        "ebf2ad2fb45c378dcb8b0ed6e11dc092eacfbd3f",
+        "6e164e65bd4e14b449c747a4cafe7fa54c9bb675",
+    ),
+)
+
+
 def read(root, name, expected):
     file = root / name
     assert not file.is_symlink() and file.stat().st_size <= 65536, name
@@ -115,14 +147,14 @@ def reference(raw):
     return ast.literal_eval(statement.value)
 
 
-def check(rows, body, explicit):
+def check(rows, body, explicit, *, platform=ios_cdp.PROFILE):
     candidates = {row["mgmt_address"] for row in rows if row["mgmt_address"]}
     expected = {value for values in explicit for value in values}
     assert expected <= candidates
     seed = {
         "name": "origin",
         "host": "192.0.2.253",
-        "platform": ios_cdp.PROFILE,
+        "platform": platform,
         "datasets": ["cdp"],
     }
     targets = [
@@ -141,7 +173,7 @@ def check(rows, body, explicit):
         "sha256": hashlib.sha256(body).hexdigest(),
         "rows": rows,
         "status": "ok",
-        "cdp_context": ios_cdp.context(body, rows),
+        "cdp_context": ios_cdp.context(body, rows, platform=platform),
     }
     origin = {**seed, "results": [table], "depth": 0}
     policy = Eligibility(devices)
@@ -229,17 +261,64 @@ def verify(ntc, genie):
     )
 
 
+def verify_entry_only(ntc_xr, ntc_wlc, genie_xr):
+    totals = {ios_cdp.XR: 0, ios_cdp.WLC: 0}
+    folders = (ntc_xr, ntc_wlc, genie_xr, genie_xr)
+    for root, case in zip(folders, VARIANTS, strict=True):
+        platform, name, model, response_id, expected_id = case
+        body = read(root, name, response_id)
+        expected = read(root, model, expected_id)
+        rows = parse(platform, "cdp", body)
+        if model.endswith(".yml"):
+            assert rows == yaml.safe_load(expected)["parsed_sample"]
+        else:
+            entries = reference(expected)["index"].values()
+            for row, entry in zip(rows, entries, strict=True):
+                assert row["chassis_id"] == entry["device_id"]
+                assert row["mgmt_address"] in entry["entry_addresses"]
+        lines = body.splitlines()
+        assert not any(
+            line.strip().lower().startswith((b"management address", b"mgmt address"))
+            for line in lines
+        )
+        contexts = ios_cdp.context(body, rows, platform=platform)
+        label = "IPv4 address: " if platform == ios_cdp.XR else "IP address: "
+        for native, role in zip(rows, contexts, strict=True):
+            assert role["state"] == "entry_only"
+            address_line = role["entry_line"]
+            assert lines[address_line - 2].strip() == b"Entry address(es):"
+            assert (
+                lines[address_line - 1].decode().strip()
+                == label + native["mgmt_address"]
+            )
+        observed, allowed = check(rows, body, [set() for _ in rows], platform=platform)
+        assert observed == len(rows) and allowed == 0
+        totals[platform] += observed
+    assert totals == {ios_cdp.XR: 26, ios_cdp.WLC: 3}
+    print(
+        "26 IOS XR and 3 AireOS CDP entry observations retained. Zero eligible management addresses."
+    )
+
+
 def main():
     args = argparse.ArgumentParser(description=__doc__)
     args.add_argument("--ntc", type=Path, required=True)
     args.add_argument("--genie", type=Path, required=True)
+    args.add_argument("--ntc-xr", type=Path)
+    args.add_argument("--ntc-wlc", type=Path)
+    args.add_argument("--genie-xr", type=Path)
     options = args.parse_args()
+    variants = (options.ntc_xr, options.ntc_wlc, options.genie_xr)
+    if any(variants) and not all(variants):
+        args.error("supply all three IOS XR and AireOS fixture directories together")
     if not __debug__:
         raise SystemExit(
             "Run without optimization so all source assertions are checked."
         )
     with patch("socket.socket", side_effect=AssertionError("offline")) as sock:
         verify(options.ntc, options.genie)
+        if all(variants):
+            verify_entry_only(*variants)
         assert not sock.call_count
 
 

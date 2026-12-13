@@ -202,6 +202,134 @@ class Roles(unittest.TestCase):
                 self.assertEqual(links([device])[0]["address"], MGMT)
 
 
+# The two entry-only layouts are distinct. For each test, use a source with
+# a listed conditional target equal to the original entry address.
+WLC_SAMPLE = (
+    Path(__file__).resolve().parents[1]
+    / "examples/wireless/responses/campus-air/cdp.txt"
+)
+XR_SAMPLE = """-------------------------
+Device ID: remote
+SysName : remote
+Entry address(es):
+  IPv4 address: 192.0.2.6
+Platform: cisco,  Capabilities: Router
+Interface: GigabitEthernet0/0/0/0
+Port ID (outgoing port): GigabitEthernet0/0/0/1
+Holdtime : 166 sec
+
+Version :
+Simulated software
+
+advertisement version: 2
+"""
+
+
+class EntryOnly(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch("socket.socket", side_effect=AssertionError("offline")))
+        self.enterContext(
+            patch("getpass.getpass", side_effect=AssertionError("no login"))
+        )
+        self.inputs = self.root / "inputs"
+        (self.inputs / "source").mkdir(parents=True)
+        self.samples = (
+            (ios_cdp.XR, XR_SAMPLE, "IOS XR", 5),
+            (
+                ios_cdp.WLC,
+                WLC_SAMPLE.read_text().replace("192.0.2.1", ENTRY),
+                "AireOS",
+                4,
+            ),
+        )
+
+    def run_capture(self, platform, text):
+        items = [d.record() for d in pool()]
+        items[0]["platform"] = platform
+        devices = inventory({"devices": items})
+        (self.inputs / "source/cdp.txt").write_bytes(text.encode())
+        out = self.root / platform
+        calls = []
+
+        class Trace(Files):
+            def collect(self, device, limit, stop):
+                calls.append(device.host)
+                yield from super().collect(device, limit, stop)
+
+        snap = run(devices, Trace(self.inputs), out)
+        self.assertEqual(calls, [devices[0].host])
+        self.assertEqual(verify(out), snap)
+        self.assertEqual([d["round"] for d in snap["discovery"]], [1, None, None])
+        self.assertIsNone(snap["links"][0]["address"])
+        return out, snap["devices"][0]["results"][0]
+
+    def test_authoritative_entry_lines_keep_native_columns_but_cannot_start_work(self):
+        for platform, text, label, line in self.samples:
+            with self.subTest(platform=platform):
+                out, result = self.run_capture(platform, text)
+                self.assertEqual(result["rows"][0]["mgmt_address"], ENTRY)
+                self.assertEqual(result["cdp_context"][0]["entry_line"], line)
+                self.assertEqual(result["cdp_context"][0]["state"], "entry_only")
+                html = (out / "report.html").read_text("utf8")
+                self.assertIn(label + " CDP address evidence", html)
+                self.assertIn("These rows cannot qualify", html)
+                self.assertIn("mgmt_address (entry)", html)
+
+    def test_an_ios_management_layout_cannot_be_applied_to_xr_or_aireos(self):
+        for platform, text, _, _ in self.samples:
+            with self.subTest(platform=platform):
+                out, result = self.run_capture(
+                    platform, text + "\n" + HEADER + "\n" + VALUE + "\n"
+                )
+                self.assertIsNone(result["cdp_context"][0]["management_ipv4"])
+                self.assertEqual(
+                    result["cdp_context"][0]["state"], "layout_unconfirmed"
+                )
+                item = json.loads((out / "journal/0.json").read_bytes())
+                item["results"][0]["cdp_context"] = capture(FULL)["cdp_context"]
+                (out / "journal/0.json").write_bytes(encode(item))
+                with self.assertRaisesRegex(ValueError, "CDP"):
+                    verify(out)
+
+    def test_old_unmatched_entry_text_is_never_a_new_management_match(self):
+        for platform, text, _, _ in self.samples:
+            with self.subTest(platform=platform):
+                _, result = self.run_capture(platform, text)
+                table = dict(result)
+                del table["cdp_context"]
+                table["rows"] = ios_cdp.legacy(
+                    text.encode(), table["rows"], platform=platform
+                )
+                source = {**record(table), "platform": platform, "session": {}}
+                self.assertFalse(Eligibility(pool()).accepted(source))
+                passive = links([source])
+                self.assertIsNone(passive[0]["address"])
+                ios_cdp.historical_labels([source], passive, {})
+                self.assertEqual(passive[0]["address"], ENTRY)
+                self.assertEqual(passive[0]["match"], "unresolved")
+                self.assertIsNone(passive[0]["target"])
+                reserved = links([source])
+                ios_cdp.historical_labels([source], reserved, {"entry": ENTRY})
+                self.assertIsNone(reserved[0]["address"])
+                others = [source, {**pool()[1].record(), "results": []}]
+                listed = links(others)
+                ios_cdp.historical_labels(others, listed, {})
+                self.assertIsNone(listed[0]["address"])
+                self.assertIsNone(listed[0]["target"])
+                self.assertIsNone(links([source])[0]["address"])
+
+    def test_only_entry_profiles_and_ios_use_the_new_gate(self):
+        self.assertEqual(ios_cdp.PROFILES, {"cisco_xr", "cisco_ios", "cisco_wlc_ssh"})
+        for platform in ("cisco_nxos", "juniper_junos", "arista_eos"):
+            self.assertFalse(ios_cdp.covered(platform, "cdp"))
+            with self.assertRaises(ValueError):
+                ios_cdp.context(b"", [], platform=platform)
+        for platform in ios_cdp.PROFILES:
+            self.assertFalse(ios_cdp.covered(platform, "lldp"))
+            self.assertFalse(ios_cdp.covered(platform, "ap_cdp"))
+
+
 class Collection(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))

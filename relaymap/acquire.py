@@ -319,8 +319,8 @@ def acquire(device, source, depth, limit, stop, save, checkpoint=None, store_row
                                 "phase": phase, "api": meta, "http_status": http_status, "rows": rows})
                 if decision:
                     results[-1]["identification"]=decision
-                if state == "ok" and platform == ios_cdp.PROFILE and key == ios_cdp.DATASET:
-                    results[-1]["cdp_context"] = ios_cdp.context(response, rows)
+                if state == "ok" and ios_cdp.covered(platform, key):
+                    results[-1]["cdp_context"] = ios_cdp.context(response, rows, platform=platform)
                 if state=="ok" and platform==ios_ip.PROFILE and key==ios_ip.IP:
                     results[-1]["ipv4_context"]=ios_ip.context(response)
                 if sha is not None and forwarding_tables.has(platform,key):

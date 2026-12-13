@@ -60,7 +60,7 @@ RelayMap preserves the parser columns. It separately reads the explicit manageme
 | Entry IP alone or empty management section | The neighbor stays visible. Its entry address cannot trigger collection. A unique exact name can still explain a topology match. |
 | Multiple addresses, IPv6 management, conflicting record boundaries or an unsupported management layout | The row supplies no management candidate. A separately verified observation can still qualify a target. |
 
-Other profiles and LLDP keep their existing readers. Earlier IOS CDP recordings can replay only when their original address decisions agree with independently reconstructed evidence on every accepted row. A mismatch stops replay. Preserve the original files and import a copy with the corrected reader into a new destination. Recheck any conditional devices that are now missing.
+Earlier IOS CDP recordings can replay only when their original address decisions agree with independently reconstructed evidence on every accepted row. A mismatch stops replay. Preserve the original files and import a copy with the corrected reader into a new destination. Recheck any conditional devices that are now missing.
 
 ### Verify the distinction offline
 
@@ -71,6 +71,20 @@ uv run --locked --with PyYAML==6.0.3 python -m tests.verify_ios_cdp_sources --nt
 ```
 
 Both NTC files and nine of the ten unparameterized Genie files parsed. Among 21 accepted rows, 19 had a native entry IPv4 value and 11 had explicit management IPv4 evidence. In the offline inventory trial the eight entry-only observations were withheld. The [five-neighbor example](https://github.com/CiscoTestAutomation/genieparser/blob/909afaccc19c9bcfd02de49d6fafd2e831a9631f/src/genie/libs/parser/iosxe/tests/ShowCdpNeighborsDetail/cli/equal/device_output_11_output.txt) was rejected as ambiguous. These checks use public fixtures. Physical-device behavior remains unverified.
+
+### IOS XR and AireOS
+
+These CDP rows remain visible in the native table. They cannot supply a management IP for discovery or topology matching. The [IOS XR reference](https://www.cisco.com/c/en/us/td/docs/iosxr/ncs5500/sysman/b-system-management-cr-ncs5500/b-system-management-cr-ncs5500_chapter_0100.html) describes the entry addresses as network addresses. For AireOS, the [public family matrix](https://matrix.ipfabric.io/8.2.0/family/200121767) confirms the command spelling. A separate management address layout remains unverified on both profiles.
+
+The [IOS XR template](https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/ntc_templates/templates/cisco_xr_show_cdp_neighbors_detail.textfsm#L10-L21) and the [AireOS template](https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/ntc_templates/templates/cisco_wlc_ssh_show_cdp_neighbors_detail.textfsm#L9-L20) both read `mgmt_address` from the entry section. The [IOS XR sample](https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/tests/cisco_xr/show_cdp_neighbors_detail/cisco_xr_show_cdp_neighbors_detail.raw), [AireOS sample](https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/tests/cisco_wlc_ssh/show_cdp_neighbors_detail/cisco_wlc_ssh_show_cdp_neighbors_detail.raw) and [two independent XR examples](https://github.com/CiscoTestAutomation/genieparser/tree/909afaccc19c9bcfd02de49d6fafd2e831a9631f/src/genie/libs/parser/iosxr/tests/ShowCdpNeighborsDetail/cli/equal) contain 29 entry observations and no explicit management address. RelayMap retained all 29 rows and withheld all 29 management matches. NX-OS, LLDP, access-point neighbor reports and other profiles keep their existing readers.
+
+Older XR and AireOS reports can retain an unresolved entry address as historical text when the address is outside the inventory and its exclusions. It cannot authorize fresh work. Old reports that relied on entry addresses for a match or scheduling decision may fail replay.
+
+To include these four fixtures in the offline check, add the following arguments to the preceding command. Use the same pinned repositories.
+
+```text
+--ntc-xr ..\ntc-templates\tests\cisco_xr\show_cdp_neighbors_detail --ntc-wlc ..\ntc-templates\tests\cisco_wlc_ssh\show_cdp_neighbors_detail --genie-xr ..\genieparser\src\genie\libs\parser\iosxr\tests\ShowCdpNeighborsDetail\cli\equal
+```
 
 ## Reproduce offline
 

@@ -479,7 +479,7 @@ def workspace(snapshot, baseline=None, *, checks=None, reference=None):
     if any("cdp_context" in r for s in payload["runs"] for d in s["devices"] for r in d["results"]):
         bindings = {
             "if (result.api) panel.append(": (
-                "const cdpRoles=result.cdp_context?cdpEvidence(panel,result):null;\n"
+                "const cdpRoles=result.cdp_context?cdpEvidence(panel,result,device.platform):null;\n"
                 "    if (result.api) panel.append("),
             "result.rows.filter(r=>!filter.value||Object.values(r).some(match))": (
                 "result.rows.filter(r=>!filter.value||Object.values(r).some(match)"
@@ -491,7 +491,7 @@ def workspace(snapshot, baseline=None, *, checks=None, reference=None):
         }
         for old, new in bindings.items():
             if script.count(old) != 1:
-                raise RuntimeError("unexpected IOS CDP report template")
+                raise RuntimeError("unexpected CDP report template")
             script = script.replace(old, new)
         script += "\n" + _asset("ios-cdp.js")
     if packed_size:

@@ -57,8 +57,8 @@ def neighbors(device):
             continue
         for index, row in enumerate(result["rows"], 1):
             remote = row.get("neighbor_port_id") or row.get("neighbor_interface")
-            if device.get("platform") == ios_cdp.PROFILE and result["dataset"] == ios_cdp.DATASET:
-                address = _ip(ios_cdp.management(result, index)[0])
+            if ios_cdp.covered(device.get("platform"), result["dataset"]):
+                address = _ip(ios_cdp.management(result, index, platform=device["platform"])[0])
             else:
                 address = _ip(row.get("mgmt_address")) or _ip(row.get("management_ip")) or _ip(row.get("management_ipv6"))
             reported = row.get("neighbor_name") or row.get("neighbor") or ""

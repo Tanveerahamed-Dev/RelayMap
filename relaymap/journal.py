@@ -154,7 +154,7 @@ def reconstruct(raw, i, device, plan, record):
             fields.add("processing")
         if row["status"]=="ok" and effective==ios_ip.PROFILE and key==ios_ip.IP:
             fields.add("ipv4_context")
-        cdp = row["status"] == "ok" and effective == ios_cdp.PROFILE and key == ios_cdp.DATASET
+        cdp = row["status"] == "ok" and ios_cdp.covered(effective, key)
         if cdp and plan["versions"]["relaymap"] in CDP_ADDRESS and (not inherited or "cdp_context" in row):
             fields.add("cdp_context")
         if row["sha256"] is not None and forwarding_tables.has(effective,key):
@@ -232,10 +232,10 @@ def reconstruct(raw, i, device, plan, record):
             if cdp and not error:
                 if "cdp_context" in row:
                     require(json.dumps(row["cdp_context"], sort_keys=True) ==
-                            json.dumps(ios_cdp.context(body, rows), sort_keys=True),
-                            "IOS CDP management evidence differs from the response")
+                            json.dumps(ios_cdp.context(body, rows, platform=effective), sort_keys=True),
+                            "CDP management evidence differs from the response")
                 else:
-                    rows = ios_cdp.legacy(body, rows)
+                    rows = ios_cdp.legacy(body, rows, platform=effective)
             if "ipv4_context" in row:
                 require(not error and row["ipv4_context"]==ios_ip.context(body),
                         "interface context differs from the response")

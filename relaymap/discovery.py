@@ -36,14 +36,14 @@ def _evidence(device, enabled):
             if address:
                 yield routeros_tables.VIA,address,ref,row["identity"],column
     if enabled & {"lldp", "cdp"}:
-        ios = device.get("platform") == ios_cdp.PROFILE
-        tables = [t for t in device["results"] if t["dataset"] == ios_cdp.DATASET] if ios else ()
+        platform = device.get("platform")
+        tables = [t for t in device["results"] if ios_cdp.covered(platform, t["dataset"])]
         for row, ref in observed(device, "lldp", "cdp"):
             name = row.get("neighbor_name") or row.get("neighbor")
-            if ios and ref["dataset"] == ios_cdp.DATASET:
+            if ios_cdp.covered(platform, ref["dataset"]):
                 if len(tables) != 1:
                     continue
-                address, column = ios_cdp.management(tables[0], ref["row"])
+                address, column = ios_cdp.management(tables[0], ref["row"], platform=platform)
                 if address:
                     yield ref["dataset"], address, ref, name, column
                 continue

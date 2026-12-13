@@ -13,6 +13,7 @@ from pathlib import Path
 from . import (
     BRANCHED,
     CAMPUS_ACCESS,
+    CDP_ADDRESS,
     EXACT_RECEIPTS,
     FILTERED,
     FORWARDING,
@@ -281,6 +282,8 @@ def _build(plan, records, finished, *, schedule=None, folder=None):
     selected=collection_scope.bind(plan) if "collection_scope" in plan else None
     data = {**plan, "finished": finished, "devices": records,
             "links": links(records,reserved=selected.reserved()) if selected else links(records)}
+    if plan["versions"]["relaymap"] not in CDP_ADDRESS:
+        ios_cdp.historical_labels(records, data["links"], selected.reserved() if selected else {})
     if plan["schema"] == 3:
         if plan["versions"]["relaymap"] in SWITCHING:
             headers = {}
@@ -809,8 +812,8 @@ def _reconstruct(root, plan, require_all):
                 if digest(body) != result["sha256"]:
                     raise ValueError("response digest mismatch")
                 rows, error = _interpret(device, key, body)
-                if not error and device.platform == ios_cdp.PROFILE and key == ios_cdp.DATASET:
-                    rows = ios_cdp.legacy(body, rows)
+                if not error and ios_cdp.covered(device.platform, key):
+                    rows = ios_cdp.legacy(body, rows, platform=device.platform)
                 if result["error"] != error or result["status"] != ("failed" if error else "ok"):
                     raise ValueError("parse status changed")
             else:

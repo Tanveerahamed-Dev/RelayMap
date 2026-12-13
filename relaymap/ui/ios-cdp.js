@@ -1,5 +1,5 @@
 // Keep the native NTC column visible and distinguish the separate IOS section.
-function cdpEvidence(panel, result) {
+function cdpEvidence(panel, result, platform) {
   const roles = new WeakMap();
   let explicit = 0;
   result.rows.forEach((row, i) => {
@@ -7,10 +7,18 @@ function cdpEvidence(panel, result) {
     roles.set(row, context);
     if (context.management_ipv4) explicit++;
   });
-  const text = 'An explicit management IPv4 address appears in '+number(explicit)+' of '+
-    number(result.rows.length)+' rows. Only that address can qualify a listed target. '+
+  const title = {
+    cisco_ios:'IOS CDP address evidence',
+    cisco_xr:'IOS XR CDP address evidence',
+    cisco_wlc_ssh:'AireOS CDP address evidence'
+  }[platform];
+  const text = (platform==='cisco_ios'
+    ? 'An explicit management IPv4 address appears in '+number(explicit)+' of '+
+      number(result.rows.length)+' rows. Only that address can qualify a listed target. '
+    : 'RelayMap cannot establish a management address from this profile’s CDP display. '+
+      'These rows cannot qualify an IP for collection. ')+
     'The native mgmt_address column comes from Entry address(es). Line numbers refer to the saved response.';
-  const noteBox = note('IOS CDP address evidence', text, explicit===result.rows.length?'info':'notice');
+  const noteBox = note(title, text, explicit===result.rows.length?'info':'notice');
   noteBox.id = 'cdpEvidence';
   panel.append(noteBox);
   return roles;
