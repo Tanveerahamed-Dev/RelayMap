@@ -1,5 +1,7 @@
 # Run RelayMap on Windows
 
+Choose **IP Fabric archives → Offline archive example → Run example** to try the [archive review](../docs/archives.md). Choose **Review one export** or **Compare two exports** for your own local files. The reader will neither open an appliance session nor run a stored command.
+
 Choose **IP interface demo** to [inspect source rows and routing context](../docs/ip-interfaces.md). Open **Command sources** and select **Family coverage** for the [published CLI comparison](../docs/family-coverage.md). Both examples are offline.
 
 Choose **Missing tables → Three-request example** to review a partial collection and the two different outcomes of a reduced job. Open [the guide](../docs/gaps.md) before using **Prepare a follow-up job** or **Load a verified job**. Neither action initiates collection.

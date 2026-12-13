@@ -1,5 +1,7 @@
 # Start a collection
 
+Already have an IP Fabric TAR export? Use **IP Fabric archives** for the [offline reader](archives.md). It compares evidence without contacting the listed devices. A separate inventory governs any new job.
+
 To compare Cisco interface addresses with routing-instance membership, see the [IPv4 interface guide](ip-interfaces.md). Use **Family coverage** in **Command sources** to review [the exact published row matches](family-coverage.md) for your platform.
 
 For an earlier direct collection with missing results, start with [Missing tables](gaps.md). Choose the original inventory and a verified device snapshot. Generating the assignment and loading it into the collector are offline steps.

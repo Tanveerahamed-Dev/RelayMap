@@ -1,5 +1,7 @@
 # Collection engine
 
+The [offline archive reader](archives.md) can stage a subset of earlier responses for this pipeline or issue a separate job to review. It uses an independently supplied inventory. Stored command strings never reach the transport. A [loopback test](../tests/test_archive_wire.py) verifies the boundary from the approved inventory to the exact requests received by a simulated device.
+
 [Mixed collection](batch.md) coordinates these independent pipelines within one local process. It validates source selections before dispatch and replays each eligible result before linking it into the combined inventory. A [selected repeat](repeat.md) verifies the earlier batch and recompiles just the requested positions from the original manifest. Repeating a source never supplies a retained response or activates an omitted controller.
 
 Use the [offline source browser](command-sources.md) to check selected operations before collection. It maps a validated plan to the command and parser references. It cannot grant permission to send requests.

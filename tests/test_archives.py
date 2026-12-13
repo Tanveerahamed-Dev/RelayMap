@@ -101,6 +101,49 @@ class Local(unittest.TestCase):
 
 
 class Attribution(Local):
+    def test_exact_public_setup_is_counted_without_becoming_a_table_or_session(self):
+        from relaymap.inventory import PAGING
+
+        def line(items):
+            items[0]["command"]["name"] = PAGING["cisco_ios"]
+            items[0]["error"] = {"message": "private-test-message"}
+
+        self.change_log(1, line)
+        self.change_log(2, line)
+        result = self.build(before=False)
+        data = result["sources"][0]
+        (entry,) = data["published"]
+        self.assertEqual(
+            (entry["events"], entry["devices"], entry["errors"]), (2, 2, 2)
+        )
+        self.assertTrue(entry["session"])
+        self.assertEqual(entry["request"], PAGING["cisco_ios"])
+        self.assertTrue(entry["matrix"])
+        self.assertEqual(data["summary"]["published"], 2)
+        self.assertNotIn(
+            b"private-test-message", (self.report / "coverage.csv").read_bytes()
+        )
+        self.assertNotIn(
+            PAGING["cisco_ios"].encode(), (self.report / "events.csv").read_bytes()
+        )
+
+    def test_no_gateway_route_or_diagnostic_laundering(self):
+        from relaymap.catalog import COMMANDS
+        from tests.test_ios_gateway import DISPLAY
+
+        def replace_one(items):
+            command = items[0]["command"]
+            name = COMMANDS["cisco_ios"]["routes"]
+            command["name"] = name
+            body = b"\r\n".join(DISPLAY).decode("ascii")
+            command["responseRaw"] = name + "\r\n" + body + "\r\n" + command["prompt"]
+
+        self.change_log(1, replace_one)
+        entry = self.review()["devices"][1]["events"][0]
+        self.assertEqual((entry["status"], entry["rows"]), ("default_gateway_only", 0))
+        self.assertNotIn("rows_sha256", entry)
+        self.assertNotIn("overlap", entry)
+
     def test_log_folder_is_not_authority(self):
         # The exact task and device paths agree even with a different alias.
         name, body = self.parts[2]
@@ -224,6 +267,38 @@ class Attribution(Local):
 
 
 class Compare(Local):
+    def test_no_cli_reader_does_not_erase_reciprocal_processed_records(self):
+        # Keep the same task, record identities, addresses and port evidence.
+        # This exact family has no key in the fixed public family index.
+        def unmatched(d):
+            d["versionDetail"] = {"vendor": "hp", "family": "arubacx"}
+
+        self.update(1, unmatched)
+        key, parts, tasks, _ = demo._inputs(False)
+        one = decode(parts[3][1])
+        unmatched(one)
+        parts[3] = (parts[3][0], encoded(one))
+        self.old.write_bytes(demo._pack(key, parts, tasks))
+        data = self.build()
+        for source in data["sources"]:
+            item = source["devices"][1]
+            self.assertEqual(item["state"], "unknown_family")
+            self.assertIsNone(item["profile"])
+            self.assertFalse(item["events"])
+        result = data["comparison"]
+        self.assertEqual(result["devices"]["paired"], 3)
+        self.assertEqual(result["links"]["shared"], [[1, 1], [2, 2]])
+        self.assertEqual(result["pairs"][1]["request_scope"], "no_reader")
+        self.assertEqual(result["pairs"][1]["requests"], [])
+
+    def test_different_unmapped_families_still_hold_the_link(self):
+        self.update(
+            1, lambda d: d.update(versionDetail={"vendor": "hp", "family": "comware"})
+        )
+        data = self.build()
+        self.assertEqual(data["comparison"]["pairs"][1]["state"], "scope_changed")
+        self.assertEqual(data["comparison"]["links"]["unpaired_earlier"], [1])
+
     def test_unattributed_log_is_not_an_earlier_only_request_or_link(self):
         self.update(1, lambda d: d.pop("vTaskId"))
         result = self.build()["comparison"]

@@ -21,6 +21,7 @@ const icons={
  parsed:'M3 12l6 6L21 5',
 };
 const reasons={
+ default_gateway_only:'The display reports a default gateway and an empty redirect cache. It does not contain route rows. No next hop is inferred.',
  reported_error:'The session recorded an error. Its text has not been treated as a successful reply.',
  command_rejected:'The saved output includes a recognized device diagnostic.',
  empty_output:'No usable response text was present. A blank response does not prove a table is empty.',
@@ -512,11 +513,12 @@ function comparisonPanel(item){
  const body=dialog(entry?entry.dataset:'Device comparison',stateLabel(item.state));
  body.append(properties([['Earlier device',a?openDevice(a,earlier):'—'],['Later device',b?openDevice(b,latest):'—'],['Identity',badge(p.state)]]));
  if(reasons[p.state])body.append(el('p',reasons[p.state],'note warn'));
+ if(p.request_scope&&p.request_scope!=='matched_requests')body.append(el('p',p.request_scope==='api_record'?'API record. This comparison uses saved tables only.':'Matching processed records. No reviewed CLI reader is available for this family.','note warn'));
  if(entry){
   if(reasons[entry.state])body.append(el('p',reasons[entry.state],'note warn'));
   for(const [d,source,key] of [[a,earlier,'earlier'],[b,latest,'later']]){
     const choices=entry[key].map(i=>d.events.find(r=>r.event===i));
-    body.append(el('h3',roleName(source)+' · '+fmt(choices.length)+' attempts'),sheet(['Event','Status','Rows','Input line','Row digest'],choices,r=>[
+    body.append(el('h3',roleName(source)+' · '+fmt(choices.length)+(choices.length===1?' attempt':' attempts')),sheet(['Event','Status','Rows','Input line','Row digest'],choices,r=>[
         button('#'+r.event,()=>eventPanel(d,r,source)),badge(r.status),r.status==='parsed'?fmt(r.rows):'—',fmt(r.first),compact(r.rows_sha256)
     ]));
   }
@@ -558,6 +560,29 @@ function changesView(main,filters){
    [['state','All comparisons',by(items,i=>i.state,stateLabel),(i,v)=>i.state===v],
      ['kind','All positions',[['device','Device identities'],['request','Requests']],(i,v)=>Boolean(i.entry)===(v==='request')]],filters);
 }
+function publishedView(source){
+ const data=source.published;
+ const p=panel('Public requests without a table reader',
+  'Ordered by the number of devices, then event count. Only exact public matrix spellings appear. A session control may be an optional setup step. Do not copy logged commands into a collection plan.');
+ function show(entry){
+  const b=dialog(entry.request,'Public matrix match · '+entry.family);
+  b.append(properties([['Matrix rows',entry.matrix.join(', ')],['Devices',fmt(entry.devices)],
+    ['Recorded events',fmt(entry.events)],['Recorded errors',fmt(entry.errors)],
+    ['Classification',entry.session?'Known optional session setup':'No enabled table reader']]));
+  const a=el('a','Open public family matrix ↗');
+  a.href=model.matrix[entry.family];a.rel='noopener noreferrer';a.target='_blank';b.append(a);
+  const hits=source.devices.flatMap(d=>d.unbound.filter(v=>v.sha256===entry.sha256&&d.family===entry.family).map(v=>({d,v})));
+  b.append(el('h3','Source positions'),el('p','Up to three sample lines per device. No response content is included.'),
+    sheet(['Device','Events','Errors','Log lines'],hits,({d,v})=>[openDevice(d,source),fmt(v.events),fmt(v.errors),v.lines.join(', ')]),
+    proof('Published spelling SHA-256',entry.sha256));
+ }
+ listing(p,['Saved request','Family','Devices','Events','Errors','Type'],data,
+   d=>[button(d.request,()=>show(d)),d.family,fmt(d.devices),fmt(d.events),fmt(d.errors),
+       d.session?badge('setup','blue'):badge('no_reader','gray')],show,d=>[d.request,d.family,d.sha256,d.matrix.join(' ')],
+   [['family','All families',by(data,d=>d.family,x=>x),(d,k)=>d.family===k],
+    ['purpose','All requests',[['table','Without known session setup'],['setup','Known session setup']],(d,k)=>d.session===(k==='setup')]]);
+ return p;
+}
 function coverageView(main){
  const p=panel('Collection by family','This view counts observed events, including repeated attempts. A catalog match and a saved spelling are distinct. Neither establishes a complete reply.');
  const data=Object.entries(selected.families).sort((a,b)=>b[1].events-a[1].events);
@@ -577,7 +602,7 @@ function coverageView(main){
  t.append(sheet(['Table','Present','Absent','Invalid','Rows','Unprojected'],fieldsData,row=>row));
  const tasks=panel('Collection task states','Includes attempts that did not result in a device record. The statuses were saved by the source system.');
  tasks.append(sheet(['Recorded status','Total','Without device record'],Object.entries(selected.tasks.outcomes),([key,n])=>[key,fmt(n),fmt(selected.tasks.without_device[key]||0)]));
- main.append(p,formats,t,tasks);
+ main.append(p,publishedView(selected),formats,t,tasks);
 }
 function draw(filters={}){
  const main=$('content');main.replaceChildren();

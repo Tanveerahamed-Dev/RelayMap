@@ -4,7 +4,24 @@ Collect read-only network evidence from devices and controllers. Review the exac
 
 [Start a collection](docs/operator.md) · [Command and field sources](docs/command-sources.md) · [Device profiles](#choose-a-collection-profile) · [Windows build](windows/README.md) · [All examples](#examples-by-workflow)
 
-**Status** — Independent implementation tested with public parser fixtures and local SSH and TLS simulators. Physical-device compatibility, production scale and full IP Fabric parity remain unverified.
+**Status** — Independent implementation tested with public parser fixtures, saved exports and local SSH and TLS simulators. Physical-device compatibility, production scale and full IP Fabric parity remain unverified.
+
+## Replay a saved IP Fabric snapshot
+
+Choose **IP Fabric archives** to inspect one local TAR file or compare two exports. The [archive guide](docs/archives.md) explains supported layouts, privacy settings and verification. No appliance login is required. The reader never executes a saved command.
+
+Try **IP Fabric archives → Offline archive example → Run example** in Windows, or use the terminal from a checkout.
+
+```powershell
+uv run --locked relaymap archive demo --out runs/archives
+Invoke-Item -LiteralPath .\runs\archives\comparison\report.html
+```
+
+The example returns 2 for the deliberate gaps. **Withheld** opens a blank port response. **Changes** keeps both attempts at a VLAN request. **Topology** traces a new reciprocal observation to the recorded neighbor rows. Of 20 approved table positions, the example restores 17 for a local files job and prepares the remaining three for separate review.
+
+![Offline example with a reciprocal link comparison and a breakdown of matched, withheld and unclassified requests](docs/archive-example.png)
+
+**Collection changes in 0.36.** Check [address eligibility](docs/discovery.md) for Cisco CDP and PAN-OS routes, [Cisco IPv4 displays](docs/ip-interfaces.md), [OSPF neighbor details](docs/ios-ospf.md), [gateway-only replies](docs/ios-gateway.md), [Arista inventory](docs/catalog.md) and [Junos hardware identity](docs/junos-inventory.md). Earlier evidence can fail strict replay when the current parser or discovery interpretation differs. Retain the old application and original recordings for historical verification.
 
 ## Check the command coverage
 
@@ -233,6 +250,7 @@ The examples below run locally. Each link opens a worked sequence and its expect
 
 | Goal | Walkthroughs |
 | --- | --- |
+| Review TAR exports | [Compare saved requests and restore selected tables](docs/archives.md) · [Check the interactive example](tests/check_archive_browser.py) |
 | Compare the catalog with published family pages | [Count row positions and exact texts](docs/family-coverage.md) |
 | Review IPv4 interfaces | [Compare address and VRF observations](docs/ip-interfaces.md) · [Sample inputs](examples/ip-interfaces/README.md) |
 | Inspect a planned request | [Trace commands, properties and parser fields](docs/command-sources.md) |

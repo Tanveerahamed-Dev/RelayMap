@@ -121,6 +121,33 @@ def _event_rows(model):
                 )
 
 
+def _coverage_rows(model):
+    yield (
+        "input",
+        "family",
+        "request",
+        "matrix_rows",
+        "devices",
+        "events",
+        "recorded_errors",
+        "known_session_setup",
+        "text_sha256",
+    )
+    for source in model["sources"]:
+        for r in source["published"]:
+            yield (
+                source["role"],
+                r["family"],
+                r["request"],
+                " ".join(map(str, r["matrix"])),
+                r["devices"],
+                r["events"],
+                r["errors"],
+                int(r["session"]),
+                r["sha256"],
+            )
+
+
 def _link_rows(model):
     yield (
         "input",
@@ -318,6 +345,7 @@ def _outputs(model):
         "devices.csv": _csv(_device_rows(model)),
         "events.csv": _csv(_event_rows(model)),
         "links.csv": _csv(_link_rows(model)),
+        "coverage.csv": _csv(_coverage_rows(model)),
     }
     if model["comparison"] is not None:
         files["changes.csv"] = _csv(_change_rows(model["comparison"]))

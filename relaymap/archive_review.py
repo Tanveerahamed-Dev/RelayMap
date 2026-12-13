@@ -5,7 +5,14 @@ import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 
-from . import archive_events, archive_links, archive_tables, ios_cdp, ios_ip
+from . import (
+    archive_events,
+    archive_links,
+    archive_tables,
+    ios_cdp,
+    ios_gateway,
+    ios_ip,
+)
 from .archive_match import identify
 from .archive_reader import (
     MAX_EVENTS,
@@ -18,6 +25,7 @@ from .archive_reader import (
     text,
 )
 from .catalog import parse
+from .inventory import PAGING
 
 _STATUSES = frozenset(
     (
@@ -147,6 +155,8 @@ def _parsed(profile, event):
         # in a rejected record as another attempt.
     except ValueError as exc:
         code = str(exc)
+        if code == "unrecognized_output":
+            code = ios_gateway.diagnostic(profile, event.dataset, event.body) or code
         return None, code if re.fullmatch(r"[a-z_]{1,60}", code) else "parse_error"
     return rows, None
 
@@ -178,6 +188,7 @@ def _process(item, captures, tables, indexes, handler, stop):
     timings = []
     unbound = defaultdict(Counter)
     positions = defaultdict(list)
+    public = {}
     for i, capture in enumerate(captures, 1):
         if stop and i % 8 == 1:
             stop()
@@ -189,6 +200,9 @@ def _process(item, captures, tables, indexes, handler, stop):
         if not capture.dataset:
             group = capture.positions
             if group:
+                # classify only returns row positions after a full-text digest
+                # matches the public family index. Never retain unknown text.
+                public[group] = capture.name
                 unbound[group]["events"] += 1
                 unbound[group]["errors"] += int(capture.error == "reported_error")
                 if len(positions[group]) < 3:
@@ -271,7 +285,13 @@ def _process(item, captures, tables, indexes, handler, stop):
     item["timing"] = _timings(timings)
     item["reasons"] = dict(reasons)
     item["unbound"] = [
-        {"matrix": list(k), "lines": positions[k], **v}
+        {
+            "matrix": list(k),
+            "lines": positions[k],
+            "request": public[k],
+            "sha256": sha(public[k].encode("utf8")),
+            **v,
+        }
         for k, v in sorted(unbound.items())
     ]
     item["counts"]["repeats"] = len(results) - len(
@@ -303,6 +323,33 @@ def _summary(devices):
         "reasons": dict(reasons),
         "with_rows": sum(d["counts"]["parsed"] > 0 for d in devices),
     }
+
+
+def _rank(devices):
+    """Aggregate only literal matches to independently indexed public spellings."""
+    groups = {}
+    for d in devices:
+        for record in d["unbound"]:
+            key = (d["family"], record["sha256"])
+            if key not in groups:
+                groups[key] = {
+                    "family": d["family"],
+                    "matrix": record["matrix"],
+                    "request": record["request"],
+                    "sha256": record["sha256"],
+                    "session": record["request"] == PAGING.get(d["profile"]),
+                    "devices": 0,
+                    "events": 0,
+                    "errors": 0,
+                }
+            current = groups[key]
+            current["devices"] += 1
+            current["events"] += record["events"]
+            current["errors"] += record["errors"]
+    return sorted(
+        groups.values(),
+        key=lambda v: (-v["devices"], -v["events"], v["family"], v["matrix"]),
+    )
 
 
 def _jobs(archive, owners):
@@ -422,6 +469,7 @@ def review(
         "source": source.metadata,
         "tasks": _jobs(source, owners),
         "topology": links.resolve(),
+        "published": _rank(devices),
         "unreferenced_logs": len(source.logs - targets.keys()),
         "summary": _summary(devices),
         "families": _group(devices, "family"),
@@ -521,7 +569,8 @@ def compare(first, second):
             ):
                 item["state"] = "scope_changed"
             elif a["format"] != b["format"] or any(
-                d["state"] not in ("tracked", "no_readers", "api_record")
+                d["state"]
+                not in ("tracked", "no_readers", "api_record", "unknown_family")
                 for d in (a, b)
             ):
                 # The record identifiers can still be displayed together. An
@@ -536,7 +585,19 @@ def compare(first, second):
                     a["tables"],
                     b["tables"],
                 )
-                item["requests"] = _compare_results(a, b)
+                # A successfully linked device record can establish a reciprocal
+                # link even when the CLI family has no reviewed parser.
+                if a["state"] == "api_record":
+                    item["request_scope"] = "api_record"
+                elif not a["profile"] or not b["profile"]:
+                    item["request_scope"] = "no_reader"
+                else:
+                    item["request_scope"] = "matched_requests"
+                item["requests"] = (
+                    _compare_results(a, b)
+                    if item["request_scope"] == "matched_requests"
+                    else []
+                )
                 results.update(r["state"] for r in item["requests"])
     for b in second.data["devices"]:
         if b["id"] not in other:
