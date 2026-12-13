@@ -1,5 +1,7 @@
 # Junos chassis collection
 
+For standalone vSRX hardware, see [Junos inventory displays](junos-inventory.md). The inventory reader and these Virtual Chassis selections use different evidence.
+
 These four local dataset keys are optional on an explicitly selected `juniper_junos` device. The ordinary Junos defaults, automatic identification and previous recording formats stay unchanged. No command is built from a member number, a neighbor record or a device response.
 
 ## Reviewed requests

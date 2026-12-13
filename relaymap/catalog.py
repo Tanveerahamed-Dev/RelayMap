@@ -388,8 +388,13 @@ def parse(platform: str, dataset: str, body: bytes) -> list[dict[str, object]]:
     try:
         # A TextFSM instance retains parser state. Never share one across inputs.
         parser = textfsm.TextFSM(io.StringIO(_template(platform, dataset)))
-        result = parser.ParseTextToDicts(text.strip("\n"))
-        rows = [{key.lower(): value for key, value in row.items()} for row in result]
+        rows = None
+        if (platform, dataset) == ("juniper_junos", "inventory"):
+            from .junos_inventory import virtual_srx
+            rows = virtual_srx(text, parser.header)
+        if rows is None:
+            result = parser.ParseTextToDicts(text.strip("\n"))
+            rows = [{key.lower(): value for key, value in row.items()} for row in result]
     except (OSError, ImportError, textfsm.TextFSMTemplateError):
         raise ValueError("template_unavailable") from None
     except textfsm.TextFSMError:
