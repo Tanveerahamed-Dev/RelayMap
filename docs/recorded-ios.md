@@ -28,6 +28,12 @@ All eight bindings require an existing frame and successful parse by the current
 
 The checks do not establish receipt completeness where a table has no printed total. A complete-looking subset can still omit devices, rows or paths. Command-level errors remain distinct from task failure. A capability check or session setup is not a hardware or version table. The older text format cannot independently prove whether an attempted request succeeded. These rules cannot recover the intended routing scope from an unknown command.
 
+### Additional integrity checks
+
+The ARP reader accepts only a dash or a canonical nonnegative age in minutes and the two encapsulation types printed by the [pinned ARP example](https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/tests/cisco_ios/show_ip_arp/cisco_ios_show_ip_arp.raw). VLAN IDs must be canonical integers from 1 to 4094. The printed name and status boundaries must agree with the parsed cells. Status follows the [Cisco VLAN reference](https://www.cisco.com/c/en/us/td/docs/ios-xml/ios/lanswitch/command/lsw-cr-book/lsw-s2.html) and the [public VLAN sample](https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/tests/cisco_ios/show_vlan/cisco_ios_show_vlan.raw). Duplicate ports within one VLAN are withheld.
+
+The [route layout](https://www.cisco.com/c/en/us/td/docs/ios-xml/ios/iproute_pi/command/iri-cr-book/iri-cr-s1.html) must have a recognizable code legend without embedded routing-instance headings. Each counted prefix must belong to the displayed major network. A uniform subnet heading supplies the child mask. A second full prefix heading cannot stand in for a continuation path.
+
 ## Reproduce with public files
 
 Use the exact [NTC Templates](https://github.com/networktocode/ntc-templates/tree/e60dae39a28d148253e751176bd3ff15e35bfd56) and [Genie parser test directories](https://github.com/CiscoTestAutomation/genieparser/tree/909afaccc19c9bcfd02de49d6fafd2e831a9631f/src/genie/libs/parser/iosxe/tests) at the linked commits. The NTC checkout needs the pinned Git objects. Supply the Genie IOS XE tests directory with original bytes. No Python from either test directory is executed.

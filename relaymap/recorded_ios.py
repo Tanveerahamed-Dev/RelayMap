@@ -8,7 +8,7 @@ import hashlib
 import ipaddress
 import re
 
-from . import ios_cdp, route_limits
+from . import ios_cdp, route_limits, scopes, tree_scopes
 from .catalog import parse
 
 ALIAS = "observed_alias"
@@ -75,6 +75,11 @@ def _arp(lines, rows):
     )
     _need(len(lines) == len(rows) + 1)
     for line, row in zip(lines[1:], rows, strict=True):
+        _need(
+            re.fullmatch(r"-|0|[1-9][0-9]*", row["age"])
+            and row["type"] in {"ARPA", "SRP-A"},
+            "recorded_cell_mismatch",
+        )
         cells = [
             row[k]
             for k in (
@@ -93,9 +98,21 @@ def _arp(lines, rows):
         )
 
 
+_STATES = {
+    "active",
+    "suspend",
+    "act/lshut",
+    "sus/lshut",
+    "act/ishut",
+    "sus/ishut",
+    "act/unsup",
+}
+
+
 def _vlans(lines, rows):
     _need(lines[0].split() == ["VLAN", "Name", "Status", "Ports"])
     _need(len(lines) >= 3 and re.fullmatch(r"-+(?: +-+){3}", lines[1]))
+    tree_scopes.validate_list("\n".join(lines).encode("utf8"), rows)
     records = []
     for line in lines[2:]:
         if line[0].isspace():
@@ -105,10 +122,18 @@ def _vlans(lines, rows):
             records.append(line)
     _need(len(records) == len(rows) == len({r["vlan_id"] for r in rows}))
     for text, row in zip(records, rows, strict=True):
+        _need(
+            not row["vlan_id"].startswith("0") and row["status"] in _STATES,
+            "recorded_cell_mismatch",
+        )
         fields = text.split(None, 3)
         _need(fields[:3] == [row[k] for k in ("vlan_id", "vlan_name", "status")])
         ports = re.split(r"[\s,]+", fields[3]) if len(fields) == 4 else []
         _need(ports == row["interfaces"], "recorded_cell_mismatch")
+        _need(
+            len(ports) == len({value.casefold() for value in ports}),
+            "recorded_cell_mismatch",
+        )
 
 
 def _cdp(lines, rows, body):
@@ -273,10 +298,36 @@ def _hop(row):
     return tail
 
 
+def _major_network(marker):
+    # These IOS headings group subnets under the major network. The suffix
+    # in a uniform-mask group describes the child prefixes, not the parent.
+    first = ipaddress.IPv4Address(marker[1]).packed[0]
+    _need(0 < first < 224 and first != 127, _COUNT)
+    length = 8 if first < 128 else 16 if first < 192 else 24
+    _need(int(marker[2]) == length if marker[3] else int(marker[2]) >= length, _COUNT)
+    try:
+        return ipaddress.IPv4Network((marker[1], length))
+    except ValueError:
+        raise ValueError(_COUNT) from None
+
+
+def _legend(lines):
+    roles = set()
+    for i, line in enumerate(lines):
+        text = line.removeprefix("Codes:").strip() if i == 0 else line.strip()
+        for item in text.split(","):
+            match = re.fullmatch(
+                r"([^\s,]{1,3}(?: [A-Za-z0-9]{1,3})?) +- +[^,]+", item.strip()
+            )
+            _need(match and match[1] not in roles)
+            roles.add(match[1])
+    return roles
+
+
 def _routes(lines, rows):
     _need(
         not any(r["vrf"] or r["nexthop_vrf"] for r in rows)
-        and not any(l.lstrip().startswith("Routing Table:") for l in lines),
+        and not any(scopes._ANY_HEADING.match(l) for l in lines),
         "recorded_scope_unconfirmed",
     )
     _need(
@@ -285,6 +336,8 @@ def _routes(lines, rows):
     )
     gateways = [i for i, l in enumerate(lines) if l.startswith("Gateway")]
     _need(len(gateways) == 1 and all(l[0].isspace() for l in lines[1 : gateways[0]]))
+    roles = _legend(lines[: gateways[0]])
+    major = None
     gateway = _GATEWAY.fullmatch(lines[gateways[0]])
     _need(gateway)
     for value in gateway.groups():
@@ -300,14 +353,13 @@ def _routes(lines, rows):
         marker = _GROUP.fullmatch(line)
         if marker:
             _need(not pending and remaining == 0, _COUNT)
-            ipaddress.IPv4Address(marker[1])
+            major = _major_network(marker)
             _need(int(marker[2]) <= 32 and bool(marker[3]) == bool(marker[5]))
             remaining = int(marker[4])
             masks = int(marker[5] or 1)
             _need(0 < masks <= remaining <= len(rows) - index, _COUNT)
             implicit = None if marker[3] else marker[2]
             previous = None
-            prefixes.clear()
             lengths.clear()
             continue
         _need(index < len(rows))
@@ -318,7 +370,9 @@ def _routes(lines, rows):
             _need(previous == identity and line.lstrip().startswith("["))
             tail = line.strip()
         else:
-            _need(not pending and row["protocol"])
+            _need(not pending and row["protocol"] in roles)
+            _need(prefix not in prefixes, _COUNT)
+            prefixes.add(prefix)
             start = line.find(row["network"])
             _need(start > 0 and line[start - 1].isspace())
             _need(
@@ -333,8 +387,11 @@ def _routes(lines, rows):
                     and parts[0] == row["network"]
                 )
             if remaining:
-                _need(prefix not in prefixes, _COUNT)
-                prefixes.add(prefix)
+                _need(
+                    major is not None
+                    and ipaddress.IPv4Network(prefix).subnet_of(major),
+                    _COUNT,
+                )
                 lengths.add(row["prefix_length"])
                 remaining -= 1
                 if remaining == 0:

@@ -135,6 +135,64 @@ class Recorded(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, reason):
                     verify(key, raw)
 
+    def test_archive_arp_values_need_a_reviewed_age_and_encapsulation(self):
+        original = captured("demo/responses/floor-01/arp.txt")
+        self.assertEqual(len(verify("arp", original)), 2)
+        for old, new in ((b"  9  ", b"  garbage  "), (b"ARPA", b"unknown")):
+            with self.subTest(field=old):
+                damaged = original.replace(old, new)
+                self.assertNotEqual(damaged, original)
+                with self.assertRaises(ValueError):
+                    verify("arp", damaged)
+
+    def test_vlan_range_status_and_repeated_port_fail_despite_parsable_tokens(self):
+        original = captured("demo/responses/floor-01/vlans.txt")
+        self.assertEqual(len(verify("vlans", original)), 3)
+        for old, new in (
+            (b"20   Office", b"5555 Office"),
+            (b"1    default", b"0    default"),
+            (b"20   Office", b"010  Office"),
+            (b"active", b"bogus "),
+            (b"Gi1/0/2", b"Gi1/0/2, Gi1/0/2"),
+            (b"Gi1/0/2", b"Gi1/0/2, gi1/0/2"),
+        ):
+            with self.subTest(change=new):
+                damaged = original.replace(old, new)
+                self.assertNotEqual(damaged, original)
+                with self.assertRaises(ValueError):
+                    verify("vlans", damaged)
+
+    def test_route_labels_cannot_hide_in_the_legend(self):
+        named = captured("routing/responses/edge/routes.BLUE.txt")
+        heading, control = named.split(b"\n", 1)
+        self.assertEqual(len(verify("routes", control)), 2)
+        for foreign in (
+            b"  VRF: RED",
+            b"  vRf name : BLUE",
+            b"   " + heading.lower(),
+            b"  Irrelevant table fragment",
+        ):
+            with self.subTest(label=foreign), self.assertRaises(ValueError):
+                verify(
+                    "routes",
+                    control.replace(b"\nGateway", b"\n" + foreign + b"\nGateway"),
+                )
+
+    def test_unrelated_subnet_group_and_repeated_prefix_are_withheld(self):
+        control = captured("routing/responses/edge/routes.BLUE.txt").split(b"\n", 1)[1]
+        self.assertEqual(len(verify("routes", control)), 2)
+        duplicate = control + control.splitlines(keepends=True)[-1]
+        # Deliberate corruption. The two documentation prefixes do not belong
+        # to the major network on the injected heading, even though counts fit.
+        unrelated = control.split(b"\nB*")[0] + (
+            b"\n      172.16.0.0/24 is subnetted, 2 subnets\n"
+            b"C        192.0.2.0 is directly connected, Ethernet0/0\n"
+            b"C        198.51.100.0 is directly connected, Ethernet0/1\n"
+        )
+        for damaged in (duplicate, unrelated):
+            with self.assertRaisesRegex(ValueError, "recorded_route_count_mismatch"):
+                verify("routes", damaged)
+
     def test_missing_body_and_rows_do_not_claim_a_table(self):
         for key, form in ROLES.items():
             for body, rows in ((b"", []), (None, None), (b"", [{}])):
