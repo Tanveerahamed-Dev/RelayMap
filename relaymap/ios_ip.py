@@ -32,6 +32,11 @@ MTU = re.compile(r"MTU is (\d+) bytes")
 ADDRESS = re.compile(r"(Internet address is|Secondary address) (\S+)/([0-9]{1,2})")
 HELPER = re.compile(r"Helper address(?:es)? (?:is|are) (\d+\.\d+\.\d+\.\d+)")
 ACL = re.compile(r"(Inbound|Outgoing)\s+(Common\s+)?access list is (.+)")
+_ETHERNET_PORT = re.compile(r"(?:TenGigabit|Gigabit)?Ethernet[0-9]+/[0-9]+(?:/[0-9]+)?")
+_ACL_VALUE = re.compile(r"not set|[A-Za-z0-9][A-Za-z0-9_.-]*")
+_EMPTY_DOWNSTREAM = {
+    " " * width + 'Downstream VPN Routing/Forwarding ""' for width in (2, 10)
+}
 
 
 def requested(row):
@@ -158,7 +163,61 @@ def _general(body):
     )
 
 
-def _native(body):
+def _port_acl(head, body):
+    """Identify the short port display without inferring its address mode."""
+    name, link, protocol = head
+    if (link, protocol) not in {
+        ("up", "up"),
+        ("down", "down"),
+        ("administratively down", "down"),
+    }:
+        return False
+    physical = _ETHERNET_PORT.fullmatch(name)
+    if not physical and not re.fullmatch(r"Port-channel[0-9]+", name):
+        return False
+    lines = body.removeprefix("\n").removesuffix("\n").split("\n")
+    if len(lines) == 1:
+        # NTC's single inbound marker does not establish an outbound state.
+        return bool(physical and lines[0] == "  Inbound  access list is not set")
+    if len(lines) != 2:
+        return False
+    # The paired port ACL display lists inbound first. An arbitrary surviving
+    # ACL line from a clipped IP display is not a complete port section.
+    for line, prefix in zip(
+        lines, ("  Inbound  access list is ", "  Outgoing access list is "), strict=True
+    ):
+        value = line.removeprefix(prefix)
+        if value == line or value in ("not", "set") or not _ACL_VALUE.fullmatch(value):
+            return False
+    return True
+
+
+def _downstream_note(lines, index, scope):
+    """Check the three-line group and record where the empty label appeared."""
+    raw = lines[index]
+    _need(
+        raw in _EMPTY_DOWNSTREAM
+        and len(scope) == 1
+        and scope[0][0] is None
+        and 0 < index < len(lines) - 1
+        and lines[index - 1] == f'  VPN Routing/Forwarding "{scope[0][1]}"'
+        and lines[index + 1]
+        in (
+            "  IP multicast fast switching is enabled",
+            "  IP multicast fast switching is disabled",
+        ),
+        "unconfirmed_interface_vrf",
+    )
+    # The leading newline in body occupies the title's position.
+    return {
+        "kind": "empty_downstream_vrf",
+        "first": index + 1,
+        "last": index + 1,
+        "sha256": hashlib.sha256(raw.encode("utf8")).hexdigest(),
+    }
+
+
+def _native(head, body):
     addresses = []
     seen_addresses = set()
     scope = []
@@ -166,10 +225,12 @@ def _native(body):
     helpers = []
     helper_kind = None
     mode = None
+    downstream = None
     switching_seen = False
     in_helpers = False
     access = {"Inbound": {}, "Outgoing": {}}
-    for raw in body.splitlines():
+    lines = body.splitlines()
+    for index, raw in enumerate(lines):
         line = raw.strip()
         if not line:
             continue
@@ -203,6 +264,16 @@ def _native(body):
         elif line.startswith("Interface is unnumbered"):
             _need(mode is None, "ambiguous_output")
             mode = "unnumbered"
+        elif line.startswith("Downstream"):
+            # The template has only one VRF column. The separate, explicitly
+            # empty downstream label carries no value for that column.
+            _need(
+                downstream is None
+                and mode in ("numbered", "negotiated")
+                and len(sizes) == 1,
+                "unconfirmed_interface_vrf",
+            )
+            downstream = _downstream_note(lines, index, scope)
         elif "VPN Routing/Forwarding" in line:
             match = VRF_LABEL.fullmatch(line)
             _need(match, "unconfirmed_interface_vrf")
@@ -233,8 +304,10 @@ def _native(body):
             key = "common" if match[2] else "interface"
             _need(key not in access[match[1]], "ambiguous_output")
             access[match[1]][key] = match[3]
-    _need(mode is not None, "interface_layout_unconfirmed")
-    _need(len(sizes) == int(mode != "disabled"))
+    if mode is None:
+        _need(_port_acl(head, body), "interface_layout_unconfirmed")
+        mode = "unreported"
+    _need(len(sizes) == int(mode not in ("disabled", "unreported")))
     _need(len(scope) <= 1, "ambiguous_interface_vrf")
     acl_fields = {}
     roles = {}
@@ -265,6 +338,7 @@ def _native(body):
             if scope
             else "unreported",
             "helper_label": helper_kind or "unreported",
+            **({"display_notes": [downstream]} if downstream else {}),
             **roles,
         },
     )
@@ -289,12 +363,20 @@ def _vrfs(text, rows):
             _address(row["ip_address"])
 
 
+def _check_modes(modes):
+    # An ACL-only row cannot establish the layout of the whole reply.
+    _need(
+        "unreported" not in modes or "numbered" in modes, "interface_layout_unconfirmed"
+    )
+
+
 def validate(key, text, rows):
     if key == VRF:
         _vrfs(text, rows)
         return
     names = set()
     found = 0
+    modes = set()
     for head, body in _layout(text):
         _need(found < len(rows))
         row = rows[found]
@@ -307,12 +389,14 @@ def validate(key, text, rows):
         else:
             _need(head[0] not in names, "ambiguous_output")
             names.add(head[0])
-            expected, _ = _native(body)
+            expected, labels = _native(head, body)
+            modes.add(labels["address_mode"])
             _need(
                 all(row[k] == v for k, v in expected.items()),
                 "unconfirmed_interface_cells",
             )
     _need(found == len(rows))
+    _check_modes(modes)
 
 
 def context(body):
@@ -321,12 +405,14 @@ def context(body):
         body.decode("utf-8").replace("\r\r\n", "\n").replace("\r\n", "\n").strip("\n")
     )
     records = []
-    for _, chunk in _layout(text):
-        details = _native(chunk)[1]
+    for head, chunk in _layout(text):
+        details = _native(head, chunk)[1]
         extra = _supplement(chunk.split("\n"))
         if extra:
-            details["display_notes"] = extra
+            extra.extend(details.get("display_notes", ()))
+            details["display_notes"] = sorted(extra, key=lambda item: item["first"])
         records.append(details)
+    _check_modes({record["address_mode"] for record in records})
     return records
 
 
