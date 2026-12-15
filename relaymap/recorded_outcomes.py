@@ -6,7 +6,7 @@ are separate states. A disabled exporter is not an empty collector table.
 
 import re
 
-from . import access_tables
+from . import access_tables, recorded_version
 from .archive_reader import sha
 
 _ZERO = (
@@ -48,6 +48,8 @@ def recover(profile, event, reason):
     """Return None for a hold. An empty list requires positive zero evidence."""
     if profile != access_tables.IOS or event.match not in ("exact", "recorded"):
         return None
+    if event.dataset == "version" and event.match == "exact":
+        return recorded_version.recover(profile, event.body, reason)
     if (
         event.dataset == access_tables.BINDINGS
         and reason == "unrecognized_output"

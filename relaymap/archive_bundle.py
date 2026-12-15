@@ -295,6 +295,18 @@ def _collect(
                 "references": row["references"],
                 "fields": row["fields"],
             }
+    readers["cisco_ios/version"]["references"] = [
+        {
+            "label": "Experimental IOS version fields",
+            "url": "https://github.com/CiscoTestAutomation/genieparser/blob/909afaccc19c9bcfd02de49d6fafd2e831a9631f/src/genie/libs/parser/iosxe/show_platform.py#L361-L385",
+        }
+    ]
+    readers["cisco_ios/snooping"]["references"] = [
+        {
+            "label": "Cisco zero total example",
+            "url": "https://www.cisco.com/c/en/us/support/docs/cloud-systems-management/catalyst-center/224569-troubleshoot-dhcp-in-layer-2-only-vlan.pdf#page=48",
+        }
+    ]
     extra = archive_cisco.sources()
     ensure(readers.keys().isdisjoint(extra), "ambiguous offline reader")
     readers.update(extra)

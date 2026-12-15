@@ -33,6 +33,86 @@ BINDINGS = (
 
 
 class Recovery(Local):
+    def test_exact_saved_version_recovery_cannot_supply_a_restore_job(self):
+        from tests.test_recorded_version import packet
+
+        raw_version = packet()
+        with self.assertRaisesRegex(ValueError, "incomplete_output"):
+            parse(IOS, "version", raw_version)
+
+        def edit(lines):
+            put(lines[0], COMMANDS[IOS]["version"], raw_version)
+            put(lines[1], COMMANDS[IOS]["version"], raw_version + b"--More--")
+            put(lines[2], COMMANDS[IOS]["version"], raw_version)
+            lines[2]["error"] = {}
+
+        self.change_log(1, edit)
+        model = self.build(before=False)
+        version, bad, error = model["sources"][0]["devices"][1]["events"][:3]
+        self.assertEqual(version["archive_recovery"], "incomplete_output")
+        self.assertEqual(version["status"], "parsed")
+        self.assertEqual(bad["status"], "pager")
+        self.assertEqual(error["status"], "reported_error")
+        self.assertNotIn("archive_recovery", bad)
+        self.assertNotIn("archive_recovery", error)
+        device = inventory(
+            {
+                "devices": [
+                    {
+                        "name": "edge",
+                        "platform": IOS,
+                        "host": "192.0.2.1",
+                        "datasets": ["version"],
+                    }
+                ]
+            }
+        )[0]
+        self.assertEqual(
+            archive_jobs._decision(device, "version", [version]), "withheld"
+        )
+        self.assertNotIn(b"12345678", encoded(model))
+        dest = self.base / "version"
+        archive_bundle.table(
+            self.report, self.source, dest, expected=self.pin, device=2, event=1
+        )
+        data = decode((dest / "table.json").read_bytes())
+        self.assertEqual(data["rows"][0]["version"], "15.0(20121031:154527)")
+        self.assertEqual(sha(encoded(data["rows"])), version["rows_sha256"])
+
+    def test_host_data_in_private_export_only(self):
+        from relaymap import recorded_hosts
+        from tests.test_recorded_hosts import CLASSIC, continuation, host, raw
+
+        target = " " * 15
+        self.enterContext(
+            patch.object(recorded_hosts, "_REQUEST", sha(target.encode()))
+        )
+
+        def mock(entries):
+            put(entries[0], target, raw([*CLASSIC, host(), continuation()]))
+            put(entries[1], target, raw(CLASSIC))
+            put(entries[2], target, raw([*CLASSIC, continuation()]))
+
+        self.change_log(1, mock)
+        with patch("socket.getaddrinfo", side_effect=AssertionError("DNS")):
+            report = self.build(before=False)
+        first, resolver, missing = report["sources"][0]["devices"][1]["events"][:3]
+        self.assertEqual(first["context"], {"classic_host": 1, "resolver_settings": 1})
+        self.assertEqual(
+            (resolver["rows"], resolver["context"]), (1, {"resolver_settings": 1})
+        )
+        self.assertNotIn("empty_summary", resolver)
+        self.assertNotIn("rows_sha256", missing)
+        for name in (b"edge_01", b"example.com", b"192.0.2.7"):
+            self.assertNotIn(name, encoded(report))
+        dest = self.base / "hosts"
+        archive_bundle.table(
+            self.report, self.source, dest, expected=self.pin, device=2, event=1
+        )
+        selected = decode((dest / "table.json").read_bytes())
+        self.assertEqual(selected["rows"][1]["Host"], "edge_01")
+        self.assertEqual(sha(encoded(selected["rows"])), first["rows_sha256"])
+
     def test_printed_total_only(self):
         self.assertTrue(outcomes.zero_bindings(BINDINGS))
         for eol in (b"\r\n", b"\r\r\n", b"\n"):

@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from functools import partial
 
 from . import (
+    recorded_hosts,
     recorded_mroute,
     recorded_multicast,
     recorded_ospf,
@@ -45,6 +46,22 @@ def _selection(source, dataset, references, templates=()):
 
 
 _READERS = {
+    recorded_hosts.DATASET: Reader(
+        recorded_hosts.identify,
+        recorded_hosts.parse,
+        recorded_hosts.annotations,
+        recorded_hosts.COLUMNS,
+        (
+            (
+                "Cisco host table fields",
+                "https://www.cisco.com/c/en/us/td/docs/ios-xml/ios/ipaddr/command/ipaddr-cr-book/ipaddr-r1.html",
+            ),
+            (
+                "Cisco Genie record fields",
+                "https://github.com/CiscoTestAutomation/genieparser/blob/909afaccc19c9bcfd02de49d6fafd2e831a9631f/src/genie/libs/parser/iosxe/show_hosts.py#L20-L60",
+            ),
+        ),
+    ),
     recorded_mroute.DATASET: Reader(
         recorded_mroute.identify,
         recorded_mroute.parse,
