@@ -33,6 +33,8 @@ The local row annotation records either `explicit_no_sources` for a printed empt
 
 Supported records have a known flag and mode combination plus a complete source section. Duplicate groups on one interface, repeated addresses in a group and missing list evidence stop the reader. No source is manufactured from an empty list. The absence of another complete group or source cannot be inferred because there is no independent grand total.
 
+The reader recognizes only the reviewed interface stems and numeric component order. VLAN identifiers are limited to 1 through 4094. Day and week counters use a conservative local limit of 9999. The reader excludes the [IANA reserved multicast base address](https://www.iana.org/assignments/multicast-addresses/multicast-addresses.xhtml).
+
 See the [Cisco IGMP reference](https://www.cisco.com/en/US/docs/ios-xml/ios/ipmulti/command/imc-xe-3se-3850-cr-book.pdf#page=125), [Cisco Genie group and source captures](https://github.com/CiscoTestAutomation/genieparser/blob/909afaccc19c9bcfd02de49d6fafd2e831a9631f/src/genie/libs/parser/iosxe/show_igmp.py#L430-L596) and the [IOS inheritance](https://github.com/CiscoTestAutomation/genieparser/blob/909afaccc19c9bcfd02de49d6fafd2e831a9631f/src/genie/libs/parser/ios/show_igmp.py#L18-L28). The [archive table export](archives.md) can contain operational addresses and names. Keep it private.
 
 ## Offline source checks

@@ -47,7 +47,9 @@ _SAVED = {
 # Avoid guessing whether two different interface spellings are aliases.
 _NUM = r"(?:0|[1-9][0-9]{0,9})"
 _PORT = re.compile(
-    rf"(?:GigabitEthernet|TwentyFiveGigE|Port-channel|LISP|Loopback|Tunnel|Vlan){_NUM}(?:[./]{_NUM}){{0,8}}"
+    rf"(?:(?:GigabitEthernet|TwentyFiveGigE){_NUM}(?:/{_NUM}){{0,7}}(?:\.{_NUM})?"
+    rf"|(?:Port-channel|LISP){_NUM}(?:\.{_NUM})?"
+    rf"|(?:Loopback|Tunnel|Vlan){_NUM})"
 )
 _CLOCK = re.compile(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]")
 _UP = re.compile(rf"(?:{_NUM}d(?:[01]?[0-9]|2[0-3])h|{_NUM}w[0-6]d)")
@@ -113,17 +115,22 @@ def _address(value, *, group=False, zero=False):
     except ValueError:
         raise ValueError("invalid_value") from None
     if group:
-        _need(parsed.is_multicast, "invalid_value")
+        _need(parsed.is_multicast and value != "224.0.0.0", "invalid_value")
     else:
         _need(0 < parsed.packed[0] < 224 and not parsed.is_loopback, "invalid_value")
 
 
 def _uptime(value):
-    _need(_CLOCK.fullmatch(value) or _UP.fullmatch(value), "invalid_value")
+    if not _CLOCK.fullmatch(value):
+        _need(_UP.fullmatch(value), "invalid_value")
+        # A local representation bound, not a device counter limit.
+        _need(int(re.split("[wd]", value, maxsplit=1)[0]) <= 9999, "invalid_value")
 
 
 def _port(name):
     _need(len(name) <= 96 and _PORT.fullmatch(name), "unrecognized_multicast_interface")
+    if name.startswith("Vlan"):
+        _need(1 <= int(name[4:]) <= 4094, "invalid_value")
     for field in re.findall(r"[0-9]+", name):
         _uint(field)
 
@@ -353,7 +360,8 @@ def _read(dataset, body):
     _need(type(dataset) is str and dataset in COLUMNS, "unsupported_dataset")
     _need(type(body) is bytes and len(body) <= MAX_LINE, "response_limit")
     _need(body.strip(b" \r\n\t"), "empty_output")
-    clean = body.replace(b"\r\r\n", b"\n").replace(b"\r\n", b"\n")
+    # Replace each supported terminator once. A third CR must remain visible.
+    clean = re.sub(rb"\r{1,2}\n", b"\n", body)
     _need(not PAGER.search(clean), "pager")
     _need(not re.search(rb"[^\x20-\x7e\n\t]", clean), "unsupported_control")
     _need(dataset == GROUPS or b"\t" not in clean, "unsupported_control")

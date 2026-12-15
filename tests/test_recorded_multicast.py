@@ -107,6 +107,49 @@ class Multicast(unittest.TestCase):
             any(reader.identify("cisco@ios", k) for k in COMMANDS["cisco_ios"].values())
         )
 
+    def test_unsupported_interface_shapes_cannot_cross_confirm(self):
+        for name in (
+            "Vlan0",
+            "Vlan4095",
+            "Vlan99999999",
+            "Vlan1/0",
+            "Vlan1.2",
+            "Loopback1/2",
+            "Tunnel1/2",
+            "GigabitEthernet1.1/2",
+        ):
+            self.denied(I, [*IF_HEAD, link(name)])
+            self.denied(N, [*PEER_HEAD, peer(port=name)])
+            self.denied(G, [*IGMP_HEAD, "Interface: " + name, *EMPTY[1:]])
+        for name in (
+            "Vlan1",
+            "Vlan4094",
+            "Loopback1",
+            "Tunnel1",
+            "LISP0.4099",
+            "GigabitEthernet1/2.10",
+        ):
+            rows = reader.parse(I, raw([*IF_HEAD, link(name)]))
+            self.assertEqual(rows[0]["interface"], name)
+
+    def test_single_pass_terminators_and_untrusted_counter_bounds(self):
+        for key, lines in (
+            (I, [*IF_HEAD, link()]),
+            (N, [*PEER_HEAD, peer()]),
+            (G, [*IGMP_HEAD, *EMPTY]),
+        ):
+            for ending in (b"\r\r\r\n", b"\r\r\r\r\n", b"\r"):
+                with self.assertRaisesRegex(ValueError, "^unsupported_control$"):
+                    reader.parse(key, raw(lines).replace(b"\n", ending, 1))
+        for pattern, replacement in (
+            ("239.0.0.1", "224.0.0.0"),
+            ("1w0d", "9999999999d23h"),
+            ("1w0d", "10000w1d"),
+        ):
+            self.denied(
+                G, [*IGMP_HEAD, *(line.replace(pattern, replacement) for line in EMPTY)]
+            )
+
     def test_empty_heading_or_corrupt_reply_is_never_zero(self):
         for key, heading in [
             (I, IF_HEAD),
