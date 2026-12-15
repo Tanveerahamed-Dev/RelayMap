@@ -6,6 +6,7 @@ from PyInstaller.utils.hooks import collect_data_files, copy_metadata
 base = Path(SPECPATH).parent
 sys.path.insert(0, str(base))
 from relaymap.catalog import all_templates
+from relaymap.archive_cisco import template_files as offline_templates
 assets = [
     (str(base / "relaymap" / "ui"), "relaymap/ui"),
     (str(base / "relaymap" / "source-index.json"), "relaymap"),
@@ -33,7 +34,7 @@ assets = [
     (str(base / "examples" / "accounts" / "inventory.json"), "examples/accounts"),
     (str(base / "third_party" / "ntc-templates"), "licenses/ntc-templates"),
 ]
-templates = ["templates/" + name for name in all_templates()]
+templates = ["templates/" + name for name in sorted(set(all_templates()) | offline_templates())]
 template_files = collect_data_files("ntc_templates", includes=templates)
 if len(template_files) != len(templates):
     raise RuntimeError("Incomplete template bundle")

@@ -5,7 +5,7 @@ import re
 from collections import defaultdict
 from functools import lru_cache
 
-from . import ios_health, recorded_ios, recorded_vrf
+from . import archive_cisco, ios_health, recorded_ios, recorded_vrf
 from .catalog import COMMANDS, profile_commands
 from .operation_sources import catalog
 
@@ -15,6 +15,7 @@ OFFLINE = (
     "recorded",
     recorded_ios.ALIAS,
     recorded_ios.SOURCE,
+    archive_cisco.FORM,
     "scoped_recording",
 )
 
@@ -179,6 +180,9 @@ def classify(family, name):
         scope = recorded_vrf.identify(family, name)
         if scope:
             return "scoped_recording", scope.dataset, positions
+        dataset = archive_cisco.identify(family, name)
+        if dataset:
+            return archive_cisco.FORM, dataset, positions
         if not positions and filtered_reference(family, name):
             # Keep literal row positions reserved for the entire saved text.
             return "filtered", None, ()

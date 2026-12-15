@@ -6,6 +6,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass
 
 from . import (
+    archive_cisco,
     archive_events,
     archive_links,
     archive_tables,
@@ -153,6 +154,9 @@ def _commands(archive, device, item, stop):
 
 def _parsed(profile, event):
     try:
+        if event.match == archive_cisco.FORM:
+            ensure(profile == ios_health.PROFILE, "unsupported_dataset")
+            return archive_cisco.parse(event.dataset, event.body), None
         rows = parse(profile, event.dataset, event.body)
         if event.match in (recorded_ios.ALIAS, recorded_ios.SOURCE):
             rows = recorded_ios.resolve(
@@ -169,6 +173,8 @@ def _parsed(profile, event):
 
 
 def annotations(profile, capture, rows):
+    if capture.match == archive_cisco.FORM:
+        return archive_cisco.annotations(capture.dataset, capture.body, rows)
     if profile == ios_health.PROFILE and capture.dataset in ios_health.COMMANDS:
         return "health_context", ios_health.annotations(
             capture.dataset, capture.body.decode("utf-8"), rows
@@ -261,7 +267,12 @@ def _process(item, captures, tables, indexes, handler, stop):
                 )
             else:
                 rows, status = _parsed(item["profile"], capture)
+        if not status and not rows and capture.match != archive_cisco.FORM:
+            status, rows = "unconfirmed_empty", None
         if status:
+            if capture.dataset == "vrfs":
+                # An earlier success cannot bridge a newer unverified inventory.
+                prior.clear()
             reasons[status] += 1
         else:
             record["rows"] = len(rows)
@@ -292,7 +303,14 @@ def _process(item, captures, tables, indexes, handler, stop):
                     )
                 )
             feature, details = annotations(item["profile"], capture, rows)
-            if feature:
+            if feature == "empty_summary":
+                ensure(
+                    not rows and details["state"] == "explicit_zero",
+                    "unconfirmed_empty",
+                )
+                record["empty_summary"] = details
+                record["context_sha256"] = sha(encoded(details))
+            elif feature:
                 ensure(len(details) == len(rows), "archive context mismatch")
                 record["context_sha256"] = sha(encoded(details))
                 label = "address_mode" if feature == "ipv4_context" else "state"

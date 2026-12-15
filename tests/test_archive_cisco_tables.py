@@ -1,0 +1,191 @@
+"""The offline registry cannot select live jobs or fabricate zero rows."""
+
+from unittest.mock import patch
+
+from relaymap import (
+    archive_bundle,
+    archive_cisco,
+    archive_match,
+    archive_review,
+    recorded_stp,
+    recorded_vrf,
+)
+from relaymap.archive_reader import decode, encoded, sha
+from relaymap.catalog import COMMANDS, command_for, profile_commands
+from tests.test_archive_cisco_evidence import put
+from tests.test_archives import Local
+from tests.test_recorded_stp import CLASSIC, DIVIDER, ONE, START, VLAN, ZERO, body
+from tests.test_recorded_tables import GROUP, ROUTE
+from tests.test_recorded_tables import body as policy_body
+from tests.test_recorded_vrf import EDGE, IOS, ROUTES
+
+
+class SavedOnly(Local):
+    def test_zero_differentiated_from_failure_blank_and_partial(self):
+        # Synthetic test padding, used with a patched fingerprint only.
+        name = "show spanning-tree summary" + " " * 8
+        self.enterContext(
+            patch.object(recorded_stp, "_FINGERPRINT", sha(name.encode()))
+        )
+        self.assertNotIn(recorded_stp.DATASET, profile_commands(IOS))
+        self.assertEqual(
+            archive_match.classify("cisco@ios", name),
+            (archive_cisco.FORM, "stp_summary", ()),
+        )
+        self.assertIsNone(archive_match.classify("cisco@nx-os", name)[1])
+
+        def example(lines):
+            put(lines[0], name, body(CLASSIC))
+            put(lines[1], name, body([*START, VLAN, DIVIDER, ONE]))
+            put(lines[2], name, b"")
+            put(lines[3], name, body([*START, VLAN]))
+            put(lines[4], name, body(CLASSIC))
+            lines[4]["error"] = {}
+
+        self.change_log(1, example)
+        model = self.build(before=False)
+        self.assertIn("cisco_ios/stp_summary", model["readers"])
+        device = model["sources"][0]["devices"][1]
+        zero, data, blank, partial, error = device["events"]
+        self.assertEqual(
+            zero["empty_summary"], {"state": "explicit_zero", "mode": None}
+        )
+        self.assertEqual(zero["status"], "parsed")
+        self.assertEqual(data["context"], {"vlan_instance": 1})
+        self.assertEqual(data["rows"], 1)
+        self.assertEqual(blank["status"], "empty_output")
+        self.assertNotEqual(partial["status"], "parsed")
+        self.assertEqual(error["status"], "reported_error")
+        for record in (error, partial, blank):
+            self.assertNotIn("rows_sha256", record)
+            self.assertNotIn("empty_summary", record)
+        for key, value in {
+            "matched": 5,
+            "verified_empty": 1,
+            "parsed": 2,
+            "rows": 1,
+            "withheld": 3,
+        }.items():
+            self.assertEqual(device["counts"][key], value)
+        dest = self.base / "zero"
+        archive_bundle.table(
+            self.report, self.source, dest, expected=self.pin, device=2, event=1
+        )
+        table = decode((dest / "table.json").read_bytes())
+        self.assertEqual(table["rows"], [])
+        self.assertEqual(table["empty_summary"], zero["empty_summary"])
+        self.assertEqual(sha(encoded(table["empty_summary"])), zero["context_sha256"])
+        with self.assertRaisesRegex(ValueError, "select one parsed event"):
+            archive_bundle.table(
+                self.report,
+                self.source,
+                self.base / "blank",
+                expected=self.pin,
+                device=2,
+                event=3,
+            )
+
+    def test_mode_change_on_an_explicit_zero_is_visible(self):
+        name = "show spanning-tree summary" + " " * 8
+        self.enterContext(
+            patch.object(recorded_stp, "_FINGERPRINT", sha(name.encode()))
+        )
+
+        def once(lines):
+            self.change_log(1, lambda entries: put(entries[0], name, body(lines)))
+            return self.review()["devices"][1]
+
+        before = once([*START, ZERO])
+        after = once(["Switch is in pvst mode", *START[1:], ZERO])
+        first, second = before["events"][0], after["events"][0]
+        self.assertEqual(first["rows_sha256"], second["rows_sha256"])
+        self.assertNotEqual(first["context_sha256"], second["context_sha256"])
+        result = archive_review._compare_results(before, after)
+        self.assertEqual(
+            [v["state"] for v in result if v["dataset"] == "stp_summary"],
+            ["context_changed"],
+        )
+
+    def test_policy_and_standby_remain_separate_without_a_live_selection(self):
+        def sample(lines):
+            put(lines[0], "show route-map", policy_body(ROUTE))
+            put(lines[1], "show standby", policy_body(GROUP))
+            put(lines[2], "show route-map", policy_body(GROUP))
+            put(lines[3], "show standby", policy_body(ROUTE))
+            put(lines[4], "show standby", policy_body(GROUP[:-1]))
+
+        self.change_log(1, sample)
+        report = self.build(before=False)
+        records = report["sources"][0]["devices"][1]["events"]
+        self.assertEqual(
+            [x["status"] == "parsed" for x in records],
+            [True, True, False, False, False],
+        )
+        for number, key in enumerate(("route_map", "standby_detail")):
+            record = records[number]
+            self.assertEqual(record["match"], archive_cisco.FORM)
+            self.assertNotIn(key, profile_commands(IOS))
+            self.assertEqual(record["dataset"], key)
+            dest = self.base / key
+            archive_bundle.table(
+                self.report,
+                self.source,
+                dest,
+                expected=self.pin,
+                device=2,
+                event=number + 1,
+            )
+            doc = decode((dest / "table.json").read_bytes())
+            self.assertEqual(
+                sha(encoded(doc["recorded_context"])), record["context_sha256"]
+            )
+            self.assertEqual(
+                set(doc["rows"][0]),
+                set(report["readers"]["cisco_ios/" + key]["fields"]),
+            )
+            if number == 0:
+                self.assertEqual(doc["recorded_context"][0]["packets"], "144")
+            else:
+                self.assertEqual(doc["rows"][0]["state_changes"], "14")
+                self.assertNotIn("authentication", doc["rows"][0])
+
+    def test_ospf_interface_is_never_a_neighbor_or_a_brief_table(self):
+        from relaymap import recorded_ospf
+        from tests.test_recorded_ospf import BROADCAST, LOOP
+
+        name = " " * 16
+        self.enterContext(patch.object(recorded_ospf, "_RECORDED", sha(name.encode())))
+
+        def sample(lines):
+            put(lines[0], name, BROADCAST + LOOP)
+            put(lines[1], name, BROADCAST + LOOP.splitlines()[0])
+            put(lines[2], name, body(CLASSIC))
+
+        self.change_log(1, sample)
+        model = self.build(before=False)
+        valid, clipped, wrong = model["sources"][0]["devices"][1]["events"][:3]
+        self.assertEqual(valid["dataset"], "ospf_interfaces")
+        self.assertEqual(valid["rows"], 2)
+        self.assertEqual(valid["context"], {"adjacency_table": 1, "loopback": 1})
+        for item in (clipped, wrong):
+            self.assertEqual(item["rows"], 0)
+            self.assertNotIn("rows_sha256", item)
+        self.assertNotIn(valid["dataset"], profile_commands(IOS))
+
+    def test_later_failed_inventory_disqualifies_earlier_membership(self):
+        padding = " " * 8
+        self.enterContext(patch.object(recorded_vrf, "_SUFFIX", sha(padding.encode())))
+        vrfs = COMMANDS[IOS]["vrfs"]
+        request = command_for(IOS, "routes.BLUE") + padding
+
+        def sample(lines):
+            put(lines[0], vrfs, (EDGE / "vrfs.txt").read_bytes())
+            put(lines[1], request, ROUTES)
+            put(lines[2], vrfs, b"")
+            put(lines[3], request, ROUTES)
+
+        self.change_log(1, sample)
+        events = self.review()["devices"][1]["events"]
+        self.assertEqual(events[1]["status"], "parsed")
+        self.assertEqual(events[3]["status"], "vrf_inventory_unavailable")
+        self.assertNotIn("rows_sha256", events[3])

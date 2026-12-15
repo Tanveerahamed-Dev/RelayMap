@@ -5,7 +5,14 @@ import io
 import os
 from pathlib import Path
 
-from . import __version__, archive_review, archive_tables, ios_health, operation_sources
+from . import (
+    __version__,
+    archive_cisco,
+    archive_review,
+    archive_tables,
+    ios_health,
+    operation_sources,
+)
 from .archive_reader import decode, encoded, ensure, read_file, sha
 from .archive_signals import ROLES
 from .storage import create_local_folder, local_folder
@@ -108,6 +115,8 @@ def _event_rows(model):
         "label",
         "profile",
         *names,
+        "explicit_zero",
+        "zero_mode",
         "scope_basis",
         "scope_key",
         "inventory_event",
@@ -126,6 +135,8 @@ def _event_rows(model):
                     d["label"],
                     d["profile"],
                     *(r.get(k) for k in names),
+                    int("empty_summary" in r),
+                    r.get("empty_summary", {}).get("mode"),
                     *(
                         r.get("scope", {}).get(k)
                         for k in (
@@ -281,6 +292,9 @@ def _collect(
                 "references": row["references"],
                 "fields": row["fields"],
             }
+    extra = archive_cisco.sources()
+    ensure(readers.keys().isdisjoint(extra), "ambiguous offline reader")
+    readers.update(extra)
     return {
         "format": FORMAT,
         "version": __version__,

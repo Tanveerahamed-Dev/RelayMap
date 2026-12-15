@@ -6,7 +6,14 @@ from dataclasses import replace
 from pathlib import Path
 
 from . import archive_bundle as bundle
-from . import collection_scope, ios_health, scheduling, site_jobs, tree_scopes
+from . import (
+    archive_cisco,
+    collection_scope,
+    ios_health,
+    scheduling,
+    site_jobs,
+    tree_scopes,
+)
 from .archive_reader import decode, encoded, ensure, read_file, sha
 from .catalog import COMMANDS
 from .gap_plan import _preserve_names
@@ -80,7 +87,7 @@ def _reduce(devices, items, mode):
         by_key = defaultdict(list)
         if source:
             for event in source["events"]:
-                if event["match"] != "scoped_recording":
+                if event["match"] not in ("scoped_recording", archive_cisco.FORM):
                     by_key[event["dataset"]].append(event)
         decisions = []
         for key in device.datasets:

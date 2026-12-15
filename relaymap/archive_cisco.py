@@ -1,0 +1,163 @@
+"""Saved-only Cisco readers. No transport, inventory or live command builders.
+
+Every binding must identify both family and complete saved text, separately
+validate the body, and provide a public field source. A matrix prefix by
+itself never enters the registry.
+"""
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from functools import partial
+
+from . import recorded_ospf, recorded_stp, recorded_tables
+from .archive_reader import ensure
+from .catalog import PAGER
+
+FORM = "recorded_table"
+
+
+@dataclass(frozen=True)
+class Reader:
+    identify: Callable
+    parse: Callable
+    annotate: Callable
+    fields: tuple
+    references: tuple
+    templates: tuple = ()
+    empty: Callable | None = None
+
+
+def _selection(source, dataset, references, templates=()):
+    return Reader(
+        lambda family, name: source.identify(family, name) == dataset,
+        partial(source.parse, dataset),
+        partial(source.annotations, dataset),
+        source.COLUMNS[dataset],
+        references,
+        templates,
+    )
+
+
+_READERS = {
+    recorded_ospf.DATASET: Reader(
+        recorded_ospf.identify,
+        recorded_ospf.parse,
+        recorded_ospf.annotations,
+        recorded_ospf.COLUMNS,
+        (
+            (
+                "Cisco Genie fields",
+                "https://github.com/CiscoTestAutomation/genieparser/blob/909afaccc19c9bcfd02de49d6fafd2e831a9631f/src/genie/libs/parser/iosxe/show_ospf.py#L1795-L1876",
+            ),
+            (
+                "Cisco interface reference",
+                "https://www.cisco.com/c/en/us/td/docs/ios-xml/ios/iproute_ospf/command/iro-xe-3se-3850-cr-book.pdf#page=100",
+            ),
+        ),
+    ),
+    recorded_tables.MAP: _selection(
+        recorded_tables,
+        recorded_tables.MAP,
+        (
+            (
+                "Cisco routing policy reference",
+                "https://www.cisco.com/c/en/us/td/docs/ios-xml/ios/iproute_pi/command/Cisco_IOS_IP_Routing_Protocol-Independent_Command_Reference/IP_Routing_Protocol-Independent_Commands_S_through_T.pdf#page=132",
+            ),
+            (
+                "Cisco path selection",
+                "https://www.cisco.com/c/en/us/td/docs/ios/iproute_bgp/command/reference/irg_book/irg_bgp4.pdf#page=62",
+            ),
+        ),
+        (recorded_tables.TEMPLATES[recorded_tables.MAP],),
+    ),
+    recorded_tables.STANDBY: _selection(
+        recorded_tables,
+        recorded_tables.STANDBY,
+        (
+            (
+                "Cisco standby reference",
+                "https://www.cisco.com/c/en/us/td/docs/ios-xml/ios/ipapp_fhrp/command/fhp-cr-book.pdf#page=57",
+            ),
+            (
+                "Cisco IPv6 example",
+                "https://www.cisco.com/c/en/us/support/docs/ip/hot-standby-router-protocol-hsrp/113216-ipv6-hsrp-00.html",
+            ),
+            (
+                "Cisco Genie IPv6 fields",
+                "https://github.com/CiscoTestAutomation/genieparser/blob/909afaccc19c9bcfd02de49d6fafd2e831a9631f/src/genie/libs/parser/iosxe/show_standby.py#L425-L431",
+            ),
+        ),
+        (recorded_tables.TEMPLATES[recorded_tables.STANDBY],),
+    ),
+    recorded_stp.DATASET: Reader(
+        recorded_stp.identify,
+        recorded_stp.parse,
+        recorded_stp.annotations,
+        recorded_stp.COLUMNS,
+        (
+            (
+                "Cisco Genie fields",
+                "https://github.com/CiscoTestAutomation/genieparser/blob/909afaccc19c9bcfd02de49d6fafd2e831a9631f/src/genie/libs/parser/iosxe/show_spanning_tree.py#L73-L107",
+            ),
+            (
+                "Cisco summary reference",
+                "https://www.cisco.com/en/US/docs/ios-xml/ios/lanswitch/command/lsw-se-s1.pdf#page=36",
+            ),
+        ),
+        empty=recorded_stp.empty_summary,
+    ),
+}
+
+
+def identify(family, name):
+    if family not in ("cisco@ios", "cisco@ios-xe") or not isinstance(name, str):
+        return None
+    if not 0 < len(name) <= 1024 or not name.isascii():
+        return None
+    matches = [key for key, reader in _READERS.items() if reader.identify(family, name)]
+    # A new, conflicting binding must not silently inherit another role.
+    return matches[0] if len(matches) == 1 else None
+
+
+def parse(dataset, body):
+    reader = _READERS.get(dataset)
+    ensure(reader and isinstance(body, bytes), "unsupported_dataset")
+    ensure(len(body) <= 4 << 20, "response_limit")
+    ensure(not PAGER.search(body), "pager")
+    rows = reader.parse(body)
+    ensure(
+        isinstance(rows, list)
+        and all(
+            isinstance(row, dict) and row.keys() == set(reader.fields) for row in rows
+        ),
+        "recorded_projection_mismatch",
+    )
+    ensure(rows or reader.empty, "unconfirmed_empty")
+    return rows
+
+
+def annotations(dataset, body, rows):
+    reader = _READERS[dataset]
+    if not rows:
+        ensure(reader.empty, "unconfirmed_empty")
+        return "empty_summary", reader.empty(body)
+    return "recorded_context", reader.annotate(body, rows)
+
+
+def template_files():
+    """Only trusted package data referenced by offline readers."""
+    return {name for reader in _READERS.values() for name in reader.templates}
+
+
+def sources():
+    return {
+        "cisco_ios/" + dataset: {
+            "request": None,
+            "fields": list(reader.fields),
+            "references": [
+                {"label": text, "url": url} for text, url in reader.references
+            ],
+            "templates": list(reader.templates),
+        }
+        for dataset, reader in _READERS.items()
+    }

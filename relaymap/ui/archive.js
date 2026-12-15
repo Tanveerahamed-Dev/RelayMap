@@ -258,7 +258,10 @@ function eventPanel(d,r,source=selected){
    b.append(el('p','This reader applies only to the saved request. A filter or an abbreviation can affect the reply.','note warn'));
    if(reader.request&&reader.request!==r.request)b.append(proof('Related catalog entry',reader.request));
  }
- if(r.status==='parsed'&&!r.rows)b.append(el('p','A complete zero total was verified. No individual rows were created.','note'));
+ if(r.empty_summary){
+   b.append(el('p','This display reports an explicit zero total. No individual rows were created.','note'),
+     properties([['Printed mode',r.empty_summary.mode||'Unreported']]));
+ }
  const references=el('div',null,'btns');
  for(const ref of reader.references||[]){
    const a=el('a',ref.label+' ↗');
