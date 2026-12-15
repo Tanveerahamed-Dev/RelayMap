@@ -198,11 +198,9 @@ def _unqualified(lines, original, identifier):
     _exact(lines, "Address family ipv6 not active")
 
 
-def _singletons(lines, lists, *, stitching=False):
+def _singletons(lines, lists):
     for key, title in _DIRECTIONS:
-        if stitching:
-            title = title.replace(" communities", " stitching communities")
-        elif _next(lines, "  No " + title):
+        if _next(lines, "  No " + title):
             continue
         _exact(lines, "  " + title)
         current = set()
@@ -216,20 +214,37 @@ def _singletons(lines, lists, *, stitching=False):
         _need(current)
 
 
-def _native(lines, original, identifier, tables, ports):
-    """Prove that a singleton display is complete before keeping its lists."""
+def _stitching(lines, index, found):
+    # The template uses a broad direction prefix. These *different* headings
+    # can populate its ordinary lists even after both explicit negatives.
+    positions = []
+    for key, heading in (
+        ("rt_export", "  Export VPN route-target stitching communities"),
+        ("rt_import", "  Import VPN route-target stitching communities"),
+    ):
+        _exact(lines, heading)
+        source, line = _pop(lines)
+        labels = _grid(line, targets=True)
+        _need(len(labels) == 1 and labels[0].startswith("RT:"))
+        found[key].append(_target(labels[0][3:]))
+        positions.append(_cell(index, key, "ipv4 unicast", source, 1, 1))
+    return positions
+
+
+def _native(lines, index, original, identifier, tables, ports):
+    """Audit singleton rows. Return only proven nonordinary positions."""
     if original["description"]:
         _exact(lines, "  Description: " + original["description"])
     if lines and lines[0][1] == "  No interfaces":
         _need(not original["description"])
         _unqualified(lines, original, identifier)
-        return
+        return []
     style = _pop(lines)[1]
     _need(style in (_OLD, _NEW))
     _need(_FLAGS.fullmatch(_pop(lines)[1]))
     members = original["interfaces"]
     short = False
-    stitching = False
+    separated = []
     if not members:
         _exact(lines, "  No interfaces")
     else:
@@ -244,7 +259,8 @@ def _native(lines, original, identifier, tables, ports):
                 _member(name, ports)
             _need(short or _grid(line) == [name])
     found = {key: [] for key, _ in _DIRECTIONS}
-    if _next(lines, "Address family ipv4 unicast not active"):
+    inactive = _next(lines, "Address family ipv4 unicast not active")
+    if inactive:
         _need(style == _NEW and not short)
         _exact(lines, "Address family ipv6 unicast not active")
     else:
@@ -260,13 +276,15 @@ def _native(lines, original, identifier, tables, ports):
                 lines
                 and lines[0][1] == "  Export VPN route-target stitching communities"
             ):
-                _need(style == _NEW and not any(found.values()))
-                _singletons(lines, found, stitching=True)
-                stitching = True
+                _need(
+                    style == _NEW and len(members) == 1 and not original["description"]
+                )
+                _need(not any(found.values()))
+                separated = _stitching(lines, index, found)
             for control in _NEXT:
                 _exact(lines, control)
             if not _next(lines, "Address family ipv6 unicast not active"):
-                _need(style == _NEW and not stitching)
+                _need(style == _NEW and not separated)
                 _table(lines, "ipv6 unicast", tables)
                 _singletons(lines, found)
                 for control in _NEXT:
@@ -277,7 +295,8 @@ def _native(lines, original, identifier, tables, ports):
             _need(style == _OLD and not members and original["rd"] == "<not set>")
         else:
             closed = _next(lines, "Address family ipv6 multicast not active")
-            _need(closed or not stitching)
+            _need(closed or not (separated or inactive))
+    return separated
 
 
 def _audit(lines, rows):
@@ -286,6 +305,7 @@ def _audit(lines, rows):
     grid = any(text.startswith("    ") and len(text.split()) > 1 for _, text in lines)
     output = []
     cells = []
+    separated = []
     names, identifiers, tables, ports = set(), set(), set(), set()
     for index, original in enumerate(rows, 1):
         _blank(lines)
@@ -296,22 +316,35 @@ def _audit(lines, rows):
                 _member(label, ports)
             output.append(new)
         else:
-            _native(lines, original, identifier, tables, ports)
+            positions = _native(lines, index, original, identifier, tables, ports)
+            if positions:
+                # Check the exact original fields before excluding the two
+                # stitching occurrences. Their positions refer to native lists.
+                separated.extend(positions)
+                output.append({**original, "rt_export": [], "rt_import": []})
+            else:
+                output.append(original)
     _need(all(not text for _, text in lines))
-    if not grid:
+    if not grid and not separated:
         return rows, None
-    _need(cells)
+    _need(cells or separated)
     counts = {
         k: sum(item["labels"] for item in cells if item["field"] == k) for k in _LISTS
     }
     proof = {
         "original_rows_sha256": sha(encoded(rows)),
-        "corrected_rows": len({c["row"] for c in cells}),
+        "corrected_rows": len({c["row"] for c in cells or separated}),
         "added_interfaces": counts["interfaces"],
         "added_rt_import": counts["rt_import"],
         "added_rt_export": counts["rt_export"],
         "cells": cells,
     }
+    if separated:
+        proof["separated_cells"] = separated
+        for key, _ in _DIRECTIONS:
+            proof["separated_" + key] = sum(
+                cell["labels"] for cell in separated if cell["field"] == key
+            )
     return output, proof
 
 

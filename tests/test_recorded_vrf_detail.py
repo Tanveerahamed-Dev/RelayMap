@@ -64,6 +64,23 @@ def read(text):
     return parse(IOS, "vrfs", text.encode("ascii"))
 
 
+def stitched():
+    ordinary = section(ports=("Et0/1",), v4=NONE)
+    anchor = "  No import route-map"
+    block = "\n".join(
+        [
+            "  Export VPN route-target stitching communities",
+            grid("RT:65100:77"),
+            "  Import VPN route-target stitching communities",
+            grid("RT:65100:88"),
+            anchor,
+        ]
+    )
+    return (
+        ordinary.replace(anchor, block) + "\nAddress family ipv6 multicast not active"
+    )
+
+
 class PrintedCells(unittest.TestCase):
     def setUp(self):
         self.enterContext(patch("socket.socket", side_effect=AssertionError("offline")))
@@ -165,6 +182,71 @@ class PrintedCells(unittest.TestCase):
         self.assertEqual(proof["added_interfaces"], 11)
         self.assertEqual(proof["added_rt_import"], 0)
         self.assertEqual(proof["added_rt_export"], 0)
+
+    def test_separate_stitching_only_after_two_explicit_ordinary_negatives(self):
+        first = section("RED", 2, ("Lo9",), (("65000:1",), ("65000:2",)))
+        text = first + "\n\n" + stitched()
+        native = read(text)
+        self.assertEqual(native[1]["rt_export"], ["65100:77"])
+        self.assertEqual(native[1]["rt_import"], ["65100:88"])
+        current, proof = self.check(text)
+        self.assertEqual(
+            current, [native[0], {**native[1], "rt_export": [], "rt_import": []}]
+        )
+        self.assertEqual(
+            proof,
+            {
+                "original_rows_sha256": sha(encoded(native)),
+                "corrected_rows": 1,
+                "added_interfaces": 0,
+                "added_rt_export": 0,
+                "added_rt_import": 0,
+                "cells": [],
+                "separated_rt_export": 1,
+                "separated_rt_import": 1,
+                "separated_cells": [
+                    {
+                        "row": 2,
+                        "field": field,
+                        "family": "ipv4 unicast",
+                        "first": 1,
+                        "labels": 1,
+                        "line": text.splitlines().index(
+                            grid("RT:" + native[1][field][0])
+                        )
+                        + 1,
+                    }
+                    for field in ("rt_export", "rt_import")
+                ],
+            },
+        )
+        for private in (b"BLUE", b"Et0/1", b"65100:", b"RED", b"Lo9"):
+            self.assertNotIn(private, encoded(proof))
+        for ending in ("\r\n", "\r\r\n"):
+            self.assertEqual(self.check(text.replace("\n", ending)), (current, proof))
+
+    def test_incomplete_stitching_cannot_replace_ordinary_values(self):
+        text = stitched()
+        for before, after in (
+            ("  No Export VPN route-target communities\n", ""),
+            ("  No Import VPN route-target communities\n", ""),
+            (
+                "  No Export VPN route-target communities",
+                "  Export VPN route-target communities\n" + grid("RT:65000:3"),
+            ),
+            (
+                "  Import VPN route-target stitching communities",
+                "  Import VPN route-target communities",
+            ),
+            (grid("RT:65100:77"), grid("RT:65100:77") + "\n" + grid("RT:65100:89")),
+            (grid("RT:65100:88"), grid("RT:65100:88", "RT:65100:89")),
+            (grid("RT:65100:77"), grid("RT:65100:77")[:-1]),
+            ("Address family ipv6 multicast not active", ""),
+            ("Address family ipv4 multicast not active", ""),
+        ):
+            self.assertIn(before, text)
+            with self.subTest(before=before, after=after):
+                self.held(text.replace(before, after, 1))
 
     def test_no_loss_preserves_native_results_including_other_layouts(self):
         data = (

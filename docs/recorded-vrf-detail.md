@@ -21,6 +21,14 @@ The [pinned NTC IOS template](https://github.com/networktocode/ntc-templates/blo
 
 An unchanged table has no correction receipt. A recovered table carries the SHA-256 of the original canonical rows, the number of corrected rows and addition counts for `interfaces`, `rt_import` and `rt_export`. Each entry in `cells` identifies one source line. The location uses one-based `row`, `line` and `first` positions. The last position is the start within the corrected list. `labels` counts the values on that line. `field` identifies the list and `family` identifies the unicast section or is null for interfaces. The receipt contains no device, VRF, interface or target labels. The original capture and the selected data rows are sensitive.
 
+## When stitching targets are listed separately
+
+[Cisco's IOS XE EVPN guide](https://www.cisco.com/c/en/us/td/docs/routers/ios-xe/application-services/application-services/m-evpn-vxlan-l3.html) distinguishes ordinary and stitching import and export targets. The NTC template matches a broad direction prefix and can collect a stitching value into the ordinary list. Even an identical decimal pair can appear in different roles.
+
+RelayMap clears those two ordinary lists only for a verified IPv4 section that explicitly reports no ordinary exports and no ordinary imports, then prints one separate stitching target per direction. The reader requires both original list values to match those exact lines, an inactive IPv6 unicast section and both multicast terminators. It withholds an incomplete or mixed layout. A missing heading alone never establishes an empty list.
+
+This separate correction has zero additions and an empty `cells` list. The extra `separated_rt_export` and `separated_rt_import` counts identify the excluded occurrences. Each `separated_cells` entry points to the original capture line and the **original** row and list position. Use the source and `original_rows_sha256` to reconstruct that projection. These are local evidence fields. No new vendor field is added to the private rows.
+
 ## Reproducing the checks offline
 
 ```text
