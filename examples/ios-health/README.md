@@ -1,6 +1,6 @@
 # Inspect three synthetic Cisco health replies
 
-Run from the checkout root with fresh output directories. These commands use the supplied text files. They never contact the documentation addresses.
+In Windows choose **IOS health demo → Run example**. For a terminal run, start in the checkout root and use fresh output directories. These commands use the supplied text files. They never contact the documentation addresses.
 
 ```powershell
 uv run --locked relaymap sources build --plan examples/ios-health/inventory.json --out runs/health-sources

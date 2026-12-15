@@ -10,7 +10,7 @@ Collect read-only network evidence from devices and controllers. Review the exac
 
 Choose **IP Fabric archives** to inspect one local TAR file or compare two exports. The [archive guide](docs/archives.md) explains supported layouts, privacy settings and verification. No appliance login is required. The reader never executes a saved command.
 
-**New in 0.37.** In **Coverage → Results by reader**, open a count to see which requests produced rows, reported an explicit zero or were withheld. [Cisco archive evidence](docs/archive-outcomes.md) explains how to check a VRF, validate CEF paths against earlier routes, and compare spanning-tree counts. The three opt-in [IOS health readers](docs/ios-health.md) also work with individual response files and reviewed SSH sessions. Existing inventories keep their defaults.
+**New in 0.37.** In **Coverage → Results by reader**, open a count to see which requests produced rows, reported an explicit zero or were withheld. [Cisco archive evidence](docs/archive-outcomes.md) explains how to check a VRF, validate CEF paths against earlier routes, and compare spanning-tree counts. The three opt-in [IOS health readers](docs/ios-health.md) also work with individual response files and reviewed SSH sessions. Existing inventories keep their defaults. Try **IOS health demo → Run example** in Windows or follow the [offline exercise](examples/ios-health/README.md).
 
 Try **IP Fabric archives → Offline archive example → Run example** in Windows, or use the terminal from a checkout.
 

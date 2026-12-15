@@ -14,6 +14,7 @@ def check_desktop():
 
     import paramiko
 
+    from relaymap.archive_cisco import template_files as offline_templates
     from relaymap.catalog import all_templates
     from relaymap.connections import connections
     from relaymap.decisions import decisions
@@ -42,6 +43,7 @@ def check_desktop():
     from relaymap.workspace import (
         build_catalyst_demo,
         build_identification_demo,
+        build_ios_health_demo,
         build_lab,
         build_limit_demo,
         build_manager_demo,
@@ -59,7 +61,7 @@ def check_desktop():
 
     if not paramiko.Transport:
         raise RuntimeError("Missing SSH transport")
-    for name in all_templates():
+    for name in sorted(set(all_templates()) | offline_templates()):
         if "Value " not in (files("ntc_templates") / "templates" / name).read_text(encoding="utf-8"):
             raise RuntimeError("Missing bundled template")
 
@@ -69,6 +71,12 @@ def check_desktop():
         desktop.Desktop(root)
         root.update_idletasks()
         with tempfile.TemporaryDirectory() as destination:
+            health = build_ios_health_demo(Path(destination) / "health")
+            tables = health["devices"][0]["results"]
+            if ([(r["dataset"], len(r["rows"])) for r in tables] != [("memory", 3), ("clock", 1), ("ntp", 2)]
+                    or tables[1]["health_context"][0]["state"] != "asterisk"
+                    or tables[2]["health_context"][1]["state"] != "reach_zero"):
+                raise RuntimeError("Unexpected IOS health evidence")
             plan = desktop.prepare(desktop.DEMO, "", "", destination)
             run(plan.devices, Files(plan.source), plan.output)
             snapshot = verify(plan.output)

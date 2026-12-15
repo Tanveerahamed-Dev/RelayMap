@@ -14,7 +14,7 @@ The [IOS](https://matrix.ipfabric.io/8.2.0/family/200121752) and [IOS XE](https:
 
 In **Build inventory**, select the explicit `cisco_ios` profile and only the datasets you need. In **Command sources → Native CLI → IOS health**, inspect the two family references and the column names. Nothing is added to an existing inventory. The three choices are unavailable in automatic branches, vendor HTTPS plans or Cisco migration toolkit imports.
 
-Use the [offline exercise](../examples/ios-health/README.md) before trying a reviewed session. The example uses synthetic addresses and never needs a password.
+Choose **IOS health demo → Run example** in Windows or use the [offline exercise](../examples/ios-health/README.md) before trying a reviewed session. The example uses synthetic addresses and never needs a password.
 
 ## Memory pools
 
