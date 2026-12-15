@@ -119,6 +119,10 @@ def _event_rows(model):
         "explicit_zero",
         "zero_mode",
         "pim_neighbor_event",
+        "route_event",
+        "route_paths",
+        "adjacent_paths",
+        "prior_paths",
         "scope_basis",
         "scope_key",
         "inventory_event",
@@ -141,6 +145,15 @@ def _event_rows(model):
                     r.get("empty_summary", {}).get("mode"),
                     r.get("peer_check", {}).get("neighbor_event"),
                     *(
+                        r.get("route_check", {}).get(k)
+                        for k in (
+                            "route_event",
+                            "route_paths",
+                            "adjacent_paths",
+                            "prior_paths",
+                        )
+                    ),
+                    *(
                         r.get("scope", {}).get(k)
                         for k in (
                             "basis",
@@ -151,6 +164,28 @@ def _event_rows(model):
                     ),
                     *(common.get(k) for k in ("shared", "parsed_only", "saved_only")),
                 )
+
+
+def _reader_rows(model):
+    keys = (
+        "family",
+        "dataset",
+        "devices",
+        "matched",
+        "populated",
+        "empty",
+        "withheld",
+        "rows",
+        "recovered",
+        "most_common_hold",
+    )
+    yield ("input", *keys, "hold_counts")
+    for source in model["sources"]:
+        for row in source["readers"]:
+            holds = " | ".join(
+                f"{code} {n}" for code, n in sorted(row["reasons"].items())
+            )
+            yield (source["role"], *(row[k] for k in keys), holds)
 
 
 def _coverage_rows(model):
@@ -307,6 +342,16 @@ def _collect(
             "url": "https://www.cisco.com/c/en/us/support/docs/cloud-systems-management/catalyst-center/224569-troubleshoot-dhcp-in-layer-2-only-vlan.pdf#page=48",
         }
     ]
+    readers["cisco_ios/cef_detail"]["references"] = [
+        {
+            "label": "Cisco forwarding reference",
+            "url": "https://www.cisco.com/c/en/us/td/docs/ios-xml/ios/ipswitch/command/isw-cr-book/isw-s1.html",
+        },
+        {
+            "label": "Cisco Genie label fields",
+            "url": "https://github.com/CiscoTestAutomation/genieparser/blob/909afaccc19c9bcfd02de49d6fafd2e831a9631f/src/genie/libs/parser/iosxe/show_routing.py#L2072-L2105",
+        },
+    ]
     extra = archive_cisco.sources()
     ensure(readers.keys().isdisjoint(extra), "ambiguous offline reader")
     readers.update(extra)
@@ -410,6 +455,7 @@ def _outputs(model):
         "events.csv": _csv(_event_rows(model)),
         "links.csv": _csv(_link_rows(model)),
         "coverage.csv": _csv(_coverage_rows(model)),
+        "readers.csv": _csv(_reader_rows(model)),
     }
     if model["comparison"] is not None:
         files["changes.csv"] = _csv(_change_rows(model["comparison"]))
@@ -585,7 +631,9 @@ def table(
             "entry": record,
             "rows": rows,
         }
-        annotation, context = archive_review.annotations(item["profile"], origin, rows)
+        annotation, context = archive_review.annotations(
+            item["profile"], origin, rows, cef="route_check" in record
+        )
         if annotation:
             data[annotation] = context
         if record["dataset"] in indexes and record["match"] != "scoped_recording":

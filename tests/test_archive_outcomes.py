@@ -113,6 +113,50 @@ class Recovery(Local):
         self.assertEqual(selected["rows"][1]["Host"], "edge_01")
         self.assertEqual(sha(encoded(selected["rows"])), first["rows_sha256"])
 
+    def test_reader_counts_include_each_attempt_and_keep_recovery_separate(self):
+        import csv
+
+        def sample(entries):
+            for i, body in enumerate((BINDINGS, BINDINGS, b"", BINDINGS[:-2])):
+                put(entries[i], COMMANDS[IOS]["snooping"], body)
+            entries[1]["error"] = {}
+
+        self.change_log(1, sample)
+        model = self.build(before=False)
+        source = model["sources"][0]
+        summary = source["summary"]
+        self.assertEqual(
+            sum(t["matched"] for t in source["readers"]), summary["matched"]
+        )
+        self.assertEqual(sum(t["rows"] for t in source["readers"]), summary["rows"])
+        self.assertEqual(
+            sum(t["empty"] for t in source["readers"]), summary["verified_empty"]
+        )
+        self.assertEqual(
+            sum(t["populated"] + t["empty"] for t in source["readers"]),
+            summary["parsed"],
+        )
+        with (self.report / "readers.csv").open(
+            encoding="utf-8-sig", newline=""
+        ) as stream:
+            records = [v for v in csv.DictReader(stream) if v["dataset"] == "snooping"]
+        (r,) = records
+        self.assertEqual(
+            [
+                r[k]
+                for k in (
+                    "matched",
+                    "devices",
+                    "populated",
+                    "empty",
+                    "withheld",
+                    "recovered",
+                )
+            ],
+            ["4", "1", "0", "1", "3", "1"],
+        )
+        self.assertIn("reported_error 1", r["hold_counts"])
+
     def test_printed_total_only(self):
         self.assertTrue(outcomes.zero_bindings(BINDINGS))
         for eol in (b"\r\n", b"\r\r\n", b"\n"):

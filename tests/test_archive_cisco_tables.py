@@ -172,6 +172,86 @@ class SavedOnly(Local):
             self.assertNotIn("rows_sha256", item)
         self.assertNotIn(valid["dataset"], profile_commands(IOS))
 
+    def test_only_reordered_evidence_can_be_called_order_only(self):
+        from tests.test_recorded_stp import BOTH, SECOND
+
+        marker = " " * 19
+        self.enterContext(
+            patch.object(recorded_stp, "_FINGERPRINT", sha(marker.encode()))
+        )
+
+        def sample(entries):
+            self.change_log(
+                1, lambda rows: put(rows[0], marker, body([*entries, DIVIDER, BOTH]))
+            )
+            return self.review()["devices"][1]
+
+        first = sample([*START, VLAN, SECOND])
+        same_mode = sample([*START, SECOND, VLAN])
+        different = sample(["Switch is in pvst mode", *START[1:], SECOND, VLAN])
+        for item, state in (
+            (first, "same_rows"),
+            (same_mode, "order_only"),
+            (different, "context_changed"),
+        ):
+            with self.subTest(state=state):
+                result = archive_review._compare_results(first, item)
+                self.assertEqual(
+                    [v["state"] for v in result if v["dataset"] == "stp_summary"],
+                    [state],
+                )
+
+    def test_cef_paths_require_a_single_earlier_eligible_route_table(self):
+        from relaymap import recorded_cef
+        from tests.test_recorded_cef import example, report
+
+        entries, prior = example(paths=4)
+        rows = prior[0]["rows"]
+        marker = " " * 25
+        digest = sha(marker.encode())
+        # Simulate the recorded form and the accepted route results independently.
+        self.enterContext(
+            patch.dict(
+                archive_match._RECORDED, {digest: ("cef_detail", ("cisco@ios",))}
+            )
+        )
+        self.enterContext(patch.object(recorded_cef, "_SAVED", digest))
+        original = archive_review.parse
+
+        def bind(profile, key, value):
+            if key == "routes" and value.strip() == b"example":
+                return rows
+            return original(profile, key, value)
+
+        self.enterContext(patch.object(archive_review, "parse", side_effect=bind))
+
+        def sample(lines):
+            put(lines[0], marker, report(entries))
+            put(lines[1], COMMANDS[IOS]["routes"], b"example")
+            put(lines[2], marker, report(entries))
+            put(lines[3], COMMANDS[IOS]["routes"], b"")
+            put(lines[4], marker, report(entries))
+
+        self.change_log(1, sample)
+        model = self.build(before=False)
+        first, route, linked, _, after = model["sources"][0]["devices"][1]["events"]
+        self.assertEqual(linked["status"], "parsed")
+        self.assertEqual(
+            linked["route_check"]["route_rows_sha256"], route["rows_sha256"]
+        )
+        self.assertEqual(linked["route_check"]["route_event"], 2)
+        self.assertEqual(linked["route_check"]["route_paths"], 5)
+        for invalid in (first, after):
+            self.assertNotIn("route_check", invalid)
+            self.assertNotIn("rows_sha256", invalid)
+        dest = self.base / "forwarding"
+        archive_bundle.table(
+            self.report, self.source, dest, expected=self.pin, device=2, event=3
+        )
+        saved = decode((dest / "table.json").read_bytes())
+        self.assertEqual(len(saved["rows"]), len(saved["cef_context"]))
+        self.assertEqual(sha(encoded(saved["cef_context"])), linked["context_sha256"])
+
     def test_later_failed_inventory_disqualifies_earlier_membership(self):
         padding = " " * 8
         self.enterContext(patch.object(recorded_vrf, "_SUFFIX", sha(padding.encode())))

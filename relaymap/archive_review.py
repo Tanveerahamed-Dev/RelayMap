@@ -14,6 +14,7 @@ from . import (
     ios_gateway,
     ios_health,
     ios_ip,
+    recorded_cef,
     recorded_ios,
     recorded_multicast,
     recorded_outcomes,
@@ -174,7 +175,9 @@ def _parsed(profile, event):
     return rows, None
 
 
-def annotations(profile, capture, rows):
+def annotations(profile, capture, rows, *, cef=False):
+    if cef:
+        return "cef_context", recorded_cef.annotations(capture.body, rows)
     if capture.match == archive_cisco.FORM:
         return archive_cisco.annotations(capture.dataset, capture.body, rows)
     if not rows and capture.dataset == "snooping" and profile == ios_health.PROFILE:
@@ -216,6 +219,7 @@ def _process(item, captures, tables, indexes, handler, stop):
     # This list is local to one attributed log. Only earlier, accepted tables
     # can establish VRF membership. Two candidates are already ambiguous.
     prior = []
+    prior_routes = []
     previous_peers = None
     for i, capture in enumerate(captures, 1):
         if stop and i % 8 == 1:
@@ -279,9 +283,24 @@ def _process(item, captures, tables, indexes, handler, stop):
             else:
                 rows, status = _parsed(item["profile"], capture)
                 if status:
-                    fallback = recorded_outcomes.recover(
-                        item["profile"], capture, status
-                    )
+                    if (
+                        capture.dataset == "cef_detail"
+                        and capture.match == "recorded"
+                        and recorded_cef.identify(item["family"], capture.name)
+                    ):
+                        fallback, receipt = recorded_cef.qualified(
+                            item["profile"],
+                            capture.body,
+                            status,
+                            i,
+                            tuple(prior_routes),
+                        )
+                        if receipt:
+                            record["route_check"] = receipt
+                    else:
+                        fallback = recorded_outcomes.recover(
+                            item["profile"], capture, status
+                        )
                     if fallback is not None:
                         record["archive_recovery"] = status
                         rows, status = fallback, None
@@ -309,6 +328,8 @@ def _process(item, captures, tables, indexes, handler, stop):
             if capture.dataset == "vrfs":
                 # An earlier success cannot bridge a newer unverified inventory.
                 prior.clear()
+            if capture.dataset == "routes" and not scoped:
+                prior_routes.clear()
             reasons[status] += 1
         else:
             record["rows"] = len(rows)
@@ -329,6 +350,15 @@ def _process(item, captures, tables, indexes, handler, stop):
                     "rows": rows,
                     "rows_sha256": record["rows_sha256"],
                 }
+            if (
+                item["profile"] == ios_health.PROFILE
+                and capture.dataset == "routes"
+                and not scoped
+                and len(prior_routes) < 2
+            ):
+                prior_routes.append(
+                    {"event": i, "rows": rows, "rows_sha256": record["rows_sha256"]}
+                )
             if capture.dataset == "vrfs" and len(prior) < 2:
                 prior.append(
                     {"event": i, "rows": rows, "rows_sha256": record["rows_sha256"]}
@@ -344,7 +374,9 @@ def _process(item, captures, tables, indexes, handler, stop):
                         }
                     )
                 )
-            feature, details = annotations(item["profile"], capture, rows)
+            feature, details = annotations(
+                item["profile"], capture, rows, cef="route_check" in record
+            )
             if feature == "empty_summary":
                 ensure(
                     not rows and details["state"] == "explicit_zero",
@@ -355,6 +387,16 @@ def _process(item, captures, tables, indexes, handler, stop):
             elif feature:
                 ensure(len(details) == len(rows), "archive context mismatch")
                 record["context_sha256"] = sha(encoded(details))
+                # Preserve multiplicity and which annotation belongs to each
+                # row, even if the device changes their display order.
+                record["context_multiset_sha256"] = sha(
+                    encoded(
+                        sorted(
+                            sha(encoded((row, detail)))
+                            for row, detail in zip(rows, details, strict=True)
+                        )
+                    )
+                )
                 label = "address_mode" if feature == "ipv4_context" else "state"
                 record["context"] = dict(Counter(v[label] for v in details))
             record["multiset_sha256"] = sha(
@@ -457,6 +499,59 @@ def _summary(devices):
         "gaps": dict(gaps),
         "with_rows": sum(d["counts"]["rows"] > 0 for d in devices),
     }
+
+
+def _reader_outcomes(devices):
+    """Partition matched attempts by the exact family and reader, keeping retries."""
+    totals = defaultdict(Counter)
+    reasons = defaultdict(Counter)
+    for device in devices:
+        seen = set()
+        for event in device["events"]:
+            key = device["family"], event["dataset"]
+            stats = totals[key]
+            stats["devices"] += int(key not in seen)
+            seen.add(key)
+            stats["matched"] += 1
+            if event["status"] == "parsed":
+                stats["rows"] += event["rows"]
+                stats["empty" if "empty_summary" in event else "populated"] += 1
+                stats["recovered"] += int("archive_recovery" in event)
+            else:
+                stats["withheld"] += 1
+                reasons[key][event["status"]] += 1
+    rows = []
+    for key, counts in totals.items():
+        ensure(
+            counts["matched"]
+            == counts["populated"] + counts["empty"] + counts["withheld"]
+            and counts["withheld"] == sum(reasons[key].values()),
+            "archive reader totals disagree",
+        )
+        ordered = sorted(reasons[key].items(), key=lambda pair: (-pair[1], pair[0]))
+        rows.append(
+            {
+                "family": key[0],
+                "dataset": key[1],
+                **{
+                    k: counts[k]
+                    for k in (
+                        "devices",
+                        "matched",
+                        "populated",
+                        "empty",
+                        "withheld",
+                        "rows",
+                        "recovered",
+                    )
+                },
+                "reasons": dict(ordered),
+                "most_common_hold": ordered[0][0] if ordered else None,
+            }
+        )
+    return sorted(
+        rows, key=lambda r: (-r["withheld"], -r["matched"], r["family"], r["dataset"])
+    )
 
 
 def _rank(devices, relation="published"):
@@ -613,6 +708,7 @@ def review(
         "filtered": _rank(devices, "filtered"),
         "unreferenced_logs": len(source.logs - targets.keys()),
         "summary": _summary(devices),
+        "readers": _reader_outcomes(devices),
         "families": _group(devices, "family"),
         "formats": _group(devices, "format"),
         "devices": devices,
@@ -650,10 +746,14 @@ def _compare_results(first, second):
                 )
             elif a["multiset_sha256"] != b["multiset_sha256"]:
                 outcome = "rows_differ"
-            elif a["rows_sha256"] != b["rows_sha256"]:
-                outcome = "order_only"
-            elif a.get("context_sha256") != b.get("context_sha256"):
+            elif a.get("context_multiset_sha256", a.get("context_sha256")) != b.get(
+                "context_multiset_sha256", b.get("context_sha256")
+            ):
                 outcome = "context_changed"
+            elif a["rows_sha256"] != b["rows_sha256"] or a.get(
+                "context_sha256"
+            ) != b.get("context_sha256"):
+                outcome = "order_only"
             else:
                 outcome = "same_rows"
         result.append(

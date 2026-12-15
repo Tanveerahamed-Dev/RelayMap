@@ -128,11 +128,11 @@ function sheet(headers,records,cell,open){
 }
 function listing(p,headers,items,cell,open,index,groups,settings={}){
  const line=el('div',null,'tools'),search=el('input');
- search.type='search';search.value=settings.query||'';search.placeholder='Search this view';search.id='search';
+ search.type='search';search.value=settings.query||'';search.placeholder='Search this view';search.id=(settings.prefix||'')+'search';
  search.setAttribute('aria-label','Search this view');line.append(search);
  const checks=[];
  for(const [key,label,choices,test] of groups){
-  const s=el('select');s.setAttribute('aria-label',label);s.id='filter-'+key;
+  const s=el('select');s.setAttribute('aria-label',label);s.id=(settings.prefix||'')+'filter-'+key;
   s.append(new Option(label,''));
   for(const [k,v] of choices)s.append(new Option(v,k));
   if(settings[key]!=null)s.value=String(settings[key]);
@@ -260,6 +260,15 @@ function eventPanel(d,r,source=selected){
  }
  if(r.archive_recovery){
    b.append(el('p','An archive-only reader recovered this result after the standard reader reported “'+words(r.archive_recovery)+'”. It cannot supply a live job or restore an ordinary response file.','note'));
+ }
+ if(r.route_check){
+   const q=r.route_check;
+   const routes=d.events.find(t=>t.event===q.route_event&&t.rows_sha256===q.route_rows_sha256);
+   b.append(el('h3','Forwarding evidence'),properties([
+      ['Earlier route table',routes?button('Event '+q.route_event,()=>eventPanel(d,routes,source)):'Unconfirmed'],
+      ['Prefixes with numeric paths',fmt(q.route_prefixes)],['Paths matched to routes',fmt(q.route_paths)],
+      ['Also matched to CEF adjacencies',fmt(q.adjacent_paths)],['Route evidence alone',fmt(q.prior_paths)]]),
+     el('p','This compares printed next hops and interfaces, including equal-cost paths. It does not confirm that a packet crossed the link or that both tables represent the same instant.','note'));
  }
  if(r.peer_check){
    const q=r.peer_check;
@@ -504,16 +513,18 @@ function devicesView(main,filters){
    ['format','All formats',by(data,d=>d.format),(d,k)=>d.format===k]],filters);
  main.append(p);
 }
+function readerKey({d,r}){return d.family+' / '+r.dataset;}
 function eventsView(main,filters){
  const data=reqs(selected);
  const p=panel('Matched requests','The event number is local to one device. Open a row for the source line, timing and digest. Recorded forms use an offline reader only.');
- const outcomes=[['parsed','Parsed'],['held','All withheld'],...by(data.filter(v=>v.r.status!=='parsed'),v=>v.r.status,stateLabel)];
+ const outcomes=[['parsed','All parsed'],['populated','With rows'],['empty','Verified zero'],['recovered','Archive recovery'],['held','All withheld'],...by(data.filter(v=>v.r.status!=='parsed'),v=>v.r.status,stateLabel)];
  const dChoices=selected.devices.filter(d=>d.events.length).map(d=>[d.id,display(d)+' · #'+d.id]);
  listing(p,['Reader','Device','Event','Form','Result','Rows','End (ms)','Saved keys'],data,
-  ({d,r})=>[button(r.dataset,()=>eventPanel(d,r)),display(d),fmt(r.event),badge(r.match),badge(r.status),
+  ({d,r})=>[button(r.dataset,()=>eventPanel(d,r)),display(d),fmt(r.event),badge(r.match),badge(r.empty_summary?'verified_zero':r.status),
        r.status==='parsed'?fmt(r.rows):'—',fmt(r.end_ms),r.overlap?badge(r.overlap.state):'—'],
   ({d,r})=>eventPanel(d,r),({d,r})=>[d.label,d.address,d.family,d.profile,r.dataset,r.request,r.status,r.source_sha256,r.command_sha256,r.rows_sha256,'#'+d.id],
-  [['state','All outcomes',outcomes,({r},v)=>v==='held'?r.status!=='parsed':r.status===v],
+  [['state','All outcomes',outcomes,({r},v)=>v==='held'?r.status!=='parsed':v==='empty'?!!r.empty_summary:v==='populated'?r.status==='parsed'&&r.rows>0:v==='recovered'?!!r.archive_recovery:r.status===v],
+   ['reader','All readers',by(data,readerKey,x=>x), (item,v)=>readerKey(item)===v],
    ['match','All forms',by(data,x=>x.r.match,stateLabel),({r},v)=>r.match===v],
    ['device','All devices',dChoices,({d},v)=>String(d.id)===v]],filters);
  main.append(p);
@@ -639,6 +650,22 @@ function publishedView(source){
  p.append(el('p','¹ Other nonempty replies after screening for delivery, boundaries, setup, terminal controls and diagnostic markers.','note'));
  return p;
 }
+function readerView(source){
+ const data=source.readers;
+ const p=panel('Results by reader','Each matched attempt is counted once under With rows, Verified zero or Withheld. Recovery is a subset of accepted results. Select a reader or a count to see the original positions.');
+ p.id='reader-outcomes';
+ const open=(r,state='')=>go('events',{reader:r.family+' / '+r.dataset,state},source);
+ const number=(r,key,state)=>r[key]?button(fmt(r[key]),()=>open(r,state)):'0';
+ listing(p,['Reader','Family','Devices','Attempts','With rows','Verified zero','Withheld','Rows','Recovery','Most common hold'],data,
+    r=>[button(r.dataset,()=>open(r)),r.family,fmt(r.devices),fmt(r.matched),
+     number(r,'populated','populated'),number(r,'empty','empty'),number(r,'withheld','held'),fmt(r.rows),
+     number(r,'recovered','recovered'),r.most_common_hold?button(stateLabel(r.most_common_hold)+' · '+fmt(r.reasons[r.most_common_hold]),()=>open(r,r.most_common_hold)):'—'],
+    r=>open(r),r=>[r.family,r.dataset,...Object.keys(r.reasons)],
+    [['family','Reader families',by(data,r=>r.family,x=>x),(r,k)=>r.family===k],
+    ['set','All reader outcomes',[['withheld','With holds'],['empty','With verified zeros'],['recovered','With recoveries']],(r,k)=>r[k]>0]],
+    {prefix:'readers-'});
+ return p;
+}
 function coverageView(main){
  const p=panel('Collection by family','This view counts observed events, including repeated attempts. A catalog match and a saved spelling are distinct. Neither establishes a complete reply.');
  const data=Object.entries(selected.families).sort((a,b)=>b[1].events-a[1].events);
@@ -658,7 +685,7 @@ function coverageView(main){
  t.append(sheet(['Table','Present','Absent','Invalid','Rows','Unprojected'],fieldsData,row=>row));
  const tasks=panel('Collection task states','Includes attempts that did not result in a device record. The statuses were saved by the source system.');
  tasks.append(sheet(['Recorded status','Total','Without device record'],Object.entries(selected.tasks.outcomes),([key,n])=>[key,fmt(n),fmt(selected.tasks.without_device[key]||0)]));
- main.append(p,gapView(selected),publishedView(selected),formats,t,tasks);
+ main.append(readerView(selected),p,gapView(selected),publishedView(selected),formats,t,tasks);
 }
 function draw(filters={}){
  const main=$('content');main.replaceChildren();

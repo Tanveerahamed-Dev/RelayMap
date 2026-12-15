@@ -121,9 +121,27 @@ def exercise(browser, folder, width, height, previews=None):
     tab("coverage")
     expect(page.locator("#content")).to_contain_text("cisco@nx-os")
     expect(page.locator("#content")).to_contain_text("Collection task states")
+    summary = page.locator("#reader-outcomes")
+    expect(summary).to_contain_text("Verified zero")
+    first = summary.locator("tbody tr").first
+    name = first.locator("button").first.inner_text()
+    family = first.locator("td").nth(1).inner_text()
+    count = int(first.locator("td").nth(3).inner_text())
+    first.locator("button").first.click()
+    expect(page.locator("#filter-reader")).to_have_value(family + " / " + name)
+    expect(page.locator("#content .sheet tbody tr")).to_have_count(count)
+    expect(page.locator("#content .sheet tbody tr").first).to_contain_text(name)
+    tab("coverage")
     tab("overview")
     assert requests == [uri], requests
-    saved = ("devices.csv", "events.csv", "links.csv", "changes.csv", "coverage.csv")
+    saved = (
+        "devices.csv",
+        "events.csv",
+        "links.csv",
+        "changes.csv",
+        "coverage.csv",
+        "readers.csv",
+    )
     for name in saved:
         link = page.locator('a[download][href="' + name + '"]')
         with page.expect_download() as download:
@@ -152,7 +170,7 @@ def exercise(browser, folder, width, height, previews=None):
     assert not errors, errors
     page.close()
     print(
-        f"{width}x{height} passed. Two source roles, graph positions, six views, evidence, filtering, five CSV downloads and three local receipt views."
+        f"{width}x{height} passed. Two source roles, graph positions, six views, evidence, filtering, six CSV downloads and three local receipt views."
     )
 
 
