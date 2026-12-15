@@ -387,6 +387,38 @@ class PrintedCells(unittest.TestCase):
         ):
             self.held(damaged)
 
+    def test_short_gigabit_name_must_be_the_only_interface(self):
+        normal = section(ports=("Gi1",), v4=NONE)
+        self.assertEqual(self.check(normal), (read(normal), None))
+        for members in (
+            ["    Gi2", grid("Gi1")],
+            [grid("Gi1"), "    Gi2"],
+            ["    Gi2", grid("Lo1"), grid("Gi1")],
+        ):
+            with self.subTest(members=members):
+                self.held(normal.replace(grid("Gi1"), "\n".join(members)))
+
+    def test_older_empty_section_shares_all_table_identifier_checks(self):
+        basic = (
+            "VRF GRAY (VRF Id = 3); default RD <not set>; default VPNID <not set>\n"
+            "  No interfaces\n"
+            "Address family ipv4 (Table ID = 3 (0x3)):\n"
+            "  No Export VPN route-target communities\n"
+            "  No Import VPN route-target communities\n"
+            "  No import route-map\n"
+            "  No export route-map\n"
+            "  VRF label distribution protocol: not configured\n"
+            "  VRF label allocation mode: per-prefix\n"
+            "Address family ipv6 not active"
+        )
+        dual = section(ports=("Lo1",), v4=NONE, v6=NONE)
+        for first, last in ((basic, dual), (dual, basic)):
+            text = first + "\n\n" + last
+            self.assertEqual(self.check(text), (read(text), None))
+            self.held(text.replace("0x1E000011", "0x3"))
+            self.held(text.replace("0x1E000011", "0x00000003"))
+            self.held(text.replace("3 (0x3)", "3 (0x4)"))
+
 
 if __name__ == "__main__":
     unittest.main()

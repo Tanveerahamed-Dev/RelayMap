@@ -113,12 +113,16 @@ def _cell(row, field, family, line, first, size):
     }
 
 
+def _register_table(tables, table_id):
+    _need(table_id > 0 and table_id not in tables)
+    tables.add(table_id)
+
+
 def _table(lines, family, tables):
     heading = _FAMILY.fullmatch(_pop(lines)[1])
     _need(heading and heading[1] == family)
     table_id = int(heading[2], 16)
-    _need(table_id > 0 and table_id not in tables)
-    tables.add(table_id)
+    _register_table(tables, table_id)
     _need(_FLAGS.fullmatch(_pop(lines)[1]))
     return table_id
 
@@ -181,7 +185,7 @@ def _section(lines, index, original, identifier, tables, cells):
     return {**original, **printed}
 
 
-def _unqualified(lines, original, identifier):
+def _unqualified(lines, original, identifier, tables):
     # An older, explicitly empty display has no per-family flags. Nothing
     # can be restored from this layout.
     _need(original["rd"] == "<not set>" and not any(original[k] for k in _LISTS))
@@ -191,6 +195,7 @@ def _unqualified(lines, original, identifier):
         _pop(lines)[1],
     )
     _need(heading and int(heading[1]) == int(heading[2], 16) == identifier)
+    _register_table(tables, identifier)
     for _, title in _DIRECTIONS:
         _exact(lines, "  No " + title)
     for line in (_NEXT[0], *_NEXT[2:]):
@@ -237,7 +242,7 @@ def _native(lines, index, original, identifier, tables, ports):
         _exact(lines, "  Description: " + original["description"])
     if lines and lines[0][1] == "  No interfaces":
         _need(not original["description"])
-        _unqualified(lines, original, identifier)
+        _unqualified(lines, original, identifier, tables)
         return []
     style = _pop(lines)[1]
     _need(style in (_OLD, _NEW))
@@ -254,7 +259,9 @@ def _native(lines, index, original, identifier, tables, ports):
             if re.fullmatch(r"Gi(?:0|[1-9][0-9]{0,8})", name):
                 _need(name not in ports)
                 ports.add(name)
-                short = line == "    " + name
+                if line == "    " + name:
+                    _need(len(members) == 1)
+                    short = True
             else:
                 _member(name, ports)
             _need(short or _grid(line) == [name])
