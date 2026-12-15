@@ -90,6 +90,13 @@ class RecordedTables(unittest.TestCase):
             self.assertIsNone(saved.identify(family, "show standby"))
         self.assertNotIn("authentication", saved.COLUMNS[saved.STANDBY])
 
+    def test_overlong_carriage_return_sequence_is_held(self):
+        for key, lines in ((saved.MAP, ROUTE), (saved.STANDBY, GROUP)):
+            for repeats in (3, 4, 5):
+                data = body(lines).replace(b"\n", b"\r" * repeats + b"\n", 1)
+                with self.assertRaisesRegex(ValueError, "^unsupported_control$"):
+                    saved.parse(key, data)
+
     def test_each_saved_role_is_isolated(self):
         for role, good, bad in (
             (saved.MAP, ROUTE, GROUP),

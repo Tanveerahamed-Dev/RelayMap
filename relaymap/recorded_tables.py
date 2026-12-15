@@ -469,7 +469,7 @@ def _read(dataset, body):
     _need(type(body) is bytes and body.strip(), "empty_output")
     _need(len(body) <= 4 << 20, "output_limit")
     try:
-        text = body.decode("ascii").replace("\r\r\n", "\n").replace("\r\n", "\n")
+        text = re.sub(r"\r{1,2}\n", "\n", body.decode("ascii"))
     except UnicodeError:
         raise ValueError("invalid_encoding") from None
     _need(not re.search(r"[^\x20-\x7e\t\n]", text), "unsupported_control")
