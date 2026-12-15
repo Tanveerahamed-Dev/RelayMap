@@ -13,6 +13,7 @@ from . import (
     ios_health,
     operation_sources,
     recorded_advertised,
+    recorded_udld,
 )
 from .archive_match import PRIVATE_REQUESTS
 from .archive_reader import decode, encoded, ensure, read_file, sha
@@ -70,6 +71,11 @@ def _device_rows(model):
         "log_member",
         *names,
         *("unmatched_" + role for role in ROLES),
+        "ldp_sources",
+        "ldp_sources_in_all_three",
+        "ldp_cef_event",
+        "ldp_event",
+        "ldp_mpls_event",
         "record_sha256",
         "log_sha256",
     )
@@ -90,6 +96,16 @@ def _device_rows(model):
                 d.get("log_member"),
                 *(d["counts"][k] for k in names),
                 *(d["gaps"].get(k, 0) for k in ROLES),
+                *(
+                    d.get("ldp_check", {}).get(k)
+                    for k in (
+                        "ldp_sources",
+                        "sources_in_all_three",
+                        "cef_event",
+                        "ldp_event",
+                        "mpls_event",
+                    )
+                ),
                 d["record_sha256"],
                 d.get("log_sha256"),
             )
@@ -132,6 +148,10 @@ def _event_rows(model):
         "bgp_detail_row",
         "printed_prefixes",
         "rd_confirmed",
+        "udld_inventory",
+        "udld_inventory_event",
+        "subblock_rows",
+        "subblock_mentions_sha256",
         "cef_event",
         "named_route_event",
         "unscoped_route_event",
@@ -170,6 +190,10 @@ def _event_rows(model):
                     peer.get("detail_row"),
                     peer.get("printed_prefixes"),
                     peer.get("rd_confirmed"),
+                    r.get("udld_check", {}).get("basis"),
+                    r.get("udld_check", {}).get("inventory_event"),
+                    r.get("udld_check", {}).get("subblock_rows"),
+                    r.get("subblock_mentions_sha256"),
                     r.get("cef_check", {}).get("cef_event"),
                     r.get("scope", {}).get("route_event"),
                     r.get("scope", {}).get("base_route_event"),
@@ -686,6 +710,14 @@ def table(
         )
         if annotation:
             data[annotation] = context
+        if "udld_check" in record:
+            labels = recorded_udld.subblock_mentions(origin.body, rows)
+            ensure(
+                sha(encoded(labels)) == record["subblock_mentions_sha256"]
+                and len(labels) == record["udld_check"]["subblock_rows"],
+                "UDLD interface mentions disagree",
+            )
+            data["subblock_mentions"] = labels
         if record["dataset"] in indexes and record["match"] not in PRIVATE_REQUESTS:
             key = record["dataset"]
             projected, _ = archive_tables.keys(rows, key, item["profile"])
@@ -704,7 +736,11 @@ def table(
     ensure(len(selected) == 1, "select one parsed event from the review")
     document = selected[0]
     account = next(data for data in model["sources"] if data["role"] == role)
-    linkage = account["devices"][device - 1].get("tree_check")
+    owner = account["devices"][device - 1]
+    check = owner.get("ldp_check")
+    if check and event in (check["cef_event"], check["ldp_event"], check["mpls_event"]):
+        document["ldp_check"] = check
+    linkage = owner.get("tree_check")
     if linkage and event in (linkage["detail_event"], linkage["summary_event"]):
         document["tree_check"] = linkage
     document["review_sha256"] = receipt["sha256"]

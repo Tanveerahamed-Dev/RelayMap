@@ -13,6 +13,7 @@ from . import (
     recorded_absence,
     recorded_bgp,
     recorded_bgp_summary,
+    recorded_dhcp_stats,
     recorded_hosts,
     recorded_ldp,
     recorded_legacy_vrf,
@@ -25,6 +26,7 @@ from . import (
     recorded_stp,
     recorded_tables,
     recorded_tree,
+    recorded_udld,
 )
 from .archive_reader import ensure, sha
 from .catalog import PAGER
@@ -66,6 +68,47 @@ def _absence(dataset, references):
 
 
 _READERS = {
+    recorded_dhcp_stats.STATUS: _selection(
+        recorded_dhcp_stats,
+        recorded_dhcp_stats.STATUS,
+        (
+            (
+                "Cisco switch DHCP snooping status",
+                "https://www.cisco.com/c/en/us/td/docs/switches/lan/catalyst2960/software/release/15-2_1_e/command/reference/cr_2960/cli2.html#show_ip_dhcp_snooping",
+            ),
+            ("IOS matrix", "https://matrix.ipfabric.io/8.2.0/family/200121752"),
+        ),
+    ),
+    recorded_dhcp_stats.STATS: _selection(
+        recorded_dhcp_stats,
+        recorded_dhcp_stats.STATS,
+        (
+            (
+                "Cisco DHCP snooping counters",
+                "https://www.cisco.com/c/en/us/td/docs/switches/lan/catalyst2960/software/release/15-2_1_e/command/reference/cr_2960/cli2.html#show_ip_dhcp_snooping_statistics",
+            ),
+            (
+                "Cisco Genie counter fields",
+                "https://github.com/CiscoTestAutomation/genieparser/blob/909afaccc19c9bcfd02de49d6fafd2e831a9631f/src/genie/libs/parser/iosxe/show_dhcp.py#L561-L606",
+            ),
+        ),
+    ),
+    recorded_udld.DATASET: Reader(
+        recorded_udld.identify,
+        recorded_udld.parse,
+        recorded_udld.annotations,
+        recorded_udld.COLUMNS,
+        (
+            (
+                "Cisco UDLD port fields",
+                "https://www.cisco.com/c/en/us/td/docs/switches/lan/catalyst2960xr/software/15-2_2_e/layer2/command_reference/b_Layer2_3_1522e_2960xr_cr.pdf#page=81",
+            ),
+            (
+                "Cisco Genie UDLD fields",
+                "https://github.com/CiscoTestAutomation/genieparser/blob/909afaccc19c9bcfd02de49d6fafd2e831a9631f/src/genie/libs/parser/iosxe/show_udld.py#L69-L85",
+            ),
+        ),
+    ),
     recorded_absence.TEMPLATES: _absence(
         recorded_absence.TEMPLATES,
         (
@@ -376,7 +419,9 @@ def identify(family, name, *, legacy=False):
         return None
     digest = sha(name.encode("ascii"))
     if legacy is not False and (
-        digest == recorded_ldp._MAPPED or digest in recorded_absence._REQUESTS.values()
+        digest == recorded_ldp._MAPPED
+        or digest in recorded_absence._REQUESTS.values()
+        or digest in recorded_dhcp_stats._REQUESTS
     ):
         return None
     if legacy is not True and (

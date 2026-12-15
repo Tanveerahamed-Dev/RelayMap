@@ -758,7 +758,9 @@ def _compare_results(first, second):
                 )
             elif a["multiset_sha256"] != b["multiset_sha256"]:
                 outcome = "rows_differ"
-            elif a.get("context_multiset_sha256", a.get("context_sha256")) != b.get(
+            elif a.get("subblock_mentions_sha256") != b.get(
+                "subblock_mentions_sha256"
+            ) or a.get("context_multiset_sha256", a.get("context_sha256")) != b.get(
                 "context_multiset_sha256", b.get("context_sha256")
             ):
                 outcome = "context_changed"

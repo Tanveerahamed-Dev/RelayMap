@@ -321,6 +321,32 @@ function eventPanel(d,r,source=selected){
  if(r.archive_recovery){
    b.append(el('p','An archive-only reader recovered this result after the standard reader reported “'+words(r.archive_recovery)+'”. It cannot supply a live job or restore an ordinary response file.','note'));
  }
+ const link=d.ldp_check;
+ if(link&&[link.cef_event,link.ldp_event,link.mpls_event].includes(r.event)){
+   const linked=key=>{
+     const v=d.events.find(t=>t.event===link[key+'_event']&&t.rows_sha256===link[key+'_rows_sha256']&&
+       (key!=='cef'||t.context_sha256===link.cef_context_sha256));
+     if(!v)return 'Unconfirmed';
+     return r.event===v.event?'This event':button('Event '+v.event,()=>eventPanel(d,v,source));
+   };
+   const rows=[['CEF attached hosts',link.cef_adjacencies],['CEF next hops',link.cef_via_paths],['Global MPLS paths',link.mpls_global_paths]];
+   b.append(el('h3','LDP and forwarding tables'),properties([
+     ['CEF detail',linked('cef')],['LDP peers',linked('ldp')],['MPLS forwarding',linked('mpls')],
+     ['LDP sources in all three',fmt(link.sources_in_all_three)+' of '+fmt(link.ldp_sources)],
+     ['VPN rows excluded',fmt(link.mpls_vpn_paths_excluded)]]),
+     sheet(['Table','Total','Paired','Other port','Address absent'],rows,([title,q])=>[title,fmt(q.total),fmt(q.paired),fmt(q.different_interface),fmt(q.address_absent)]),
+     el('p','Pairing checks the LDP discovery address and interface in this device log. A missing pair can be valid. The peer identifier can differ from the source address. This does not establish packet delivery.','note'));
+ }
+ if(r.udld_check){
+   const q=r.udld_check;
+   const v=d.events.find(t=>t.event===q.inventory_event&&t.dataset===q.basis&&t.rows_sha256===q.inventory_sha256);
+   b.append(el('h3','UDLD interface coverage'),properties([
+     ['Earlier '+words(q.basis),v?button('Event '+v.event,()=>eventPanel(d,v,source)):'Unconfirmed'],
+     ['Earlier rows',fmt(q.inventory_rows)],['Rows outside the port set',fmt(q.excluded_rows)],
+     ['Port states',fmt(q.linked_rows)],['Mentions without a subblock',fmt(q.subblock_rows)],['Abbreviations checked',fmt(q.abbreviation_rows)]]),
+     el('p','The earlier port set includes both groups. A mention without a subblock has no reported UDLD state. Disabled operation does not establish link direction.','note'),
+     proof('Ordered interface mentions SHA-256',r.subblock_mentions_sha256));
+ }
  const tree=d.tree_check;
  if(tree&&[tree.summary_event,tree.detail_event].includes(r.event)){
    const peer=r.event===tree.summary_event?'detail':'summary';

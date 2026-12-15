@@ -7,11 +7,13 @@ in memory. Only explicit proofs from the validators enter masked reports.
 import re
 
 from . import (
+    archive_ldp_check,
     ios_health,
     recorded_advertised,
     recorded_bgp,
     recorded_bgp_summary,
     recorded_cef,
+    recorded_ldp,
     recorded_legacy_vrf,
     recorded_mpls,
     recorded_multicast,
@@ -19,9 +21,11 @@ from . import (
     recorded_scoped_cef,
     recorded_stp,
     recorded_tree,
+    recorded_udld,
+    recorded_udld_inventory,
     recorded_vrf,
 )
-from .archive_reader import ensure
+from .archive_reader import encoded, ensure, sha
 
 
 def scope_for(family, name, *, legacy=False):
@@ -60,6 +64,8 @@ class Earlier:
         self.bgp_details = []
         self.bgp_summary = None
         self.trees = {}
+        self.ports = {"ip_interfaces": [], "switchports": []}
+        self.forwarding = {}
 
     def scoped(self, capture, event):
         selection = scope_for(self.family, capture.name, legacy=self.legacy)
@@ -140,6 +146,17 @@ class Earlier:
                 record["bgp_check"] = recorded_bgp_summary.confirm_detail(
                     capture.body, rows, event, self.bgp
                 )
+            elif capture.dataset == recorded_udld.DATASET:
+                check = recorded_udld_inventory.confirm(
+                    capture.body,
+                    rows,
+                    event,
+                    tuple(self.ports["ip_interfaces"]),
+                    tuple(self.ports["switchports"]),
+                )
+                mentions = recorded_udld.subblock_mentions(capture.body, rows)
+                record["udld_check"] = check
+                record["subblock_mentions_sha256"] = sha(encoded(mentions))
             elif capture.dataset == recorded_multicast.INTERFACES:
                 # The peer table must also immediately precede this event.
                 record["peer_check"] = recorded_multicast.confirm_interfaces(
@@ -155,7 +172,7 @@ class Earlier:
             return (
                 reason
                 if re.fullmatch(
-                    r"(?:(?:pim|cef|mpls|bgp)_[a-z_]{1,55}|ambiguous_bgp_detail)",
+                    r"(?:(?:pim|cef|mpls|bgp|udld_inventory)_[a-z_]{1,55}|ambiguous_bgp_detail)",
                     reason,
                 )
                 else "prior_evidence_mismatch"
@@ -181,6 +198,9 @@ class Earlier:
             "cef_detail",
             recorded_bgp.DATASET,
             recorded_bgp_summary.DATASET,
+            recorded_ldp.DATASET,
+            recorded_mpls.DATASET,
+            *self.ports,
             recorded_multicast.PEERS,
         ):
             return
@@ -192,6 +212,14 @@ class Earlier:
                 "rows": rows,
                 "rows_sha256": record["rows_sha256"],
             }
+        if dataset in self.ports:
+            attempt = (
+                receipt
+                if good
+                else {"event": record["event"], "status": record["status"]}
+            )
+            _retain(self.ports[dataset], attempt)
+            return
         if dataset == recorded_legacy_vrf.DATASET:
             self.short_routes.clear()
             if good:
@@ -251,8 +279,36 @@ class Earlier:
             else:
                 self.cef.clear()
 
+        # Compare only once the whole log has been read. A late duplicate
+        # or failure disqualifies the triple without erasing valid tables.
+        if (
+            self.family == "cisco@ios"
+            and not scoped
+            and dataset in ("cef_detail", recorded_ldp.DATASET, recorded_mpls.DATASET)
+        ):
+            if dataset in self.forwarding or not good:
+                self.forwarding[dataset] = None
+            elif dataset == "cef_detail":
+                self.forwarding[dataset] = receipt if "route_check" in record else None
+            elif dataset == recorded_mpls.DATASET:
+                self.forwarding[dataset] = (
+                    {**receipt, "cef_check": record["cef_check"]}
+                    if "cef_check" in record
+                    else None
+                )
+            else:
+                self.forwarding[dataset] = receipt
+
     def finish(self, device):
         """Compare independently parsed displays. Neither authorizes the other."""
+        if len(self.forwarding) == 3 and all(self.forwarding.values()):
+            check = archive_ldp_check.compare(
+                self.forwarding["cef_detail"],
+                self.forwarding[recorded_ldp.DATASET],
+                self.forwarding[recorded_mpls.DATASET],
+            )
+            if check:
+                device["ldp_check"] = check
         detail = self.trees.get(recorded_tree.DATASET)
         summary = self.trees.get(recorded_stp.DATASET)
         if detail and summary:
