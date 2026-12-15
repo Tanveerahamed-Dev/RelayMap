@@ -342,7 +342,7 @@ class Advertised(unittest.TestCase):
             (prior(record, record, event=4),),
             (prior({**record, "vrf": "blue"}, event=4),),
             (prior(record, {**record, "vrf": "blue"}, event=4),),
-            *((prior(record, event=n),) for n in (True, 0, 7, 8, 12, 13)),
+            *((prior(record, event=n),) for n in (True, 0, 7, 8, 9, 11, 12, 13)),
         ):
             self.held(raw, self.named, inventory=bad)
         for invalid in (

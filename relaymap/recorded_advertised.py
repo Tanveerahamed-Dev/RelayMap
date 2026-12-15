@@ -288,7 +288,9 @@ def _inventory(selection, event, inventory, proof):
         return ""
     _need(type(inventory) is tuple and len(inventory) == 1, "vrf_inventory_unavailable")
     _receipt(inventory[0], event, "vrf_inventory_unavailable")
-    _need(inventory[0]["event"] != proof["detail_event"], "bgp_advertised_event_order")
+    # A VRF name can be reused with a different RD. Never carry a peer
+    # from before the accepted inventory across a refresh, even for zero.
+    _need(inventory[0]["event"] < proof["detail_event"], "bgp_advertised_event_order")
     try:
         rows = recorded_vrf._inventory(inventory, selection.scope, proof)
     except (ValueError, TypeError):

@@ -111,6 +111,53 @@ class Advertisements(Local):
         populate(prior)
         self.assertEqual(prior.advertised(capture, 12)[2], "ambiguous_bgp_detail")
 
+    def test_new_inventory_cannot_reuse_peer_receipts_from_a_previous_rd(self):
+        e = evidence("BLUE")
+        prior = archive_prior.Earlier(self.device)
+        (inventory,) = e["inventory"]
+
+        def accept(dataset, receipt, **extra):
+            prior.update(
+                SimpleNamespace(dataset=dataset, match=archive_cisco.FORM),
+                {**receipt, **extra, "status": "parsed"},
+                receipt["rows"],
+                None,
+            )
+
+        accept("vrfs", inventory)
+        accept(recorded_bgp.DATASET, e["prior"])
+        accept(
+            recorded_bgp_summary.DATASET,
+            e["prior_summary"],
+            bgp_check={
+                "detail_event": 7,
+                "detail_rows_sha256": e["prior"]["rows_sha256"],
+            },
+        )
+        prior.update(
+            SimpleNamespace(dataset="vrfs", match="exact"),
+            {"event": 9, "status": "reported_error"},
+            None,
+            None,
+        )
+        changed = [{**inventory["rows"][0], "rd": "64512:10"}]
+        accept(
+            "vrfs", {"event": 10, "rows": changed, "rows_sha256": sha(encoded(changed))}
+        )
+        for raw in (
+            ZERO,
+            display(route(), named=True).replace(b"64512:9", b"64512:10"),
+        ):
+            capture = SimpleNamespace(
+                dataset=recorded_advertised.DATASET,
+                frame="echo_prompt",
+                name=NAMED + PADDING,
+                body=raw,
+            )
+            self.assertEqual(
+                prior.advertised(capture, 12), (None, {}, "bgp_advertised_event_order")
+            )
+
     def test_real_inactive_and_malformed_frames_do_not_establish_zero(self):
         def inject(lines):
             put(lines[0], self.name, detail_body(IDLE))
