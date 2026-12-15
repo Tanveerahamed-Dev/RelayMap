@@ -19,6 +19,22 @@ The [IOS](https://matrix.ipfabric.io/8.2.0/family/200121752) and [IOS XE](https:
 
 [Multicast forwarding disabled](recorded-mroute.md) is also distinct from an empty route table. [PIM and IGMP](recorded-multicast.md) headers without records stay withheld. Interface replies require the immediately preceding PIM neighbor evidence on the same device and counter agreement.
 
+## Cross-checks for Cisco results
+
+| Evidence | What must agree | What stays separate |
+| --- | --- | --- |
+| [VRF routes and ARP](recorded-vrf.md) | A single earlier verified inventory and a matching named table or unambiguous interface membership. A newer failed inventory invalidates an earlier success. | Scope-specific evidence never supplies a default-table comparison. |
+| [CEF detail](recorded-cef.md) | Every numeric path must agree with the earlier unscoped routes. Local roles and adjacency checks have distinct evidence. | The order of printed paths is retained. No claim of reachability or packet delivery. |
+| [Spanning tree detail](recorded-tree.md) | Detail and summary are interpreted independently. Compare counts only for a unique pair from one device log. | Broken port states remain unclassified. A later summary cannot admit a failed detail display. |
+| [OSPF interfaces](recorded-ospf.md) | Visible sections and adjacency counts must match their printed roles. | Neighbor counts and adjacent neighbor counts can differ. |
+| [BGP peers](recorded-bgp.md) | Peer and family fields are checked independently of the printed message statistics. | A grand total above the listed categories is labelled unreconciled. No hidden message count is invented. |
+| [Routes and standby groups](recorded-tables.md) | The complete role-specific records must agree with printed headings and the corroborated cells. | Authentication data is excluded. A supported printed group is an observation of that display. |
+| [Host tables](recorded-hosts.md) | The resolver settings and wrapped address lines must each be attributable to their own records. | Resolver-only evidence gives no host count. No name lookup occurs. |
+| [Experimental versions](recorded-version.md) | A narrow fallback recovers only two fields and rechecks the rest against the ordinary row. | A version recovered this way cannot authorize a live platform choice. |
+| [Saved IOS spellings](recorded-ios.md) | The whole request and supported response role must agree. | A legacy abbreviation cannot change the live allowlist. |
+
+**Comparison rule.** A reordered table must still preserve each row's attached evidence. A mode or marker change remains a context change even when the rows moved. The comparison preserves duplicates.
+
 ## Choosing the next case to investigate
 
 On the Coverage tab, distinguish a full published spelling from a public base followed by a recognized filter. Only the exact base is shown for filtered references. The saved hash covers the whole request. A filter link cannot select a reader or authorize another command. A nonempty reply is a candidate for review. Diagnostic and control screens are intentionally conservative and do not infer hardware support.

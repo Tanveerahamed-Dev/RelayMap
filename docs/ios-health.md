@@ -10,6 +10,12 @@ The three selections below use fixed requests on the `cisco_ios` profile. Review
 
 The [IOS](https://matrix.ipfabric.io/8.2.0/family/200121752) and [IOS XE](https://matrix.ipfabric.io/8.2.0/family/200121755) family pages list these requests. The public [Cisco Genie memory](https://github.com/CiscoTestAutomation/genieparser/blob/909afaccc19c9bcfd02de49d6fafd2e831a9631f/src/genie/libs/parser/iosxe/show_memory.py#L19-L56), [clock](https://github.com/CiscoTestAutomation/genieparser/blob/909afaccc19c9bcfd02de49d6fafd2e831a9631f/src/genie/libs/parser/iosxe/show_system.py#L26-L61) and [NTP](https://github.com/CiscoTestAutomation/genieparser/blob/909afaccc19c9bcfd02de49d6fafd2e831a9631f/src/genie/libs/parser/iosxe/show_ntp.py#L62-L94) definitions give independent literal references. These readers store displayed cells as text. Diagnostics belong to RelayMap and describe the corresponding source row.
 
+## Select the three readers
+
+In **Build inventory**, select the explicit `cisco_ios` profile and only the datasets you need. In **Command sources → Native CLI → IOS health**, inspect the two family references and the column names. Nothing is added to an existing inventory. The three choices are unavailable in automatic branches, vendor HTTPS plans or Cisco migration toolkit imports.
+
+Use the [offline exercise](../examples/ios-health/README.md) before trying a reviewed session. The example uses synthetic addresses and never needs a password.
+
 ## Memory pools
 
 Read the `Processor` row separately. The display alone does not establish a whole-device total across pools. The supported pool labels are `Processor`, `I/O`, `Driver te` and `lsmpi_io`. The table requires one processor pool, unique pool labels and all seven fields per row.

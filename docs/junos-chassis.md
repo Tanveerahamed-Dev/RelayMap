@@ -52,7 +52,7 @@ uv run --locked relaymap chassis evidence runs/junos-files --table observers
 uv run --locked relaymap sources show juniper_junos member_versions
 ```
 
-For authorized equipment, prepare your own [reviewed SSH inventory and trust file](operator.md). Examine the exact printed plan and the **Junos chassis** tab of [Command sources](command-sources.md). These additional choices are unavailable to automatic branches, the Cisco toolkit and vendor HTTPS transports. When a filter omits either version reader on an explicit Junos device it also removes the other, since both use the same literal. If that device needs version confirmation it is excluded when the required request is removed. The collector never uses a chassis neighbor as a new target.
+For authorized equipment, prepare your own [reviewed SSH inventory and trust file](operator.md). Examine the exact printed plan and the **Native CLI** tab of [Command sources](command-sources.md). These additional choices are unavailable to automatic branches, the Cisco toolkit and vendor HTTPS transports. When a filter omits either version reader on an explicit Junos device it also removes the other, since both use the same literal. If that device needs version confirmation it is excluded when the required request is removed. The collector never uses a chassis neighbor as a new target.
 
 ## Interpreting the evidence
 

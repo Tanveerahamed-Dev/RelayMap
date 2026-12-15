@@ -10,6 +10,8 @@ Collect read-only network evidence from devices and controllers. Review the exac
 
 Choose **IP Fabric archives** to inspect one local TAR file or compare two exports. The [archive guide](docs/archives.md) explains supported layouts, privacy settings and verification. No appliance login is required. The reader never executes a saved command.
 
+**New in 0.37.** In **Coverage → Results by reader**, open a count to see which requests produced rows, reported an explicit zero or were withheld. [Cisco archive evidence](docs/archive-outcomes.md) explains how to check a VRF, validate CEF paths against earlier routes, and compare spanning-tree counts. The three opt-in [IOS health readers](docs/ios-health.md) also work with individual response files and reviewed SSH sessions. Existing inventories keep their defaults.
+
 Try **IP Fabric archives → Offline archive example → Run example** in Windows, or use the terminal from a checkout.
 
 ```powershell
@@ -21,7 +23,7 @@ The example returns 2 for the deliberate gaps. **Withheld** opens a blank port r
 
 ![Offline example with a reciprocal link comparison and a breakdown of matched, withheld and unclassified requests](docs/archive-example.png)
 
-**Collection changes in 0.36.** Check [address eligibility](docs/discovery.md) for Cisco CDP and PAN-OS routes, [Cisco IPv4 displays](docs/ip-interfaces.md), [OSPF neighbor details](docs/ios-ospf.md), [gateway-only replies](docs/ios-gateway.md), [Arista inventory](docs/catalog.md) and [Junos hardware identity](docs/junos-inventory.md). Earlier evidence can fail strict replay when the current parser or discovery interpretation differs. Retain the old application and original recordings for historical verification.
+**Replaying older evidence.** Keep each review with its original application and input files. Archive receipts cover generated output down to individual bytes. Rebuild in a new directory to compare versions. Current parsing and eligibility checks can also change the interpretation of a historical snapshot.
 
 ## Check the command coverage
 
@@ -98,7 +100,7 @@ In this example, replay and both lookups return 2. The IP lookup finds one ARP o
 | Saved responses | [Import indexed Cisco toolkit captures](docs/toolkit.md), read local response files or [compare IP Fabric exports](docs/reference.md). |
 | Independent sites | [Issue a site plan](docs/sites.md) or combine named snapshots. Reused addresses stay separate. |
 
-The template catalog has 245 fixed platform and dataset combinations across 22 device profiles. An additional four Junos selections provide three further operations and an alternative reader for the existing version request. RelayMap also supports [named VRF routes](docs/routing-scopes.md) on four profiles, 16 [Meraki Dashboard GET operations](docs/meraki.md), five [Cisco SD-WAN Manager GET operations](docs/manager.md), five [Cisco Catalyst Center GET operations](docs/catalyst-center.md) and 11 [Cisco APIC GET operations](docs/apic.md).
+The template catalog has 245 fixed platform and dataset combinations across 22 device profiles. Seven additional selections cover [IOS health](docs/ios-health.md) and [Junos chassis](docs/junos-chassis.md). They add six operations and an alternate reader for the Junos version request. RelayMap also supports [named VRF routes](docs/routing-scopes.md) on four profiles, 16 [Meraki Dashboard GET operations](docs/meraki.md), five [Cisco SD-WAN Manager GET operations](docs/manager.md), five [Cisco Catalyst Center GET operations](docs/catalyst-center.md) and 11 [Cisco APIC GET operations](docs/apic.md).
 
 [Review history](docs/history.md) · [Refresh selected devices](docs/refresh.md) · [Assign account groups](docs/accounts.md) · [Follow discovery](docs/discovery.md) · [Recover interrupted work](docs/recovery.md) · [Inspect large tables](docs/large-tables.md)
 
@@ -135,7 +137,7 @@ The SSH session expects a stable ASCII prompt or a [supported profile-specific p
 
 ## Choose a collection profile
 
-The table counts template catalog selections. The [four explicit Junos readers](docs/junos-chassis.md) bring the Junos profile to 18 choices. Across all profiles, the 249 fixed choices include the two mutually exclusive interpretations of the Junos version request.
+The table counts template selections. In addition there are [three IOS health choices](docs/ios-health.md) and [four Junos choices](docs/junos-chassis.md). The 252 fixed choices represent 251 distinct profile and command combinations because the Junos version request has two mutually exclusive readers. Archive-only readers cannot expand a live plan.
 
 | Family | Platform value | Template catalog selections |
 | --- | --- | ---: |

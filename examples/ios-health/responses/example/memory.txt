@@ -1,0 +1,4 @@
+Head Total(b) Used(b) Free(b) Lowest(b) Largest(b)
+Processor 1000AB0 1000 400 600 80 201
+I/O 200000 200 30 170 160 114
+Driver te 30C8 100 80 20 14 17

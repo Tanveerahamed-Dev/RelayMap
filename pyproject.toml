@@ -16,8 +16,8 @@ relaymap = "relaymap.cli:main"
 relaymap-desktop = "relaymap.desktop:main"
 
 [tool.setuptools]
-packages = ["relaymap", "relaymap_examples", "relaymap_lab", "relaymap_controller", "relaymap_routing", "relaymap_accounts", "relaymap_wireless", "relaymap_dashboard", "relaymap_identification", "relaymap_switching", "relaymap_vedge", "relaymap_manager", "relaymap_routeros", "relaymap_catalyst", "relaymap_xr", "relaymap_route_limits", "relaymap_campus_access", "relaymap_batch", "relaymap_apic", "relaymap_junos_chassis", "relaymap_forwarding", "relaymap_ip_interfaces"]
-package-dir = {relaymap_examples = "examples/demo", relaymap_lab = "examples/lab", relaymap_controller = "examples/controller", relaymap_routing = "examples/routing", relaymap_accounts = "examples/accounts", relaymap_wireless = "examples/wireless", relaymap_dashboard = "examples/dashboard", relaymap_identification = "examples/identification", relaymap_switching = "examples/switching", relaymap_vedge = "examples/vedge", relaymap_manager = "examples/manager", relaymap_routeros = "examples/routeros", relaymap_catalyst = "examples/catalyst", relaymap_xr = "examples/xr", relaymap_route_limits = "examples/route-limits", relaymap_campus_access = "examples/campus-access", relaymap_batch = "examples/batch", relaymap_apic = "examples/apic", relaymap_junos_chassis = "examples/junos-chassis", relaymap_forwarding = "examples/forwarding", relaymap_ip_interfaces = "examples/ip-interfaces"}
+packages = ["relaymap", "relaymap_examples", "relaymap_lab", "relaymap_controller", "relaymap_routing", "relaymap_accounts", "relaymap_wireless", "relaymap_dashboard", "relaymap_identification", "relaymap_switching", "relaymap_vedge", "relaymap_manager", "relaymap_routeros", "relaymap_catalyst", "relaymap_xr", "relaymap_route_limits", "relaymap_campus_access", "relaymap_batch", "relaymap_apic", "relaymap_junos_chassis", "relaymap_forwarding", "relaymap_ip_interfaces", "relaymap_ios_health"]
+package-dir = {relaymap_examples = "examples/demo", relaymap_lab = "examples/lab", relaymap_controller = "examples/controller", relaymap_routing = "examples/routing", relaymap_accounts = "examples/accounts", relaymap_wireless = "examples/wireless", relaymap_dashboard = "examples/dashboard", relaymap_identification = "examples/identification", relaymap_switching = "examples/switching", relaymap_vedge = "examples/vedge", relaymap_manager = "examples/manager", relaymap_routeros = "examples/routeros", relaymap_catalyst = "examples/catalyst", relaymap_xr = "examples/xr", relaymap_route_limits = "examples/route-limits", relaymap_campus_access = "examples/campus-access", relaymap_batch = "examples/batch", relaymap_apic = "examples/apic", relaymap_junos_chassis = "examples/junos-chassis", relaymap_forwarding = "examples/forwarding", relaymap_ip_interfaces = "examples/ip-interfaces", relaymap_ios_health = "examples/ios-health"}
 
 [tool.setuptools.package-data]
 relaymap = ["ui/*.css", "ui/*.js", "ui/*.html", "source-index.json"]
@@ -42,6 +42,7 @@ relaymap_apic = ["*.json", "*.md"]
 relaymap_junos_chassis = ["inventory.json", "responses/*/*.txt", "*.md"]
 relaymap_forwarding = ["inventory.json", "responses/*/*.txt", "*.md"]
 relaymap_ip_interfaces = ["inventory.json", "responses/*/*.txt", "*.md"]
+relaymap_ios_health = ["inventory.json", "responses/*/*.txt", "*.md"]
 
 [tool.setuptools.data-files]
 "share/relaymap/network-sketcher-cisco-extension" = ["third_party/network-sketcher-cisco-extension/LICENSE", "third_party/network-sketcher-cisco-extension/NOTICE"]

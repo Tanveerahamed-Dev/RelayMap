@@ -1,0 +1,14 @@
+{
+  "devices": [
+    {
+      "name": "example",
+      "host": "192.0.2.5",
+      "platform": "cisco_ios",
+      "datasets": [
+        "memory",
+        "clock",
+        "ntp"
+      ]
+    }
+  ]
+}

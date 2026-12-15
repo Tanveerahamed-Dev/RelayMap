@@ -25,7 +25,7 @@ The generic Nexus selection collects inventory without the NX9000-specific exten
 
 ## Arista and Juniper
 
-The table lists the original template selections. [Junos chassis](junos-chassis.md) adds three exact operational requests and a separate reader for numbered version sections. They are optional and require an explicit Junos profile.
+The table lists the original template selections. [Junos chassis](junos-chassis.md) adds three exact operational requests and a separate reader for numbered version sections. They are optional and require an explicit Junos profile. [IOS health](ios-health.md) adds three optional commands under the explicit IOS profile. Neither these choices nor the Junos choices change the NTC template counts.
 
 All EOS entries are listed in the [Arista EOS matrix][eos]. The [Junos matrix][junos] lists all selected Juniper commands except the interface and VLAN views, sourced separately below.
 

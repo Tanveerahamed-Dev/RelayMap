@@ -32,6 +32,7 @@ inventory*.json
 !examples/junos-chassis/inventory.json
 !examples/forwarding/inventory.json
 !examples/ip-interfaces/inventory.json
+!examples/ios-health/inventory.json
 *.ppk
 *.p12
 *.pfx

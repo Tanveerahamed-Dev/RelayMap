@@ -10,12 +10,12 @@ This compares the fixed, reviewed operations with the 23 IP Fabric Feature Matri
 
 | Question | Result | Counting rule |
 | --- | --- | --- |
-| How many distinct published CLI texts have an exact match? | 214 of 1,719, about 12.4% | Count each text once per family. IOS and IOS XE count separately. |
-| How many published row positions match? | 493 of 2,697 | Count repeated tasks separately. A row labelled both CLI and API counts once. |
-| How many fixed RelayMap commands have a family match? | 192 of 248 | Count each command once per local profile. One profile can map to multiple families. |
-| How many template selections have a match? | 189 of 245 | Count NTC-backed choices alone. Four additional Junos choices have matching text, with one alternate version reader. |
+| How many distinct published CLI texts have an exact match? | 220 of 1,719, about 12.8% | Count each text once per family. IOS and IOS XE count separately. |
+| How many published row positions match? | 499 of 2,697 | Count repeated tasks separately. A row labelled both CLI and API counts once. |
+| How many fixed RelayMap commands have a family match? | 195 of 251 | Count each command once per local profile. One profile can map to multiple families. |
+| How many template selections have a match? | 189 of 245 | Count NTC-backed choices alone. The three optional IOS health and four Junos choices also match their reference pages. One Junos option reuses the version request. |
 
-The family tables have 2,875 rows. There are 178 API-only rows and 2,697 CLI rows, including 36 that also have an API badge. Removing 978 repeated CLI rows within their own family leaves 1,719 texts. Of these, 1,505 do not exactly match a fixed selection. The 246 entries with angle or square bracket notation were left unexpanded. Unmatched rows do not authorize the application to try an alternative.
+The family tables have 2,875 rows. There are 178 API-only rows and 2,697 CLI rows, including 36 that also have an API badge. Removing 978 repeated CLI rows within their own family leaves 1,719 texts. Of these, 1,499 do not exactly match a fixed selection. The 246 entries with angle or square bracket notation were left unexpanded. Unmatched rows do not authorize the application to try an alternative.
 
 The comparison trims surrounding whitespace only. The checker preserves case, spacing within the command, spelling, repeated rows, and the published transport labels. The source index retains an ordered row map and a SHA-256 of each distinct text. A hash confirms an exact spelling against an independently obtained value. It cannot prove what ran. No unpublished command text is reconstructed.
 
@@ -30,8 +30,8 @@ The comparison trims surrounding whitespace only. The checker preserves case, sp
 | [brocade@fastiron](https://matrix.ipfabric.io/8.2.0/family/200121746) | `brocade_fastiron` | 5 / 24 | 9 / 39 | 1 | 0 |
 | [checkpoint@gaia](https://matrix.ipfabric.io/8.2.0/family/200121890) | `checkpoint_gaia` | 8 / 55 | 23 / 109 | 6 | 18 |
 | [cisco@asa](https://matrix.ipfabric.io/8.2.0/family/200121764) | `cisco_asa` | 7 / 55 | 22 / 101 | 3 | 0 |
-| [cisco@ios](https://matrix.ipfabric.io/8.2.0/family/200121752) | `cisco_ios` | 23 / 151 | 56 / 249 | 23 | 0 |
-| [cisco@ios-xe](https://matrix.ipfabric.io/8.2.0/family/200121755) | `cisco_ios` | 24 / 184 | 65 / 299 | 32 | 0 |
+| [cisco@ios](https://matrix.ipfabric.io/8.2.0/family/200121752) | `cisco_ios` | 26 / 151 | 59 / 249 | 23 | 0 |
+| [cisco@ios-xe](https://matrix.ipfabric.io/8.2.0/family/200121755) | `cisco_ios` | 27 / 184 | 68 / 299 | 32 | 0 |
 | [cisco@ios-xr](https://matrix.ipfabric.io/8.2.0/family/200121761) | `cisco_xr` | 12 / 95 | 26 / 134 | 16 | 0 |
 | [cisco@nx-os](https://matrix.ipfabric.io/8.2.0/family/200121758) | `cisco_nxos` | 18 / 123 | 40 / 194 | 7 | 0 |
 | [cisco@sg](https://matrix.ipfabric.io/8.2.0/family/200121770) | `cisco_s300` | 8 / 43 | 15 / 66 | 3 | 0 |
@@ -48,7 +48,7 @@ The comparison trims surrounding whitespace only. The checker preserves case, sp
 | [mikrotik@routeros](https://matrix.ipfabric.io/8.2.0/family/200121938) | `mikrotik_routeros` | 3 / 51 | 3 / 59 | 0 | 0 |
 | [nokia@timos](https://matrix.ipfabric.io/8.2.0/family/200122004) | `alcatel_sros` | 3 / 42 | 8 / 66 | 17 | 0 |
 | [paloalto@pan-os](https://matrix.ipfabric.io/8.2.0/family/200121872) | `paloalto_panos` | 6 / 58 | 14 / 118 | 13 | 0 |
-| **All reviewed pages** | **22 profiles** | **214 / 1,719** | **493 / 2,697** | **246** | **178** |
+| **All reviewed pages** | **22 profiles** | **220 / 1,719** | **499 / 2,697** | **246** | **178** |
 
 A zero in this table means there was no literal match under that counting rule. The independent [vEdge study](vedge.md), for instance, documents separate evidence for the four selected CLI operations. Controller GET patterns, API field mappings, HTTPS envelopes, optional SSH setup and parameterized examples are outside this comparison.
 

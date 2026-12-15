@@ -2,7 +2,7 @@
 
 Choose **Command sources** in the Windows launcher, leave **Plan** empty and select **Open source browser**. Search by command, field, profile, operation ID, dataset or template name. The browser works offline. Selecting a public reference opens a separate browser tab.
 
-![The offline source browser shows both Cisco family comparisons, the template index citation and field definitions for a version request.](command-sources.png)
+![The Native CLI tab shows the three optional IOS health readers, their two family references and the 11 NTP association fields.](command-sources.png)
 
 ## Review a plan before providing credentials
 
@@ -21,7 +21,7 @@ Use **Browse** to select a direct inventory in JSON or CSV, a saved [collection 
 - Open the [routing example](../examples/route-limits/inventory.json) and search for `RED`. Inspect the required summary and the BGP ceiling. A single selected VRF name or VLAN ID matches that scope exactly, ignoring case. Other searches include field names, notes and sources. The label **exact scope** identifies this special search.
 - In the [identification example](../examples/identification/inventory.json), select the first request. It has eight possible parser sources. A device gets one shared identification command. The subsequent profile branches are alternatives.
 - In the [forwarding plan](../examples/forwarding/inventory.json), select the detailed CEF entry. Its full command is present in both associated families. The three additional operations have independent [Cisco references](forwarding.md).
-- In the [Junos example](../examples/junos-chassis/inventory.json), inspect **Junos chassis**. Check the difference between the per-section version selection and the original single-version reader. Both have the same literal request.
+- In the [Junos example](../examples/junos-chassis/inventory.json), choose **Native CLI → Chassis tables** or **Version sections**. Check the difference between the per-section version selection and the original single-version reader. Both have the same literal request.
 - In the [APIC scope](../examples/apic/scope.json), review the 11 class reads. Search for `fvTenant` to distinguish the plain list from the export-only child classes. The [APIC source audit](apic.md#check-the-implementation-independently) checks every selected property against the published objects.
 - In the [Catalyst Center scope](../examples/catalyst/scope.json), inspect the count checks around the two page groups. These are operation patterns. Actual page counts, per-device requests and eligibility depend on future responses.
 - Review the original [collection plan](collection.md) before running a job. The source report cannot approve a target, determine effective privileges, replace a trusted site manifest or establish that a command ran. History selections, recovery and refresh can change which devices are eligible.
@@ -44,7 +44,8 @@ For the portable Windows build, run these commands from the extracted RelayMap d
 | View | Evidence | Limits |
 | --- | --- | --- |
 | CLI | 245 fixed platform and command choices, 250 [NTC Templates](https://github.com/networktocode/ntc-templates/tree/e60dae39a28d148253e751176bd3ff15e35bfd56) and 2,560 table-specific field bindings. Select a field to open its original declaration. | The lowercase keys come from TextFSM. Three [vEdge printed headings](vedge.md) retain their displayed names. Joined templates can repeat a field. |
-| [Junos chassis](junos-chassis.md) | Four choices with 35 RelayMap columns. All four spellings have a corresponding matrix row. Three add new operations. | The version selection reuses a command. It separates numbered sections before applying the pinned template. The other three use local text readers. |
+| [Native CLI · IOS health](ios-health.md) | Three optional reads and 24 printed fields. Each request has an exact reference on both IOS and IOS XE family pages. | The source view links the public evidence. Marker meanings belong to each display and are stored separately. |
+| [Native CLI · Junos chassis](junos-chassis.md) | Four choices with 35 RelayMap columns. All four spellings have a corresponding matrix row. Three add new operations. | The version selection reuses a command. It separates numbered sections before applying the pinned template. The other three use local text readers. |
 | Controllers | 37 bodyless GET patterns covering 16 Dashboard, five Manager, five Catalyst Center and 11 APIC reads. Native property names are shown in order through nested objects. | No credentials, live IDs or payloads. Manager history and 19 nested APIC classes are export-only. Path placeholders are those in the published specification. Optional fields may be absent. |
 | Scoped requests | Four [VRF](routing-scopes.md), two [VLAN](vlan-queries.md) and five [summary](route-limits.md) forms. Examples use reviewed local selectors. | The forms overlap the fixed catalog. Never substitute an example value for an inventory value. A reused parser proves a field binding only. |
 | Session and HTTPS | Four optional [SSH setup](sessions.md) choices and the [two POST transports](vendor-api.md) used to carry CLI text. | The POST fields describe the selected request shape. No executable request body is exported. |
@@ -53,7 +54,7 @@ RelayMap keys, profile names, group numbers, evidence identifiers, file names an
 
 ### Matrix comparison
 
-Open **Family coverage** for the [comparison in the other direction](family-coverage.md). Of 1,719 distinct family and CLI text pairs, 214 have an exact match. Select a published row to see its other occurrences. Use a matching command link to return to the catalog. No unsupported string can start a session.
+Open **Family coverage** for the [comparison in the other direction](family-coverage.md). Of 1,719 distinct family and CLI text pairs, 220 have an exact match. Select a published row to see its other occurrences. Use a matching command link to return to the catalog. No unsupported string can start a session.
 
 The [23 family links](reference.md) cover 22 CLI profiles, with separate IOS and IOS XE tables. For each choice the verifier compares the exact command text to rows with a CLI transport badge in the corresponding IP Fabric 8.2.0 family. It trims outer whitespace only. Row numbers start at one after the header. Repeated rows and multiple matching families count once per local choice.
 
