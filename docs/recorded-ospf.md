@@ -33,6 +33,8 @@ The supported labels use full `Ethernet`, `GigabitEthernet`, `TenGigabitEthernet
 
 A later complete header establishes a boundary for the preceding down section. It cannot tell whether an optional passive line disappeared before the header. No passive state is inferred from a down section. Even a complete-looking saved display cannot prove that every device interface was included.
 
+The same interface spelling checks apply to a borrowing interface and its named provider. A VLAN interface accepts a single tag in the local [IOS VLAN selection range](vlan-queries.md) from 1 through 4094.
+
 ## Reproduce the public tests
 
 Run `python -m unittest tests.test_recorded_ospf` for simulated layout and failure cases. Run `python -m tests.verify_recorded_ospf_sources GENIE_CHECKOUT MATRIX_DIRECTORY` with the [pinned Genie revision](https://github.com/CiscoTestAutomation/genieparser/tree/909afaccc19c9bcfd02de49d6fafd2e831a9631f) and the two original matrix pages saved as `200121752.html` and `200121755.html`. The verifier checks source hashes offline.

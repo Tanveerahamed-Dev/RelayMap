@@ -126,11 +126,21 @@ def _address(value, network=None):
             )
 
 
+def _port(label):
+    _need(len(label) <= 96, "invalid_value")
+    if label.startswith("Vlan"):
+        tag = label[4:]
+        _need(tag.isdecimal() and 1 <= int(tag) <= 4094, "invalid_value")
+    for component in re.findall(r"[0-9]+", label):
+        _need(int(component) < 2**32, "invalid_value")
+
+
 def _assignment(lines, row):
     loan = None
     if lines and lines[0].startswith("Interface is "):
         row["address"], row["intf_id"], row["area"] = _take(lines, _UNNUMBERED)
         source, borrowed = _take(lines, rf"Using address of ({_NAME}) \(({_IP})\)")
+        _port(source)
         _need(source.casefold() != row["interface"].casefold(), "ospf_role_mismatch")
         _address(borrowed)
         loan = (source.casefold(), borrowed)
@@ -340,7 +350,7 @@ def _read(body):
             continue
         head = _TITLE.fullmatch(line)
         if head:
-            _need(len(head[1]) <= 96, "invalid_value")
+            _port(head[1])
             key = head[1].casefold()
             _need(key not in names, "ambiguous_ospf_interface")
             names.add(key)

@@ -300,3 +300,21 @@ class InterfaceDetails(unittest.TestCase):
         ):
             with self.assertRaises(ValueError):
                 ospf.parse(case)
+
+    def test_vlan_interfaces_and_loan_references_have_the_same_bounds(self):
+        for name in (
+            b"Vlan0",
+            b"Vlan01",
+            b"Vlan4095",
+            b"Vlan3/1",
+            b"Vlan1.10",
+            b"Ethernet9999999999",
+        ):
+            with self.subTest(name=name):
+                with self.assertRaises(ValueError):
+                    ospf.parse(BROADCAST.replace(b"GigabitEthernet1/0", name))
+                with self.assertRaises(ValueError):
+                    ospf.parse(DOWN.replace(b"of Loopback2", b"of " + name))
+        for valid in (b"Vlan1", b"Vlan4094"):
+            (row,) = ospf.parse(BROADCAST.replace(b"GigabitEthernet1/0", valid))
+            self.assertEqual(row["interface"], valid.decode())
