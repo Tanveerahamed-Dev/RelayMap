@@ -13,6 +13,7 @@ from . import (
     recorded_bgp,
     recorded_bgp_summary,
     recorded_hosts,
+    recorded_ldp,
     recorded_legacy_vrf,
     recorded_mpls,
     recorded_mroute,
@@ -53,6 +54,22 @@ def _selection(source, dataset, references, templates=()):
 
 
 _READERS = {
+    recorded_ldp.DATASET: Reader(
+        recorded_ldp.identify,
+        recorded_ldp.parse,
+        recorded_ldp.annotations,
+        recorded_ldp.COLUMNS,
+        (
+            (
+                "Cisco LDP fields",
+                "https://www.cisco.com/c/en/us/td/docs/ios-xml/ios/mpls/command/mp-cr-book/mp-s2.html#wp1028137600",
+            ),
+            (
+                "Cisco Genie LDP peer fields",
+                "https://github.com/CiscoTestAutomation/genieparser/blob/909afaccc19c9bcfd02de49d6fafd2e831a9631f/src/genie/libs/parser/iosxe/show_mpls.py#L532-L671",
+            ),
+        ),
+    ),
     recorded_bgp_summary.DATASET: Reader(
         recorded_bgp_summary.identify,
         recorded_bgp_summary.parse,
@@ -319,12 +336,16 @@ def identify(family, name, *, legacy=False):
         return None
     if not 0 < len(name) <= 1024 or not name.isascii():
         return None
+    digest = sha(name.encode("ascii"))
+    if legacy is not False and digest == recorded_ldp._MAPPED:
+        return None
     if legacy is not True and (
         recorded_legacy_vrf.abbreviated(family, name)
-        or sha(name.encode("ascii"))
+        or digest
         in (
             recorded_bgp._LEGACY,
             recorded_bgp_summary._LEGACY,
+            recorded_ldp._LEGACY,
             recorded_mpls._LEGACY,
             recorded_protocols._LEGACY,
         )
