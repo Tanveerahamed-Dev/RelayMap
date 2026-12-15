@@ -252,6 +252,20 @@ function eventPanel(d,r,source=selected){
        ['Basis',stateLabel(q.basis)],['Earlier VRF inventory',vrfs?button('Event '+q.inventory_event,()=>eventPanel(d,vrfs,source)):'Unconfirmed'],
        ['Inventory row',fmt(q.inventory_row)],['Linked rows',fmt(q.linked_rows)],['Abbreviated interfaces',fmt(q.abbreviation_rows)]]));
      if(q.basis==='interface_membership')b.append(el('p','ARP scope was inferred from the earlier interface membership. The display does not name the VRF.','note warn'));
+     if(q.basis==='named_cef_and_route_paths'){
+       const anchor=(pos,hash)=>{
+         const t=d.events.find(x=>x.event===pos&&x.rows_sha256===hash);
+         return t?button('Event '+pos,()=>eventPanel(d,t,source)):'Unconfirmed';
+       };
+       b.append(el('h3','Named forwarding evidence'),properties([
+         ['Named routes',anchor(q.route_event,q.route_rows_sha256)],
+         ['Earlier unscoped routes',anchor(q.base_route_event,q.base_route_rows_sha256)],
+         ['Recursive prefixes',fmt(q.recursive_rows)],['Terminal paths',fmt(q.recursive_paths)],
+         ['Recursive attachments',fmt(q.attached_rows)],['Direct numeric paths',fmt(q.direct_paths)],
+         ['Explicit next-hop VRF references',fmt(q.cross_scope_rows)],
+         ['Membership checks',fmt(q.membership_rows)]]),
+         el('p','These are separate observations. An unscoped route can corroborate a displayed path without establishing cross-VRF reachability.','note'));
+     }
      if(q.scope_key)b.append(proof('Recorded scope SHA-256',q.scope_key));
    }
  } else if(r.match!=='exact'){
@@ -271,6 +285,16 @@ function eventPanel(d,r,source=selected){
      ['Matching instances',fmt(tree.matched_instances)],['Different counts',fmt(tree.different_instances)],
      ['Unclassified states',fmt(tree.unclassified_instances)],['Detail only',fmt(tree.detail_only)],['Summary only',fmt(tree.summary_only)]]),
      el('p','The two displays were read independently and may describe different moments. Broken ports are kept separate from blocking ports.','note'));
+ }
+ if(r.cef_check){
+   const z=r.cef_check;
+   const cef=d.events.find(v=>v.event===z.cef_event&&v.rows_sha256===z.cef_rows_sha256&&v.context_sha256===z.cef_context_sha256);
+   b.append(el('h3','MPLS and earlier CEF evidence'),properties([
+     ['Earlier CEF display',cef?button('Event '+z.cef_event,()=>eventPanel(d,cef,source)):'Unconfirmed'],
+     ['Global paths',fmt(z.global_paths)],['Equal numeric labels',fmt(z.numeric_label_matches)],
+     ['Explicit markers',fmt(z.explicit_marker_pairs)],['Pop alongside absent CEF label',fmt(z.pop_with_absent_label)],
+     ['VPN paths outside this comparison',fmt(z.vpn_paths)]]),
+     el('p','A missing CEF label does not confirm a pop action. The comparison checks the printed paths only.','note'));
  }
  if(r.route_check){
    const q=r.route_check;

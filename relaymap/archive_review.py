@@ -9,6 +9,7 @@ from . import (
     archive_cisco,
     archive_events,
     archive_links,
+    archive_prior,
     archive_tables,
     ios_cdp,
     ios_gateway,
@@ -17,11 +18,8 @@ from . import (
     recorded_bgp,
     recorded_cef,
     recorded_ios,
-    recorded_multicast,
     recorded_outcomes,
-    recorded_stp,
-    recorded_tree,
-    recorded_vrf,
+    recorded_scoped_cef,
 )
 from .archive_match import OFFLINE, filtered_reference, identify
 from .archive_reader import (
@@ -179,6 +177,11 @@ def _parsed(profile, event):
 
 
 def annotations(profile, capture, rows, *, cef=False):
+    if (
+        capture.match == "scoped_recording"
+        and capture.dataset == recorded_scoped_cef.DATASET
+    ):
+        return "cef_context", recorded_scoped_cef.annotations(capture.body, rows)
     if cef:
         return "cef_context", recorded_cef.annotations(capture.body, rows)
     if capture.match == archive_cisco.FORM:
@@ -219,16 +222,10 @@ def _process(item, captures, tables, indexes, handler, stop):
     evidence = defaultdict(Counter)
     positions = defaultdict(list)
     public = {}
-    # This list is local to one attributed log. Only earlier, accepted tables
-    # can establish VRF membership. Two candidates are already ambiguous.
-    prior = []
-    prior_routes = []
-    previous_peers = None
-    tree_tables = {}
+    prior = archive_prior.Earlier(item)
     for i, capture in enumerate(captures, 1):
         if stop and i % 8 == 1:
             stop()
-        peers, previous_peers = previous_peers, None
         tally[capture.match] += 1
         if capture.error == "reported_error":
             tally["reported_errors"] += 1
@@ -267,7 +264,7 @@ def _process(item, captures, tables, indexes, handler, stop):
             "rows": 0,
             "end_ms": capture.elapsed,
         }
-        rows = None
+        rows = details = None
         if not status:
             ensure(capture.body is not None, "no verified response body")
             record["body_sha256"] = sha(capture.body)
@@ -277,50 +274,18 @@ def _process(item, captures, tables, indexes, handler, stop):
             if b"\r\r\r\n" in capture.body:
                 status = "unsupported_control"
             elif scoped:
-                scope = recorded_vrf.identify(item["family"], capture.name)
-                ensure(
-                    scope and scope.dataset == capture.dataset, "invalid recorded scope"
-                )
-                rows, record["scope"], status = recorded_vrf.validate(
-                    item["profile"], scope, capture.body, tuple(prior)
-                )
+                rows, record["scope"], status = prior.scoped(capture, i)
             else:
                 rows, status = _parsed(item["profile"], capture)
                 if status:
-                    if (
-                        capture.dataset == "cef_detail"
-                        and capture.match == "recorded"
-                        and recorded_cef.identify(item["family"], capture.name)
-                    ):
-                        fallback, receipt = recorded_cef.qualified(
-                            item["profile"],
-                            capture.body,
-                            status,
-                            i,
-                            tuple(prior_routes),
-                        )
-                        if receipt:
-                            record["route_check"] = receipt
-                    else:
-                        fallback = recorded_outcomes.recover(
-                            item["profile"], capture, status
-                        )
+                    fallback = prior.recover(capture, record, status)
                     if fallback is not None:
                         record["archive_recovery"] = status
                         rows, status = fallback, None
-                if not status and capture.dataset == recorded_multicast.INTERFACES:
-                    try:
-                        record["peer_check"] = recorded_multicast.confirm_interfaces(
-                            capture.body, rows, i, peers
-                        )
-                    except ValueError as exc:
+                if not status:
+                    status = prior.confirm(capture, record, rows)
+                    if status:
                         rows = None
-                        reason = str(exc)
-                        status = (
-                            reason
-                            if re.fullmatch(r"pim_[a-z_]{1,55}", reason)
-                            else "pim_evidence_mismatch"
-                        )
         if (
             not status
             and not rows
@@ -329,11 +294,6 @@ def _process(item, captures, tables, indexes, handler, stop):
         ):
             status, rows = "unconfirmed_empty", None
         if status:
-            if capture.dataset == "vrfs":
-                # An earlier success cannot bridge a newer unverified inventory.
-                prior.clear()
-            if capture.dataset == "routes" and not scoped:
-                prior_routes.clear()
             reasons[status] += 1
         else:
             record["rows"] = len(rows)
@@ -348,25 +308,6 @@ def _process(item, captures, tables, indexes, handler, stop):
                     if (group := port_summary(row))
                 ]
             record["rows_sha256"] = sha(encoded(rows))
-            if capture.dataset == recorded_multicast.PEERS:
-                previous_peers = {
-                    "event": i,
-                    "rows": rows,
-                    "rows_sha256": record["rows_sha256"],
-                }
-            if (
-                item["profile"] == ios_health.PROFILE
-                and capture.dataset == "routes"
-                and not scoped
-                and len(prior_routes) < 2
-            ):
-                prior_routes.append(
-                    {"event": i, "rows": rows, "rows_sha256": record["rows_sha256"]}
-                )
-            if capture.dataset == "vrfs" and len(prior) < 2:
-                prior.append(
-                    {"event": i, "rows": rows, "rows_sha256": record["rows_sha256"]}
-                )
             if scoped:
                 # Inventory position can change without changing the meaning
                 # of this table. Compare attribution, not log offsets.
@@ -425,27 +366,12 @@ def _process(item, captures, tables, indexes, handler, stop):
             if overlap:
                 record["overlap"] = overlap
         record["status"] = status or "parsed"
-        if capture.dataset in (recorded_tree.DATASET, recorded_stp.DATASET):
-            # Never let a later summary authorize detail, select one of multiple
-            # attempts, or change how either individual reply was interpreted.
-            if capture.dataset in tree_tables or status:
-                tree_tables[capture.dataset] = None
-            else:
-                tree_tables[capture.dataset] = (record, rows)
+        prior.update(capture, record, rows, details)
         if handler is not None:
             handler(item, record, capture, rows, indexes)
         results.append(record)
     item["events"] = results
-    detail = tree_tables.get(recorded_tree.DATASET)
-    summary = tree_tables.get(recorded_stp.DATASET)
-    if detail and summary:
-        item["tree_check"] = {
-            "detail_event": detail[0]["event"],
-            "detail_sha256": detail[0]["rows_sha256"],
-            "summary_event": summary[0]["event"],
-            "summary_sha256": summary[0]["rows_sha256"],
-            **recorded_tree.compare_summary(detail[1], summary[1]),
-        }
+    prior.finish(item)
     item["counts"] = {
         k: tally[k]
         for k in (

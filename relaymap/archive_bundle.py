@@ -119,6 +119,9 @@ def _event_rows(model):
         "explicit_zero",
         "zero_mode",
         "pim_neighbor_event",
+        "cef_event",
+        "named_route_event",
+        "unscoped_route_event",
         "route_event",
         "route_paths",
         "adjacent_paths",
@@ -144,6 +147,9 @@ def _event_rows(model):
                     int("empty_summary" in r),
                     r.get("empty_summary", {}).get("mode"),
                     r.get("peer_check", {}).get("neighbor_event"),
+                    r.get("cef_check", {}).get("cef_event"),
+                    r.get("scope", {}).get("route_event"),
+                    r.get("scope", {}).get("base_route_event"),
                     *(
                         r.get("route_check", {}).get(k)
                         for k in (

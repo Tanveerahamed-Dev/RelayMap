@@ -6,6 +6,7 @@ from collections import defaultdict
 from functools import lru_cache
 
 from . import archive_cisco, ios_health, recorded_ios, recorded_vrf
+from .archive_prior import scope_for
 from .catalog import COMMANDS, profile_commands
 from .operation_sources import catalog
 
@@ -177,7 +178,7 @@ def classify(family, name):
         if binding:
             dataset, form = binding
             return form, dataset, positions
-        scope = recorded_vrf.identify(family, name)
+        scope = scope_for(family, name)
         if scope:
             return "scoped_recording", scope.dataset, positions
         dataset = archive_cisco.identify(family, name)

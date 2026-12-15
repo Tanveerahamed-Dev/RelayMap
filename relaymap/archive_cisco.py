@@ -12,6 +12,7 @@ from functools import partial
 from . import (
     recorded_bgp,
     recorded_hosts,
+    recorded_mpls,
     recorded_mroute,
     recorded_multicast,
     recorded_ospf,
@@ -48,6 +49,22 @@ def _selection(source, dataset, references, templates=()):
 
 
 _READERS = {
+    recorded_mpls.DATASET: Reader(
+        recorded_mpls.identify,
+        recorded_mpls.parse,
+        recorded_mpls.annotations,
+        recorded_mpls.COLUMNS,
+        (
+            (
+                "Cisco MPLS reference",
+                "https://www.cisco.com/c/en/us/td/docs/ios/mpls/command/reference/mp_s2.pdf#page=53",
+            ),
+            (
+                "Cisco Genie fields",
+                "https://github.com/CiscoTestAutomation/genieparser/blob/909afaccc19c9bcfd02de49d6fafd2e831a9631f/src/genie/libs/parser/iosxe/show_mpls.py#L1777-L1824",
+            ),
+        ),
+    ),
     recorded_bgp.DATASET: Reader(
         recorded_bgp.identify,
         recorded_bgp.parse,
