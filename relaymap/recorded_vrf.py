@@ -42,6 +42,10 @@ _GATEWAY = re.compile(
     r"Gateway of last resort is (?:not set|([0-9.]+) to network ([0-9.]+))"
 )
 _LEGEND = re.compile(r"(?:[a-zA-Z*%+]{1,3}|[NEL][12]) +- +[^:\r\n]+")
+_HOUR = r"(?:[01][0-9]|2[0-3])"
+_INHERITED_END = re.compile(
+    rf" \(([A-Za-z0-9_-]{{1,32}})\), ({_HOUR}:[0-5][0-9]:[0-5][0-9]|[1-6]d{_HOUR}h)"
+)
 _PARSE_ERRORS = {
     "invalid_encoding",
     "unsupported_control",
@@ -281,7 +285,62 @@ def _tail(row):
     return value
 
 
-def _routes(lines, rows):
+def _inherited_path(row, tail, inventory):
+    """Check only the two cells omitted by the NTC inherited-mask via rule."""
+    _require(
+        row["protocol"] == "B"
+        and not row["flag"]
+        and not row["type"]
+        and row["nexthop_ip"]
+        and not row["nexthop_if"]
+        and not row["nexthop_vrf"]
+        and not row["uptime"]
+    )
+    pair = _INHERITED_END.fullmatch(tail.removeprefix(_tail(row)))
+    _require(pair)
+    other, age = pair.groups()
+    _require(_valid_scope(other) and other.casefold() != row["vrf"].casefold())
+    _, issue = scopes.match_vrf("cisco_ios", other, inventory)
+    _require(not issue)
+    candidate = dict(row, nexthop_vrf=other, uptime=age)
+    _require(_tail(candidate) == tail)
+    return candidate
+
+
+def _corroborate(lines, rows, repair, explicit):
+    index, position, end, candidate = repair
+    # A different prefix must already show this next hop and the two
+    # omitted cells in the same reply. A conflicting scope is ambiguous.
+    for i, row in enumerate(rows):
+        if not row["nexthop_ip"]:
+            continue
+        distance, metric = row["distance"], row["metric"]
+        _require(re.fullmatch(r"[1-9][0-9]{0,2}", distance) and int(distance) < 255)
+        _require(re.fullmatch(r"0|[1-9][0-9]{0,9}", metric) and int(metric) < 2**32)
+        if i != index and row["nexthop_ip"] == candidate["nexthop_ip"]:
+            _require(row["nexthop_vrf"] == candidate["nexthop_vrf"])
+    _require(
+        any(
+            all(
+                r[k] == candidate[k]
+                for k in candidate
+                if k not in ("network", "metric")
+            )
+            for r in explicit
+        )
+    )
+    # Use the already verified single-mask heading for an independent
+    # projection by NTC's explicit-mask rule. The recording never changes.
+    material = lines.copy()
+    line = lines[position]
+    material[position] = line[:end] + "/" + candidate["prefix_length"] + line[end:]
+    expected = rows.copy()
+    expected[index] = candidate
+    _require(parse("cisco_ios", "routes", "\n".join(material).encode()) == expected)
+    return expected
+
+
+def _routes(lines, rows, inventory):
     """Close the complete, single-line-per-route format used by these recordings."""
     _require(lines[0].startswith("Routing Table:"), "routing_scope_mismatch")
     _require(len(lines) >= 4 and lines[1].startswith("Codes: "))
@@ -300,7 +359,10 @@ def _routes(lines, rows):
     count_code = "recorded_route_count_mismatch"
     remaining = index = 0
     seen = set()
-    for line in lines[gate + 1 :]:
+    repair = None
+    explicit = []
+    for position in range(gate + 1, len(lines)):
+        line = lines[position]
         marker = _SUBNET.fullmatch(line)
         if marker:
             _require(not remaining, count_code)
@@ -319,13 +381,21 @@ def _routes(lines, rows):
             "".join(line[:start].split()) == row["protocol"] + row["flag"] + row["type"]
         )
         fields = line[start:].split(None, 1)
-        _require(len(fields) == 2 and fields[1] == _tail(row))
+        _require(len(fields) == 2)
         if fields[0] != str(prefix):
             _require(
                 remaining
                 and implicit == row["prefix_length"]
                 and fields[0] == row["network"]
             )
+            if fields[1] != _tail(row):
+                _require(repair is None)
+                candidate = _inherited_path(row, fields[1], inventory)
+                repair = (index, position, start + len(fields[0]), candidate)
+        else:
+            _require(fields[1] == _tail(row))
+            if row["nexthop_ip"]:
+                explicit.append(row)
         if remaining:
             _require(
                 prefix.subnet_of(bound)
@@ -337,6 +407,9 @@ def _routes(lines, rows):
             _require(remaining or len(lengths) == distinct, count_code)
         index += 1
     _require(index == len(rows) and not remaining, count_code)
+    if repair is not None:
+        return _corroborate(lines, rows, repair, explicit), 1
+    return rows, 0
 
 
 def validate(profile, selection, body, prior):
@@ -395,7 +468,12 @@ def validate(profile, selection, body, prior):
             context.update(basis="interface_membership", abbreviation_rows=n)
         elif selection.dataset == "routes":
             scopes.validate_table(profile, scopes.ROUTE_PREFIX + scope, body, rows)
-            _routes(lines, rows)
+            rows, repaired = _routes(lines, rows, inventories)
+            if repaired:
+                _require(
+                    not re.search(r"[^\x20-\x7e\n]", source), "unsupported_control"
+                )
+                context["inherited_tail_rows"] = repaired
             context["basis"] = "native_heading"
         else:
             _summary(lines, rows, scope)
