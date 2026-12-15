@@ -106,6 +106,13 @@ class SummaryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "stp_projection_mismatch"):
             summary.annotations(body([*START, ZERO]), [{"id": "VLAN0001"}])
 
+    def test_excess_carriage_returns_cannot_be_normalized_into_a_display(self):
+        for lines in (CLASSIC, [*START, VLAN, DIVIDER, ONE]):
+            raw = body(lines)
+            for ending in (b"\r\r\r\n", b"\r\r\r\r\n", b"\r"):
+                with self.assertRaisesRegex(ValueError, "^unsupported_control$"):
+                    summary.parse(raw.replace(b"\n", ending, 1))
+
     def test_verified_zero_is_empty_and_cannot_create_a_row(self):
         for lines in (CLASSIC, [*START, ZERO]):
             raw = body(lines)

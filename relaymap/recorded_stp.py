@@ -165,7 +165,8 @@ def _cells(line):
 def _read(body):
     _need(type(body) is bytes and body, "empty_output")
     _need(len(body) <= 4 << 20, "response_limit")
-    clean = body.replace(b"\r\r\n", b"\n").replace(b"\r\n", b"\n")
+    # Replace each supported terminator once. A third CR must remain visible.
+    clean = re.sub(rb"\r{1,2}\n", b"\n", body)
     _need(not re.search(rb"[^\x20-\x7e\n]", clean), "unsupported_control")
     _need(clean.strip(), "empty_output")
     # Leading space belongs to the fixed grid, including the right-aligned
