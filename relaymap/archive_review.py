@@ -265,7 +265,9 @@ def _process(item, captures, tables, indexes, handler, stop):
             "dataset": capture.dataset,
             "match": capture.match,
             "matrix": list(capture.positions),
-            "request": None if private else capture.name,
+            "request": None
+            if private or capture.match == archive_cisco.FORM
+            else capture.name,
             "command_sha256": sha(capture.name.encode("utf-8")),
             "source_sha256": capture.digest,
             "frame": capture.frame,
@@ -329,8 +331,6 @@ def _process(item, captures, tables, indexes, handler, stop):
             reasons[status] += 1
         else:
             record["rows"] = len(rows)
-            if not rows:
-                tally["verified_empty"] += 1
             if item["profile"] == "arista_eos" and capture.dataset == "inventory":
                 from .eos_inventory import port_summary
 
@@ -354,12 +354,20 @@ def _process(item, captures, tables, indexes, handler, stop):
             feature, details = annotations(
                 item["profile"], capture, rows, cef="route_check" in record
             )
-            if feature == "empty_summary":
-                ensure(
-                    not rows and details["state"] == "explicit_zero",
-                    "unconfirmed_empty",
-                )
-                record["empty_summary"] = details
+            if not rows:
+                if feature == "absence_summary":
+                    ensure(
+                        details["state"] == "explicit_absence", "unconfirmed_absence"
+                    )
+                    tally["verified_absence"] += 1
+                else:
+                    ensure(
+                        feature == "empty_summary"
+                        and details["state"] == "explicit_zero",
+                        "unconfirmed_empty",
+                    )
+                    tally["verified_empty"] += 1
+                record[feature] = details
                 record["context_sha256"] = sha(encoded(details))
             elif feature:
                 ensure(len(details) == len(rows), "archive context mismatch")
@@ -423,6 +431,7 @@ def _process(item, captures, tables, indexes, handler, stop):
             "parsed",
             "rows",
             "verified_empty",
+            "verified_absence",
             "archive_recovered",
             "archive_corrected",
             "exact_parsed",
@@ -435,7 +444,8 @@ def _process(item, captures, tables, indexes, handler, stop):
         and len(captures)
         == matched + tally["unknown"] + tally["published"] + tally["filtered"]
         and len(captures) == matched + sum(gaps.values())
-        and matched == tally["parsed"] + sum(reasons.values()),
+        and matched == tally["parsed"] + sum(reasons.values())
+        and tally["verified_empty"] + tally["verified_absence"] <= tally["parsed"],
         "archive classification totals disagree",
     )
     item["counts"]["offline"] = matched - tally["exact"]
@@ -506,7 +516,12 @@ def _reader_outcomes(devices):
             stats["matched"] += 1
             if event["status"] == "parsed":
                 stats["rows"] += event["rows"]
-                stats["empty" if "empty_summary" in event else "populated"] += 1
+                if "absence_summary" in event:
+                    stats["absent"] += 1
+                elif "empty_summary" in event:
+                    stats["empty"] += 1
+                else:
+                    stats["populated"] += 1
                 stats["recovered"] += int("archive_recovery" in event)
                 stats["corrected"] += int("detail_correction" in event)
             else:
@@ -516,7 +531,10 @@ def _reader_outcomes(devices):
     for key, counts in totals.items():
         ensure(
             counts["matched"]
-            == counts["populated"] + counts["empty"] + counts["withheld"]
+            == counts["populated"]
+            + counts["empty"]
+            + counts["absent"]
+            + counts["withheld"]
             and counts["withheld"] == sum(reasons[key].values()),
             "archive reader totals disagree",
         )
@@ -532,6 +550,7 @@ def _reader_outcomes(devices):
                         "matched",
                         "populated",
                         "empty",
+                        "absent",
                         "withheld",
                         "rows",
                         "recovered",

@@ -360,6 +360,9 @@ function eventPanel(d,r,source=selected){
       ['Remote designated routers matched',fmt(q.remote_dr_matches)]]),
      el('p','Neighbor counts and remote designated routers agree. A complete interface with no visible peer could still be absent.','note'));
  }
+ if(r.absence_summary){
+   b.append(el('p','This reply explicitly reports absence for the selected operation. It prints no numerical total. Other scopes and earlier errors remain separate.','note'));
+ }
  if(r.empty_summary){
    b.append(el('p','This display reports an explicit zero total. No individual rows were created.','note'),
      properties(r.empty_summary.prefixes===0?[['Advertised prefixes',0]]:r.empty_summary.bindings===0?[['Displayed bindings',0]]:[['Printed mode',r.empty_summary.mode||'Unreported']]));
@@ -613,13 +616,13 @@ function readerKey({d,r}){return d.family+' / '+r.dataset;}
 function eventsView(main,filters){
  const data=reqs(selected);
  const p=panel('Matched requests','The event number is local to one device. Open a row for the source line, timing and digest. Recorded forms use an offline reader only.');
- const outcomes=[['parsed','All parsed'],['populated','With rows'],['empty','Verified zero'],['recovered','Archive recovery'],['corrected','Corrected projection'],['held','All withheld'],...by(data.filter(v=>v.r.status!=='parsed'),v=>v.r.status,stateLabel)];
+ const outcomes=[['parsed','All parsed'],['populated','With rows'],['empty','Verified zero'],['absent','Explicit absence'],['recovered','Archive recovery'],['corrected','Corrected projection'],['held','All withheld'],...by(data.filter(v=>v.r.status!=='parsed'),v=>v.r.status,stateLabel)];
  const dChoices=selected.devices.filter(d=>d.events.length).map(d=>[d.id,display(d)+' · #'+d.id]);
  listing(p,['Reader','Device','Event','Form','Result','Rows','End (ms)','Saved keys'],data,
-  ({d,r})=>[button(r.dataset,()=>eventPanel(d,r)),display(d),fmt(r.event),badge(r.match),badge(r.empty_summary?'verified_zero':r.status),
+  ({d,r})=>[button(r.dataset,()=>eventPanel(d,r)),display(d),fmt(r.event),badge(r.match),badge(r.absence_summary?'explicit_absence':r.empty_summary?'verified_zero':r.status),
        r.status==='parsed'?fmt(r.rows):'—',fmt(r.end_ms),r.overlap?badge(r.overlap.state):'—'],
   ({d,r})=>eventPanel(d,r),({d,r})=>[d.label,d.address,d.family,d.profile,r.dataset,r.request,r.status,r.source_sha256,r.command_sha256,r.rows_sha256,'#'+d.id],
-  [['state','All outcomes',outcomes,({r},v)=>v==='held'?r.status!=='parsed':v==='empty'?!!r.empty_summary:v==='populated'?r.status==='parsed'&&r.rows>0:v==='recovered'?!!r.archive_recovery:v==='corrected'?!!r.detail_correction:r.status===v],
+  [['state','All outcomes',outcomes,({r},v)=>v==='held'?r.status!=='parsed':v==='empty'?!!r.empty_summary:v==='absent'?!!r.absence_summary:v==='populated'?r.status==='parsed'&&r.rows>0:v==='recovered'?!!r.archive_recovery:v==='corrected'?!!r.detail_correction:r.status===v],
    ['reader','All readers',by(data,readerKey,x=>x), (item,v)=>readerKey(item)===v],
    ['match','All forms',by(data,x=>x.r.match,stateLabel),({r},v)=>r.match===v],
    ['device','All devices',dChoices,({d},v)=>String(d.id)===v]],filters);
@@ -717,6 +720,7 @@ function gapView(source){
  p.append(el('div',fmt(s.events-s.matched)+' unmatched events','leadNumber'),gapKeys(s.gaps));
  if(s.archive_corrected)p.append(el('p',fmt(s.archive_corrected)+' prior projections were corrected against their printed fields. These remain an archive-only result.','note'));
  if(s.archive_recovered)p.append(el('p',fmt(s.archive_recovered)+' results used archive-only recovery. They cannot restore a response file.','note'));
+ if(s.verified_absence)p.append(el('p',fmt(s.verified_absence)+' replies explicitly reported absence for their selected operation. These are separate from printed zeros.','note'));
  if(s.verified_empty)p.append(el('p',fmt(s.verified_empty)+' accepted tables reported an explicit zero. These are counted separately from empty replies.','note'));
  return p;
 }
@@ -749,17 +753,17 @@ function publishedView(source){
 }
 function readerView(source){
  const data=source.readers;
- const p=panel('Results by reader','Each matched attempt is counted once under With rows, Verified zero or Withheld. Recovery is a subset of accepted results. Select a reader or a count to see the original positions.');
+ const p=panel('Results by reader','Each matched attempt is counted once under With rows, Verified zero, Explicit absence or Withheld. Recovery is a subset of accepted results. Select a reader or a count to see the original positions.');
  p.id='reader-outcomes';
  const open=(r,state='')=>go('events',{reader:r.family+' / '+r.dataset,state},source);
  const number=(r,key,state)=>r[key]?button(fmt(r[key]),()=>open(r,state)):'0';
- listing(p,['Reader','Family','Devices','Attempts','With rows','Verified zero','Withheld','Rows','Recovery','Corrected','Most common hold'],data,
+ listing(p,['Reader','Family','Devices','Attempts','With rows','Verified zero','Explicit absence','Withheld','Rows','Recovery','Corrected','Most common hold'],data,
     r=>[button(r.dataset,()=>open(r)),r.family,fmt(r.devices),fmt(r.matched),
-     number(r,'populated','populated'),number(r,'empty','empty'),number(r,'withheld','held'),fmt(r.rows),
+     number(r,'populated','populated'),number(r,'empty','empty'),number(r,'absent','absent'),number(r,'withheld','held'),fmt(r.rows),
      number(r,'recovered','recovered'),number(r,'corrected','corrected'),r.most_common_hold?button(stateLabel(r.most_common_hold)+' · '+fmt(r.reasons[r.most_common_hold]),()=>open(r,r.most_common_hold)):'—'],
     r=>open(r),r=>[r.family,r.dataset,...Object.keys(r.reasons)],
     [['family','Reader families',by(data,r=>r.family,x=>x),(r,k)=>r.family===k],
-    ['set','All reader outcomes',[['withheld','With holds'],['empty','With verified zeros'],['recovered','With recoveries'],['corrected','With corrections']],(r,k)=>r[k]>0]],
+    ['set','All reader outcomes',[['withheld','With holds'],['empty','With verified zeros'],['absent','With explicit absence'],['recovered','With recoveries'],['corrected','With corrections']],(r,k)=>r[k]>0]],
     {prefix:'readers-'});
  return p;
 }

@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from functools import partial
 
 from . import (
+    recorded_absence,
     recorded_bgp,
     recorded_bgp_summary,
     recorded_hosts,
@@ -53,7 +54,44 @@ def _selection(source, dataset, references, templates=()):
     )
 
 
+def _absence(dataset, references):
+    return Reader(
+        lambda family, name: recorded_absence.identify(family, name) == dataset,
+        partial(recorded_absence.parse, dataset),
+        partial(recorded_absence.annotations, dataset),
+        recorded_absence.COLUMNS,
+        references,
+        empty=partial(recorded_absence.empty_summary, dataset),
+    )
+
+
 _READERS = {
+    recorded_absence.TEMPLATES: _absence(
+        recorded_absence.TEMPLATES,
+        (
+            (
+                "Cisco peer policy templates",
+                "https://www.cisco.com/c/en/us/td/docs/ios-xml/ios/iproute_bgp/command/irg-cr-book/bgp-s1.pdf#page=122",
+            ),
+            (
+                "Cisco Genie template selector",
+                "https://github.com/CiscoTestAutomation/genieparser/blob/909afaccc19c9bcfd02de49d6fafd2e831a9631f/src/genie/libs/parser/iosxe/show_ip_bgp.py#L1201-L1219",
+            ),
+        ),
+    ),
+    recorded_absence.SPAN: _absence(
+        recorded_absence.SPAN,
+        (
+            (
+                "Cisco monitor sessions",
+                "https://www.cisco.com/c/en/us/td/docs/switches/lan/catalyst3650/software/release/3e/consolidated_guide/command_reference/b_consolidated_3650_3e_cr/b_consolidated_3650_3e_cr_chapter_0111.pdf#page=27",
+            ),
+            (
+                "Cisco Genie session selector",
+                "https://github.com/CiscoTestAutomation/genieparser/blob/909afaccc19c9bcfd02de49d6fafd2e831a9631f/src/genie/libs/parser/iosxe/show_monitor.py#L67-L89",
+            ),
+        ),
+    ),
     recorded_ldp.DATASET: Reader(
         recorded_ldp.identify,
         recorded_ldp.parse,
@@ -337,7 +375,9 @@ def identify(family, name, *, legacy=False):
     if not 0 < len(name) <= 1024 or not name.isascii():
         return None
     digest = sha(name.encode("ascii"))
-    if legacy is not False and digest == recorded_ldp._MAPPED:
+    if legacy is not False and (
+        digest == recorded_ldp._MAPPED or digest in recorded_absence._REQUESTS.values()
+    ):
         return None
     if legacy is not True and (
         recorded_legacy_vrf.abbreviated(family, name)
@@ -377,7 +417,10 @@ def annotations(dataset, body, rows):
     reader = _READERS[dataset]
     if not rows:
         ensure(reader.empty, "unconfirmed_empty")
-        return "empty_summary", reader.empty(body)
+        proof = reader.empty(body)
+        if proof["state"] == "explicit_absence":
+            return "absence_summary", proof
+        return "empty_summary", proof
     return "recorded_context", reader.annotate(body, rows)
 
 
