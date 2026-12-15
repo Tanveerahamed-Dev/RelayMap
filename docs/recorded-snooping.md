@@ -22,6 +22,8 @@ The reader checks the global block, the complete sequence of fields for each sup
 
 An empty reply or a complete global section without any VLAN is withheld. The operational-state layout exists with and without the TCN flood query line. Where this line is absent, its global key stays absent. No independent total proves that an entire VLAN block or an optional line was never lost.
 
+The [Cisco global control description](https://www.cisco.com/c/en/us/td/docs/switches/lan/catalyst2960x/software/15-2_7_e/command_reference/b_1527_2960x_cr/igmp_snooping_and_mvr_commands.html) documents the effect of globally disabled snooping. An enabled VLAN conflicts with a disabled global operational state. In the dual-state profile, a VLAN marked administratively disabled and operationally enabled is also withheld. A disabled VLAN can still appear with global enablement.
+
 ## Verify locally
 
 Run `python -m unittest tests.test_recorded_snooping`. For the public reference replay, run `python -m tests.verify_recorded_snooping_sources GENIE_CHECKOUT MATRIX_DIRECTORY` with the [pinned Genie checkout](https://github.com/CiscoTestAutomation/genieparser/tree/909afaccc19c9bcfd02de49d6fafd2e831a9631f) and the original family pages saved as `200121752.html` and `200121755.html`. The verifier checks three pinned files, both matrix positions, the 25 displayed values including the VLAN ID, the paired expected result, 51 refusals and one explicitly shorter supported layout. No external module is imported.

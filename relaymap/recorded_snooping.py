@@ -170,6 +170,15 @@ def _vlan(lines, dual, minimal, global_data):
             _need(minimal)
             lines.popleft()
             auxiliary = True
+    # Global or administrative disablement cannot support an operationally
+    # enabled VLAN. Never fill missing values from these independent checks.
+    gate = "igmp_snooping_oper_state" if dual else "igmp_snooping"
+    if observed == "Enabled":
+        _need(
+            global_data[gate] == "Enabled"
+            and (not dual or row["igmp_snooping_admin_state"] == "Enabled"),
+            "igmp_state_conflict",
+        )
     row["igmpv2_immediate_leave"] = _field(lines, "IGMPv2 immediate leave")
     if dual:
         row["explicit_host_tracking"] = _field(lines, "Explicit host tracking")

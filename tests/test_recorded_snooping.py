@@ -187,6 +187,31 @@ class Observations(unittest.TestCase):
         for ending in (b"\r\n", b"\r\r\n"):
             self.assertEqual(reader.parse(raw.replace(b"\n", ending)), rows)
 
+    def test_operational_enablement_needs_consistent_global_and_admin_states(self):
+        data = body(DUAL + dual(10) + dual(20))
+        heading = b"IGMP snooping Oper State : Enabled"
+        off = b"IGMP snooping Oper State : Disabled"
+        self.declined(data.replace(heading, off, 1))
+        self.declined(
+            data.replace(b"Admin State : Enabled", b"Admin State : Disabled", 1)
+        )
+        self.declined(
+            body(OFF + classic()).replace(
+                b"--------\nIGMP snooping : Disabled\nIGMPv2",
+                b"--------\nIGMP snooping : Enabled\nIGMPv2",
+            )
+        )
+        # Independent per-VLAN disablement remains visible even if global
+        # operation is enabled. Do not infer the other direction.
+        first, middle, last = data.rpartition(heading)
+        self.assertEqual(middle, heading)
+        changed = first + off + last
+        rows = reader.parse(changed)
+        self.assertEqual(
+            [t["state"] for t in reader.annotations(changed, rows)],
+            ["enabled", "disabled"],
+        )
+
     def test_full_panels_mandatory(self):
         for global_lines, row in (
             (OFF, classic()),
