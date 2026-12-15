@@ -85,7 +85,27 @@ def exercise(browser, folder, width, height, previews=None):
     )
     expect(detail.locator("a").first).to_have_attribute("rel", "noopener noreferrer")
     shot("request")
+    pin = recorded["sources"][1]["source"]["sha256"]
+    address = f"#at/current/2/5/{pin}"
+    expect(detail.locator("a[data-position=event]")).to_have_attribute("href", address)
     page.locator("#close").click()
+    # Exercise a detached file open, subsequent same-document changes,
+    # and a wrong receipt. No inputs can supply an executable page URL.
+    other = browser.new_page(viewport={"width": width, "height": height}, offline=True)
+    external = []
+    other.on("request", lambda r: external.append(r.url))
+    other.on("pageerror", lambda exc: errors.append(str(exc)))
+    other.goto(uri + address)
+    expect(other.locator("#detail")).to_contain_text("--device 2 --event 5")
+    older = recorded["sources"][0]["source"]["sha256"]
+    other.goto(uri + f"#at/earlier/1/0/{older}")
+    expect(other.locator("#detail")).to_contain_text("Device record SHA-256")
+    other.goto(uri + f"#at/current/1/0/{older}")
+    expect(other.locator("#detail")).not_to_be_visible()
+    other.goto(uri + f"#at/current/2/999999/{pin}")
+    expect(other.locator("#detail")).not_to_be_visible()
+    assert [v.split("#")[0] for v in external] == [uri]
+    other.close()
     tab("events")
     page.get_by_role("button", name="Next", exact=True).click()
     expect(page.locator("#content .sheet tbody tr")).to_have_count(2)

@@ -75,6 +75,8 @@ The saved-table comparison uses distinct keys on one device. It checks IPv4 and 
 
 For interpretation of specific displays see [Cisco IP interfaces](ip-interfaces.md), [OSPF details](ios-ospf.md), [gateway-only displays](ios-gateway.md), [Arista inventory](catalog.md) and [neighbor and route eligibility](discovery.md).
 
+You can bookmark a specific matched event or device. Use **Open this event in a new tab** or **Open this device in a new tab** in the evidence panel. A link contains the report role, position and input digest. The report opens that position only when they agree. A bookmark cannot verify the report itself. Keep local paths and digests private.
+
 ## Inspect a table
 
 Open a parsed request to see the exact numbers for this input. In Windows choose **Export one parsed table** and enter the role, device number and event number shown in the report. The following terminal example uses the synthetic campus. It should produce two ARP rows. Never use these example numbers to select a different network's data.

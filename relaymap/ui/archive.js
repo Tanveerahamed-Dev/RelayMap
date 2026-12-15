@@ -98,6 +98,24 @@ function dialog(title,category){
  $('close').focus({preventScroll:true});
  return body;
 }
+function positionLink(source,d,r){
+ const link=el('a',r?'Open this event in a new tab ↗':'Open this device in a new tab ↗');
+ link.href='#at/'+source.role+'/'+d.id+'/'+(r?r.event:0)+'/'+source.source.sha256;
+ link.target='_blank';link.rel='noopener noreferrer';link.dataset.position=r?'event':'device';
+ return link;
+}
+function positionFromLink(){
+ const match=/^#at\/(current|earlier)\/([1-9][0-9]{0,3})\/(0|[1-9][0-9]{0,5})\/([a-f0-9]{64})$/.exec(location.hash);
+ if(!match)return false;
+ const source=inputs.find(row=>row.role===match[1]&&row.source.sha256===match[4]);
+ const d=source&&devices(source,Number(match[2]));
+ if(!d||d.id!==Number(match[2]))return false;
+ const number=Number(match[3]);
+ if(!number){go('devices',{query:'#'+d.id},source);devicePanel(d,source);return true;}
+ const r=d.events.find(v=>v.event===number);
+ if(!r)return false;
+ go('events',{device:d.id},source);eventPanel(d,r,source);return true;
+}
 function openDevice(d,role=selected){
  return button(display(d),()=>devicePanel(d,role));
 }
@@ -230,7 +248,7 @@ function devicePanel(d,source=selected){
    a.href=model.matrix[d.family];a.target='_blank';a.rel='noopener noreferrer';body.append(a);
   }
  }
- body.append(proof('Device record SHA-256',d.record_sha256));
+ body.append(proof('Device record SHA-256',d.record_sha256),positionLink(source,d));
  if(d.log_sha256)body.append(proof('Compressed log SHA-256',d.log_sha256));
 }
 function eventPanel(d,r,source=selected){
@@ -350,7 +368,7 @@ function eventPanel(d,r,source=selected){
    b.append(el('h3','Recover this table locally'),el('p','Use the original inputs and receipt. The separate JSON file contains operational values. Treat it as private.'),
     proof('RelayMap CLI','relaymap archive table REVIEW CURRENT.tar'+(pair?' --before EARLIER.tar':'')+' --role '+source.role+' --device '+d.id+' --event '+r.event+' --expected RECEIPT_SHA256 --out NEW_FOLDER'));
  }
- b.append(el('h3','Source fingerprints'),proof('Saved request',r.command_sha256),proof('Log entry or marker span',r.source_sha256));
+ b.append(el('h3','Source fingerprints'),positionLink(source,d,r),proof('Saved request',r.command_sha256),proof('Log entry or marker span',r.source_sha256));
  for(const [key,title] of [['body_sha256','Reader input'],['rows_sha256','Parsed rows'],['context_sha256','Row context']])if(r[key])b.append(proof(title,r[key]));
 }
 function linkPanel(edge,source){
@@ -756,4 +774,5 @@ function draw(filters={}){
 $('close').onclick=()=>$('detail').close();
 $('receipt').onclick=sourceDetails;
 document.querySelector('.logo').onclick=e=>{e.preventDefault();go('overview')};
-draw();
+window.addEventListener('hashchange',()=>{if(!positionFromLink())go('overview',{},latest);});
+if(!positionFromLink())draw();
