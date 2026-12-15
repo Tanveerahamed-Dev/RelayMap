@@ -642,7 +642,7 @@ def table(
             data["positions"] = archive_tables.crosswalk(indexes[key], projected)
         selected.append(data)
 
-    _, receipt = reconstruct(
+    model, receipt = reconstruct(
         out,
         source,
         before=before,
@@ -653,6 +653,10 @@ def table(
     )
     ensure(len(selected) == 1, "select one parsed event from the review")
     document = selected[0]
+    account = next(data for data in model["sources"] if data["role"] == role)
+    linkage = account["devices"][device - 1].get("tree_check")
+    if linkage and event in (linkage["detail_event"], linkage["summary_event"]):
+        document["tree_check"] = linkage
     document["review_sha256"] = receipt["sha256"]
     result = encoded(document)
     ensure(len(result) <= MAX_OUTPUT, "selected table is too large")

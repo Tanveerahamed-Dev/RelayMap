@@ -252,6 +252,63 @@ class SavedOnly(Local):
         self.assertEqual(len(saved["rows"]), len(saved["cef_context"]))
         self.assertEqual(sha(encoded(saved["cef_context"])), linked["context_sha256"])
 
+    def test_later_tree_summary_checks_counts_without_authorizing_detail(self):
+        from relaymap import recorded_tree
+        from tests.test_recorded_stp import row
+        from tests.test_recorded_tree import (
+            AWAY,
+            BROKEN,
+            LEAD,
+            REMOTE,
+            ROOT,
+            TIMERS,
+            raw,
+        )
+
+        detail, summary = " " * 34, " " * 35
+        self.enterContext(patch.object(recorded_tree, "_REQUEST", sha(detail.encode())))
+        self.enterContext(
+            patch.object(recorded_stp, "_FINGERPRINT", sha(summary.encode()))
+        )
+        counts = body(
+            [
+                *START,
+                row("VLAN0007", 1, 0, 0, 1, 2),
+                DIVIDER,
+                row("1 vlan", 1, 0, 0, 1, 2),
+            ]
+        )
+
+        def sample(lines):
+            put(lines[0], detail, raw(AWAY))
+            put(lines[3], summary, counts)
+
+        self.change_log(1, sample)
+        self.change_log(2, sample)
+        self.change_log(
+            2,
+            lambda lines: put(
+                lines[0], detail, raw(LEAD + REMOTE + TIMERS + ROOT + BROKEN)
+            ),
+        )
+        current = self.review()["devices"]
+        self.assertEqual(current[1]["tree_check"]["state"], "agreement")
+        self.assertEqual(current[1]["tree_check"]["summary_event"], 4)
+        self.assertEqual(current[2]["tree_check"]["state"], "unknown")
+        self.assertEqual(current[2]["tree_check"]["unclassified_instances"], 1)
+        self.assertEqual(current[2]["events"][0]["status"], "parsed")
+        self.change_log(2, lambda lines: put(lines[4], summary, counts))
+        model = self.build(before=False)
+        self.assertNotIn("tree_check", model["sources"][0]["devices"][2])
+        self.assertNotIn(b"VLAN0007", encoded(model))
+        for event in (1, 4):
+            dest = self.base / ("tree-" + str(event))
+            archive_bundle.table(
+                self.report, self.source, dest, expected=self.pin, device=2, event=event
+            )
+            data = decode((dest / "table.json").read_bytes())
+            self.assertEqual(data["tree_check"], current[1]["tree_check"])
+
     def test_later_failed_inventory_disqualifies_earlier_membership(self):
         padding = " " * 8
         self.enterContext(patch.object(recorded_vrf, "_SUFFIX", sha(padding.encode())))

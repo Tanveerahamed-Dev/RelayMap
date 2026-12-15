@@ -16,6 +16,7 @@ from . import (
     recorded_ospf,
     recorded_stp,
     recorded_tables,
+    recorded_tree,
 )
 from .archive_reader import ensure
 from .catalog import PAGER
@@ -46,6 +47,26 @@ def _selection(source, dataset, references, templates=()):
 
 
 _READERS = {
+    recorded_tree.DATASET: Reader(
+        recorded_tree.identify,
+        recorded_tree.parse,
+        recorded_tree.annotations,
+        recorded_tree.COLUMNS,
+        (
+            (
+                "Cisco detail reference",
+                "https://www.cisco.com/c/en/us/td/docs/ios-xml/ios/lanswitch/command/lsw-cr-book/lsw-s1.html",
+            ),
+            (
+                "Cisco Genie port fields",
+                "https://github.com/CiscoTestAutomation/genieparser/blob/909afaccc19c9bcfd02de49d6fafd2e831a9631f/src/genie/libs/parser/iosxe/show_spanning_tree.py#L219-L405",
+            ),
+            (
+                "NTC root fields",
+                "https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/ntc_templates/templates/cisco_ios_show_spanning-tree_root.textfsm",
+            ),
+        ),
+    ),
     recorded_hosts.DATASET: Reader(
         recorded_hosts.identify,
         recorded_hosts.parse,

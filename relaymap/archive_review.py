@@ -18,6 +18,8 @@ from . import (
     recorded_ios,
     recorded_multicast,
     recorded_outcomes,
+    recorded_stp,
+    recorded_tree,
     recorded_vrf,
 )
 from .archive_match import OFFLINE, filtered_reference, identify
@@ -221,6 +223,7 @@ def _process(item, captures, tables, indexes, handler, stop):
     prior = []
     prior_routes = []
     previous_peers = None
+    tree_tables = {}
     for i, capture in enumerate(captures, 1):
         if stop and i % 8 == 1:
             stop()
@@ -417,10 +420,27 @@ def _process(item, captures, tables, indexes, handler, stop):
             if overlap:
                 record["overlap"] = overlap
         record["status"] = status or "parsed"
+        if capture.dataset in (recorded_tree.DATASET, recorded_stp.DATASET):
+            # Never let a later summary authorize detail, select one of multiple
+            # attempts, or change how either individual reply was interpreted.
+            if capture.dataset in tree_tables or status:
+                tree_tables[capture.dataset] = None
+            else:
+                tree_tables[capture.dataset] = (record, rows)
         if handler is not None:
             handler(item, record, capture, rows, indexes)
         results.append(record)
     item["events"] = results
+    detail = tree_tables.get(recorded_tree.DATASET)
+    summary = tree_tables.get(recorded_stp.DATASET)
+    if detail and summary:
+        item["tree_check"] = {
+            "detail_event": detail[0]["event"],
+            "detail_sha256": detail[0]["rows_sha256"],
+            "summary_event": summary[0]["event"],
+            "summary_sha256": summary[0]["rows_sha256"],
+            **recorded_tree.compare_summary(detail[1], summary[1]),
+        }
     item["counts"] = {
         k: tally[k]
         for k in (

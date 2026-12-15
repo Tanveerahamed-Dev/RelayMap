@@ -261,6 +261,17 @@ function eventPanel(d,r,source=selected){
  if(r.archive_recovery){
    b.append(el('p','An archive-only reader recovered this result after the standard reader reported “'+words(r.archive_recovery)+'”. It cannot supply a live job or restore an ordinary response file.','note'));
  }
+ const tree=d.tree_check;
+ if(tree&&[tree.summary_event,tree.detail_event].includes(r.event)){
+   const peer=r.event===tree.summary_event?'detail':'summary';
+   const other=d.events.find(t=>t.event===tree[peer+'_event']&&t.rows_sha256===tree[peer+'_sha256']);
+   b.append(el('h3','Spanning-tree count comparison'),properties([
+     ['Other display',other?button(other.dataset+' · event '+other.event,()=>eventPanel(d,other,source)):'Unconfirmed'],
+     ['Result',stateLabel(tree.state)],['Reason',stateLabel(tree.reason)],['Port rows',fmt(tree.ports)],
+     ['Matching instances',fmt(tree.matched_instances)],['Different counts',fmt(tree.different_instances)],
+     ['Unclassified states',fmt(tree.unclassified_instances)],['Detail only',fmt(tree.detail_only)],['Summary only',fmt(tree.summary_only)]]),
+     el('p','The two displays were read independently and may describe different moments. Broken ports are kept separate from blocking ports.','note'));
+ }
  if(r.route_check){
    const q=r.route_check;
    const routes=d.events.find(t=>t.event===q.route_event&&t.rows_sha256===q.route_rows_sha256);
