@@ -108,6 +108,8 @@ def _event_rows(model):
         "source_sha256",
         "body_sha256",
         "rows_sha256",
+        "routing_source_rows",
+        "group_source_rows",
         "archive_recovery",
     )
     yield (

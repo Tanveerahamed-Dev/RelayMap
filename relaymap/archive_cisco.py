@@ -17,6 +17,7 @@ from . import (
     recorded_mroute,
     recorded_multicast,
     recorded_ospf,
+    recorded_protocols,
     recorded_snooping,
     recorded_stp,
     recorded_tables,
@@ -51,6 +52,22 @@ def _selection(source, dataset, references, templates=()):
 
 
 _READERS = {
+    recorded_protocols.DATASET: Reader(
+        recorded_protocols.identify,
+        recorded_protocols.parse,
+        recorded_protocols.annotations,
+        recorded_protocols.COLUMNS,
+        (
+            (
+                "Cisco routing protocols",
+                "https://www.cisco.com/c/en/us/td/docs/ios-xml/ios/iproute_pi/command/iri-cr-book/iri-cr-s1.html",
+            ),
+            (
+                "Cisco Genie process fields",
+                "https://github.com/CiscoTestAutomation/genieparser/blob/909afaccc19c9bcfd02de49d6fafd2e831a9631f/src/genie/libs/parser/iosxe/show_protocols.py#L318-L405",
+            ),
+        ),
+    ),
     recorded_legacy_vrf.DATASET: Reader(
         recorded_legacy_vrf.identify,
         recorded_legacy_vrf.parse,
@@ -287,7 +304,8 @@ def identify(family, name, *, legacy=False):
         return None
     if legacy is not True and (
         recorded_legacy_vrf.abbreviated(family, name)
-        or sha(name.encode("ascii")) in (recorded_bgp._LEGACY, recorded_mpls._LEGACY)
+        or sha(name.encode("ascii"))
+        in (recorded_bgp._LEGACY, recorded_mpls._LEGACY, recorded_protocols._LEGACY)
     ):
         return None
     matches = [key for key, reader in _READERS.items() if reader.identify(family, name)]

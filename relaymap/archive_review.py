@@ -18,7 +18,9 @@ from . import (
     recorded_bgp,
     recorded_cef,
     recorded_ios,
+    recorded_multicast,
     recorded_outcomes,
+    recorded_protocols,
     recorded_scoped_cef,
 )
 from .archive_match import OFFLINE, filtered_reference, identify
@@ -344,7 +346,13 @@ def _process(item, captures, tables, indexes, handler, stop):
                 )
                 label = "address_mode" if feature == "ipv4_context" else "state"
                 record["context"] = dict(Counter(v[label] for v in details))
-                if capture.dataset == recorded_bgp.DATASET:
+                if capture.dataset == recorded_protocols.DATASET:
+                    record["routing_source_rows"] = sum(
+                        len(d["routing_information_sources"]) for d in details
+                    )
+                elif capture.dataset == recorded_multicast.GROUPS:
+                    record["group_source_rows"] = sum(len(d["source"]) for d in details)
+                elif capture.dataset == recorded_bgp.DATASET:
                     record["message_totals"] = dict(
                         Counter(v["statistics"] for v in details)
                     )

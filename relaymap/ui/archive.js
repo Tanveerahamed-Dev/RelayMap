@@ -330,6 +330,8 @@ function eventPanel(d,r,source=selected){
  }
  b.append(references);
  if(r.status!=='parsed')b.append(el('p',reasons[r.status]||'The original evidence does not support an accepted table. Review the raw input privately.','note warn'));
+ if(r.routing_source_rows!=null)b.append(el('p',fmt(r.routing_source_rows)+' printed routing source entries are retained under the individual processes. They do not establish a peer relationship.','note'));
+ if(r.group_source_rows!=null)b.append(el('p',fmt(r.group_source_rows)+' source entries are associated with the displayed groups. Counts exclude these nested entries.','note'));
  if(r.message_totals){
    b.append(el('h3','BGP message totals'),properties(Object.entries(r.message_totals).map(([k,v])=>[words(k),fmt(v)])));
    if(r.message_totals.unreconciled)b.append(el('p','Some printed totals exceed the listed categories. The saved peer rows exclude the statistics panel.','note warn'));

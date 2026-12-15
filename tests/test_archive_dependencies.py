@@ -161,6 +161,41 @@ class EarlierInputs(Local):
         )
         self.assertEqual(after["events"][0]["rows"], 2)
 
+    def test_protocol_sources_remain_in_their_own_display(self):
+        from relaymap import recorded_protocols as protocols
+        from tests.test_recorded_protocols import APP, BGP, OSPF, body
+
+        name = " " * 37
+        self.enterContext(patch.object(protocols, "_NORMAL", sha(name.encode())))
+
+        def sample(lines):
+            put(lines[0], name, body(APP + OSPF + BGP))
+            put(lines[1], name, body([]))
+
+        self.change_log(1, sample)
+        model = self.build(before=False)
+        r, banner = model["sources"][0]["devices"][1]["events"][:2]
+        self.assertEqual(r["rows"], 3)
+        self.assertEqual(banner["status"], "routing_protocol_banner_only")
+        self.assertNotIn("routing_source_rows", banner)
+        self.assertNotIn("routing_information_sources", str(model))
+        dest = self.base / "processes"
+        archive_bundle.table(
+            self.report, self.source, dest, device=2, event=1, expected=self.pin
+        )
+        raw = decode((dest / "table.json").read_bytes())
+        notes = raw["recorded_context"]
+        self.assertEqual(
+            r["routing_source_rows"],
+            sum(len(n["routing_information_sources"]) for n in notes),
+        )
+        self.assertEqual(
+            notes[1]["routing_information_sources"][0]["gateway"], "192.0.2.2"
+        )
+        self.assertEqual(
+            notes[2]["routing_information_sources"][0]["gateway"], "192.0.2.3"
+        )
+
     def test_mpls_only_with_a_unique_previous_confirmed_global_table(self):
         detail = SimpleNamespace(dataset="cef_detail", match="recorded")
         mpls = SimpleNamespace(
