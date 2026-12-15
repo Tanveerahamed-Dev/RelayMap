@@ -35,8 +35,26 @@ The lower TCP address must carry port 646 and the other port must be in the supp
 
 **Completeness remains unknown.** There is no printed peer or address total. Losing a whole final peer can leave a valid shorter display. Losing both continuations from an eleven-address list can also leave a valid four-address list if the peer and discovery addresses remain. A failed or empty read supplies no evidence of zero peers.
 
+## Compare the same log's forwarding observations
+
+The optional comparison asks where the printed LDP **discovery address and interface** also occur. It uses neither the peer identifier nor another address in the bound list as a substitute. The three comparison groups are as follows.
+
+| Group | What counts once |
+| --- | --- |
+| `cef_adjacencies` | An attached host in the qualified [default CEF display](recorded-cef.md). An attached network prefix or local receive entry cannot stand for a peer. |
+| `cef_via_paths` | Each next hop on each prefix, including individual paths in a sharing group and the default route. A default route on a subinterface can lack an attached host or an LDP counterpart. |
+| `mpls_global_paths` | Each unscoped [MPLS path](recorded-mpls.md) already checked against that CEF display. Only the printed `Et` prefix is expanded to `Ethernet`. The numeric suffix must match exactly. Named VPN paths are counted separately and excluded. |
+
+For each group, `paired`, `different_interface` and `address_absent` partition the printed entries. A different interface means the address occurs in the other table but no complete pair agrees. The corresponding `sources_` counts ask the reverse question, once per LDP source. If ten next hops use one discovery pair, they contribute ten paired paths and one paired source. `sources_in_all_three` counts the LDP pairs present in every group.
+
+The archive caller establishes a single attributed IOS log and one eligible observation of each kind, ordered default CEF, LDP and then MPLS. A missing, failed, repeated or out-of-order observation leaves the comparison unavailable. The comparison rechecks table digests, CEF annotations and the prior CEF reference and label counts in the MPLS receipt. It also checks that each attached host belongs to the connected network on its printed interface. That network must retain its network address, broadcast address and local receive entry. The original CEF reader checks printed cover references and totals before this comparison.
+
+The result contains event positions, SHA-256 fingerprints and aggregate counts only. A conflicting or incomplete receipt leaves the comparison unavailable. The original observations retain their own status. Digests bind the projected values. They cannot independently prove that every original row survived, especially if an omitted entry has no reference from another row.
+
+These are correspondences between saved displays taken at different times. A missing counterpart alone does not establish a fault. The comparison cannot establish how a peer was discovered, complete peer inventory, a physical connection, actual forwarding or packet delivery.
+
 ## Reproduce the checks offline
 
-Run `python -m unittest tests.test_recorded_ldp` for simulated displays, role checks, corruption and bounded failures. Run `python -m tests.verify_recorded_ldp_sources PATH_TO_PARSER` with the [pinned Genie parser directory](https://github.com/CiscoTestAutomation/genieparser/tree/909afaccc19c9bcfd02de49d6fafd2e831a9631f/src/genie/libs/parser) containing both `ios` and `iosxe`.
+Run `python -m unittest tests.test_recorded_ldp tests.test_archive_ldp_check` for simulated displays, role checks, corruption, directional counts and receipt validation. Run `python -m tests.verify_recorded_ldp_sources PATH_TO_PARSER` with the [pinned Genie parser directory](https://github.com/CiscoTestAutomation/genieparser/tree/909afaccc19c9bcfd02de49d6fafd2e831a9631f/src/genie/libs/parser) containing both `ios` and `iosxe`.
 
 The verifier checks Git blob identities for both source files and three fixture pairs. IOS and IOS XE share one pair, leaving two distinct displays with three distinct peer sections. Both full displays are withheld. Their extra features include additional capabilities, other interfaces and targeted discovery. The verifier checks the overlapping fields against the expected public results without importing the external parser. For the separate simulated archive comparison only, it removes a trailing semicolon from the uptime line before applying Genie's pattern. RelayMap requires that delimiter in the saved layout.
