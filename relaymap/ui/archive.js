@@ -350,6 +350,15 @@ function eventPanel(d,r,source=selected){
  if(r.status!=='parsed')b.append(el('p',reasons[r.status]||'The original evidence does not support an accepted table. Review the raw input privately.','note warn'));
  if(r.routing_source_rows!=null)b.append(el('p',fmt(r.routing_source_rows)+' printed routing source entries are retained under the individual processes. They do not establish a peer relationship.','note'));
  if(r.group_source_rows!=null)b.append(el('p',fmt(r.group_source_rows)+' source entries are associated with the displayed groups. Counts exclude these nested entries.','note'));
+ if(r.bgp_check){
+   const q=r.bgp_check;
+   const peer=d.events.find(t=>t.event===q.detail_event&&t.rows_sha256===q.detail_rows_sha256);
+   b.append(el('h3','BGP peer comparison'),properties([
+    ['Earlier detail',peer?button('Event '+q.detail_event,()=>eventPanel(d,peer,source)):'Unconfirmed'],
+    ['Matched peer keys',fmt(q.summary_rows)],['Comparable states',fmt(q.state_agreements)],
+    ['Named peers outside state check',fmt(q.named_detail_rows)],['Displayed prefix counts',fmt(q.numeric_cells)]]),
+    el('p','Peer identities agree by address family, neighbor and remote AS. The summary has no VRF column. The detail does not verify the number of received prefixes.','note'));
+ }
  if(r.message_totals){
    b.append(el('h3','BGP message totals'),properties(Object.entries(r.message_totals).map(([k,v])=>[words(k),fmt(v)])));
    if(r.message_totals.unreconciled)b.append(el('p','Some printed totals exceed the listed categories. The saved peer rows exclude the statistics panel.','note warn'));

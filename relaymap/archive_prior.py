@@ -8,6 +8,8 @@ import re
 
 from . import (
     ios_health,
+    recorded_bgp,
+    recorded_bgp_summary,
     recorded_cef,
     recorded_legacy_vrf,
     recorded_mpls,
@@ -52,6 +54,7 @@ class Earlier:
         self.named = {}
         self.cef = []
         self.peers = None
+        self.bgp = None
         self.trees = {}
 
     def scoped(self, capture, event):
@@ -107,7 +110,11 @@ class Earlier:
     def confirm(self, capture, record, rows):
         event = record["event"]
         try:
-            if capture.dataset == recorded_multicast.INTERFACES:
+            if capture.dataset == recorded_bgp_summary.DATASET:
+                record["bgp_check"] = recorded_bgp_summary.confirm_detail(
+                    capture.body, rows, event, self.bgp
+                )
+            elif capture.dataset == recorded_multicast.INTERFACES:
                 # The peer table must also immediately precede this event.
                 record["peer_check"] = recorded_multicast.confirm_interfaces(
                     capture.body, rows, event, self.peers
@@ -121,7 +128,10 @@ class Earlier:
             reason = str(exc)
             return (
                 reason
-                if re.fullmatch(r"(?:pim|cef|mpls)_[a-z_]{1,55}", reason)
+                if re.fullmatch(
+                    r"(?:(?:pim|cef|mpls|bgp)_[a-z_]{1,55}|ambiguous_bgp_detail)",
+                    reason,
+                )
                 else "prior_evidence_mismatch"
             )
         return None
@@ -143,6 +153,7 @@ class Earlier:
             recorded_legacy_vrf.DATASET,
             "routes",
             "cef_detail",
+            recorded_bgp.DATASET,
             recorded_multicast.PEERS,
         ):
             return
@@ -168,6 +179,8 @@ class Earlier:
                 self.inventory.clear()
         elif dataset == recorded_multicast.PEERS:
             self.peers = receipt
+        elif dataset == recorded_bgp.DATASET:
+            self.bgp = receipt
         elif dataset == "routes" and scoped:
             # Resolve the name again even on missing echoes and failed delivery.
             # A failed attempt invalidates only prior evidence in that scope.

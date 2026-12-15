@@ -196,6 +196,34 @@ class EarlierInputs(Local):
             notes[2]["routing_information_sources"][0]["gateway"], "192.0.2.3"
         )
 
+    def test_bgp_summary_needs_its_peer_immediately_before_it(self):
+        from relaymap import recorded_bgp
+        from tests.test_recorded_bgp import IDLE
+        from tests.test_recorded_bgp import body as detail
+        from tests.test_recorded_bgp_summary import body as summary
+        from tests.test_recorded_bgp_summary import peer
+
+        name = "!" * 21
+        self.enterContext(patch.object(recorded_bgp, "_MAPPED", sha(name.encode())))
+
+        def sample(entries):
+            put(entries[0], name, detail(IDLE))
+            put(entries[1], "show bgp all summary", summary(peer(value="Idle")))
+            put(entries[2], "show bgp all summary", summary(peer(value="Idle")))
+            put(entries[3], name, detail(IDLE))
+            put(entries[4], "show bgp all summary", summary(peer(value="Active")))
+
+        self.change_log(1, sample)
+        doc = self.build(before=False)
+        ref, ok, stale, _, conflict = doc["sources"][0]["devices"][1]["events"]
+        self.assertEqual(ok["status"], "parsed")
+        self.assertEqual(ok["bgp_check"]["detail_rows_sha256"], ref["rows_sha256"])
+        self.assertEqual(ok["bgp_check"]["state_agreements"], 1)
+        self.assertFalse(ok["bgp_check"]["prefix_counts_verified"])
+        self.assertEqual(stale["status"], "bgp_detail_unavailable")
+        self.assertEqual(conflict["status"], "bgp_summary_state_mismatch")
+        self.assertNotIn("bgp_check", conflict)
+
     def test_mpls_only_with_a_unique_previous_confirmed_global_table(self):
         detail = SimpleNamespace(dataset="cef_detail", match="recorded")
         mpls = SimpleNamespace(

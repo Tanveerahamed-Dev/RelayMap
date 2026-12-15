@@ -11,6 +11,7 @@ from functools import partial
 
 from . import (
     recorded_bgp,
+    recorded_bgp_summary,
     recorded_hosts,
     recorded_legacy_vrf,
     recorded_mpls,
@@ -52,6 +53,22 @@ def _selection(source, dataset, references, templates=()):
 
 
 _READERS = {
+    recorded_bgp_summary.DATASET: Reader(
+        recorded_bgp_summary.identify,
+        recorded_bgp_summary.parse,
+        recorded_bgp_summary.annotations,
+        recorded_bgp_summary.COLUMNS,
+        (
+            (
+                "Cisco BGP summary",
+                "https://www.cisco.com/c/en/us/td/docs/ios-xml/ios/iproute_bgp/command/irg-cr-book/bgp-s1.pdf#page=119",
+            ),
+            (
+                "Cisco Genie summary fields",
+                "https://github.com/CiscoTestAutomation/genieparser/blob/909afaccc19c9bcfd02de49d6fafd2e831a9631f/src/genie/libs/parser/iosxe/show_bgp.py#L2009-L2086",
+            ),
+        ),
+    ),
     recorded_protocols.DATASET: Reader(
         recorded_protocols.identify,
         recorded_protocols.parse,
@@ -305,7 +322,12 @@ def identify(family, name, *, legacy=False):
     if legacy is not True and (
         recorded_legacy_vrf.abbreviated(family, name)
         or sha(name.encode("ascii"))
-        in (recorded_bgp._LEGACY, recorded_mpls._LEGACY, recorded_protocols._LEGACY)
+        in (
+            recorded_bgp._LEGACY,
+            recorded_bgp_summary._LEGACY,
+            recorded_mpls._LEGACY,
+            recorded_protocols._LEGACY,
+        )
     ):
         return None
     matches = [key for key, reader in _READERS.items() if reader.identify(family, name)]
