@@ -266,10 +266,23 @@ def _policy(block, header):
     return (name, int(sequence)), row, note, block
 
 
+def _mac(value):
+    number = int(value.replace(".", ""), 16)
+    _need(number and not (number & (1 << 40)), "invalid_value")
+    return number
+
+
 def _group(block, header):
     interface, group, version = header.groups()
     interface_key = _port_key(interface)
-    _bound(group, 4095 if version == "2" else 255)
+    # Restrict interface spellings to the complete names in the verified
+    # layouts. A short label cannot establish a second interface identity.
+    _need(
+        re.match(r"(?:Vlan|Ethernet|GigabitEthernet|BDI)[0-9]", interface),
+        "invalid_value",
+    )
+    group_id = _bound(group, 4095 if version == "2" else 255)
+    _need(group == str(group_id), "invalid_value")
     fields = dict.fromkeys(COLUMNS[STANDBY], "")
     fields.update(interface=interface, group=group, version=version or "")
     index = 1
@@ -282,6 +295,9 @@ def _group(block, header):
     def take(pattern, *keys):
         nonlocal index
         _need(index < len(block) and block[index][0].isspace())
+        # Representation bound for every timer, sequence of digits in a
+        # duration, and flag component. This is a local input limit.
+        _need(not re.search(r"[0-9]{21}", block[index]), "invalid_value")
         match = re.fullmatch(pattern, block[index].strip())
         _need(match)
         index += 1
@@ -353,6 +369,14 @@ def _group(block, header):
         rf"Local virtual MAC address is ({_MAC}) \(v{version or '1'}{address_kind} default\)",
         "local_virtual_mac",
     )
+    _mac(fields["active_virtual_mac"])
+    # Only a local MAC explicitly marked default permits the group check.
+    prefix = (
+        0x000573A00000
+        if ipv6
+        else (0x00000C9FF000 if version == "2" else 0x00000C07AC00)
+    )
+    _need(_mac(fields["local_virtual_mac"]) == prefix + group_id, "ambiguous_output")
     take(r"Hello time ([0-9]+) sec, hold time ([0-9]+) sec", "hello_time", "hold_time")
     _need(
         0 < _bound(fields["hello_time"], 65535) <= _bound(fields["hold_time"], 65535),
@@ -395,10 +419,15 @@ def _group(block, header):
                 )
             else:
                 _ipv4(fields[cell])
+                _need(
+                    fields[cell] not in {fields["virtual_ip"], *secondary},
+                    "ambiguous_output",
+                )
             _bound(fields[cell + "_priority"], 255)
         if role == "active" and ahead("MAC address is "):
             _need(remote)
             take(rf"MAC address is ({_MAC})", "active_router_mac")
+            _mac(fields["active_router_mac"])
     _need(
         fields["active_router"] == "unknown"
         or fields["active_router"] != fields["standby_router"],
@@ -432,7 +461,7 @@ def _group(block, header):
     approved = [
         line for i, line in enumerate(block) if i != omitted and i not in local_cells
     ]
-    return (interface_key, int(group)), fields, note, approved
+    return (interface_key, group_id), fields, note, approved
 
 
 def _read(dataset, body):

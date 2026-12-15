@@ -261,6 +261,37 @@ class RecordedTables(unittest.TestCase):
         )
         self.declines(saved.MAP, ROUTE[:-1] + [ROUTE[-1].replace("144", "9" * 21)])
 
+    def test_peer_and_default_mac_contradictions(self):
+        for i, old, new in (
+            (0, "Group 50", "Group 51"),
+            (0, "Group 50", "Group 050"),
+            (0, "Vlan50", "Vl50"),
+            (5, "0000.0c9f.f032", "0000.0000.0000"),
+            (5, "0000.0c9f.f032", "0000.0c07.ac32"),
+            (9, "192.0.2.2", "192.0.2.1"),
+            (10, "0200.0000.0002", "ffff.ffff.ffff"),
+            (10, "0200.0000.0002", "0100.0000.0002"),
+        ):
+            changed = GROUP[:]
+            changed[i] = changed[i].replace(old, new)
+            self.declines(saved.STANDBY, changed)
+        self.declines(
+            saved.STANDBY,
+            GROUP[:4] + ["    Secondary virtual IP address 192.0.2.2"] + GROUP[4:],
+        )
+        other = GROUP[:]
+        other[4] = other[4].replace("0000.0c9f.f032", "0200.0000.0032")
+        (row,), _ = self.check_table(saved.STANDBY, other)
+        self.assertNotEqual(row["active_virtual_mac"], row["local_virtual_mac"])
+
+    def test_oversized_numeric_parts_never_match(self):
+        large = "9" * 3000
+        for i, original in ((2, "10w"), (7, "2.512"), (8, "120"), (9, "10.464")):
+            changed = GROUP[:]
+            changed[i] = changed[i].replace(original, large + original)
+            self.declines(saved.STANDBY, changed)
+        self.declines(saved.STANDBY, GROUP + ["  FLAGS: " + large + "/0"])
+
     def test_role_contradictions_cannot_link_a_group(self):
         for index, line in (
             (1, "  State is Active"),
