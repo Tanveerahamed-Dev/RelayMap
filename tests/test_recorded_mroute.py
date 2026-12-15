@@ -123,6 +123,7 @@ class Tables(unittest.TestCase):
     def test_invalid_addresses_timers_and_unapproved_shapes(self):
         for i, old, damaged in (
             (0, "239.0.0.3", "192.0.2.3"),
+            (0, "239.0.0.3", "224.0.0.0"),
             (0, "239.0.0.3", "239.0.0.300"),
             (0, "239.0.0.3", "239.0.0.0/24"),
             (0, "192.0.2.1", "239.0.0.1"),
@@ -168,6 +169,11 @@ class Tables(unittest.TestCase):
                 mroute.parse(data)
         with self.assertRaisesRegex(ValueError, "^multicast_header_only$"):
             mroute._table([], FLAGS)
+
+    def test_unsupported_carriage_return_sequence_precedes_header_validation(self):
+        for count in (3, 4, 5):
+            with self.assertRaisesRegex(ValueError, "^unsupported_control$"):
+                mroute.parse(b"IP Multicast Routing Table" + b"\r" * count + b"\n")
 
     def test_missing_native_cells_never_succeed(self):
         for bad in ([], [{"FLAGS": "wrong"}], [None]):

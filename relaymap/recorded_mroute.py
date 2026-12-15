@@ -93,7 +93,7 @@ def _address(value, *, multicast=False, allow_zero=False):
     # The other unicast roles exclude this-network, loopback and reserved space.
     first = ip.packed[0]
     if multicast:
-        _need(ip.is_multicast, "invalid_value")
+        _need(ip.is_multicast and value != "224.0.0.0", "invalid_value")
     else:
         _need(0 < first < 224 and first != 127, "invalid_value")
 
@@ -215,7 +215,7 @@ def _table(lines, allowed):
 def _read(body):
     _need(type(body) is bytes and body, "empty_output")
     _need(len(body) <= 4 << 20, "response_limit")
-    normalized = body.replace(b"\r\r\n", b"\n").replace(b"\r\n", b"\n")
+    normalized = re.sub(rb"\r{1,2}\n", b"\n", body)
     _need(not re.search(rb"[^\x20-\x7e\n]", normalized), "unsupported_control")
     lines = []
     for raw in normalized.decode("ascii").split("\n"):

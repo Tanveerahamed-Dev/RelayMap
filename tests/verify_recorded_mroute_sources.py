@@ -112,6 +112,8 @@ def verify_ntc(repo):
         path = f"tests/cisco_ios/show_ip_mroute/cisco_ios_show_ip_mroute{case}"
         body = _ntc(repo, path + ".raw", raw)
         sample = yaml.safe_load(_ntc(repo, path + ".yml", expected))["parsed_sample"]
+        with checks.assertRaisesRegex(ValueError, "^unsupported_control$"):
+            saved.parse(body.replace(b"\n", b"\r\r\r\n", 1))
         if case == 2:
             checks.assertEqual(sample, [])
             with checks.assertRaisesRegex(
