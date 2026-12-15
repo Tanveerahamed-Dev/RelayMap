@@ -27,7 +27,7 @@ The example returns 2 for the deliberate gaps. **Withheld** opens a blank port r
 
 ## Check the command coverage
 
-Choose **Command sources → Family coverage** in the offline source browser. Across 23 public IP Fabric 8.2.0 family pages, 214 of 1,719 distinct family and CLI text pairs match a fixed RelayMap operation. This measures literal overlap. The [family report](docs/family-coverage.md) explains both sides of the comparison and links to each source.
+Choose **Command sources → Family coverage** in the offline source browser. Across 23 public IP Fabric 8.2.0 family pages, 220 of 1,719 distinct family and CLI text pairs match a fixed RelayMap operation. This measures literal overlap. The [family report](docs/family-coverage.md) explains both sides of the comparison and links to each source.
 
 Choose **IP interface demo** to [compare two Cisco interface displays](docs/ip-interfaces.md). The example shows a VRF, primary address and protocol disagreement. Read the [import limitations](docs/ip-interfaces.md#review-before-collection) before interpreting file-based records.
 
