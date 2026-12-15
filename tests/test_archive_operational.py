@@ -160,6 +160,23 @@ class Status(Local):
             archive_review._compare_results(old, changed)[0]["state"], "context_changed"
         )
 
+    def test_dual_frame_udld_rejects_unspecified_and_truthy_frame_markers(self):
+        marker = " " * 17
+        self.enterContext(patch.object(recorded_udld, "_REQUEST", sha(marker.encode())))
+        for legacy in (True, False):
+            self.assertEqual(
+                archive_match.classify("cisco@ios", marker, legacy=legacy),
+                (archive_cisco.FORM, recorded_udld.DATASET, ()),
+            )
+        for invalid in (None, 0, 1, "legacy", (), []):
+            self.assertIsNone(
+                archive_cisco.identify("cisco@ios", marker, legacy=invalid)
+            )
+            self.assertEqual(
+                archive_match.classify("cisco@ios", marker, legacy=invalid),
+                ("unknown", None, ()),
+            )
+
     def test_short_but_structurally_valid_udld_fails_against_complete_prior(self):
         prior = archive_prior.Earlier({"family": "cisco@ios", "profile": IOS})
         record = inventory([f"Ethernet{i}/{j}" for i in range(2) for j in range(4)])

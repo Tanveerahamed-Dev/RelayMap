@@ -64,7 +64,7 @@ Choose **Collection scope** to run the [filter example](../docs/collection-scope
 - **Explore routing, wireless and stack evidence** in **Meraki demo** loads the [Harbor simulation](../examples/dashboard/README.md). Check **Network evidence** and follow the request numbers. The [network guide](../docs/dashboard-network.md) explains eligibility, both file layouts for switches and stacks, and the separate network operations.
 - **Open snapshot** verifies an existing run before opening its report. Keep the plan, journals, raw files, snapshot, checksum and report together.
 - **Live collection** requires a [reviewed inventory](../README.md#collect-over-ssh) and a local output directory. SSH requires trusted host keys. [Vendor APIs](../docs/vendor-api.md) verify TLS certificates. Review the devices and literal commands. Credentials are requested for that run only. Clicking **Connect and collect** starts connections.
-- **RelayMap-CLI.exe** accepts the same arguments as `relaymap` in the [CLI guide](../README.md). It also supports `--check-desktop`, which checks the packaged libraries, templates, hidden Tk window, simulated campus, change lab, routing demo, Dashboard, SD-WAN Manager and Catalyst Center. Exit code 0 indicates that check passed.
+- **RelayMap-CLI.exe** accepts the same arguments as `relaymap` in the [CLI guide](../README.md). It also supports `--check-desktop`, which checks the packaged libraries, templates, hidden Tk window, simulated campus, IOS health evidence, change lab, routing demo, Dashboard, SD-WAN Manager and Catalyst Center. Exit code 0 indicates that check passed.
 
 ## Build a portable folder
 

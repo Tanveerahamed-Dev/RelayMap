@@ -413,7 +413,11 @@ _READERS = {
 
 
 def identify(family, name, *, legacy=False):
-    if family not in ("cisco@ios", "cisco@ios-xe") or not isinstance(name, str):
+    if (
+        type(legacy) is not bool
+        or family not in ("cisco@ios", "cisco@ios-xe")
+        or not isinstance(name, str)
+    ):
         return None
     if not 0 < len(name) <= 1024 or not name.isascii():
         return None

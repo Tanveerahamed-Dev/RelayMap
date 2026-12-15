@@ -1,6 +1,15 @@
 # Reading Cisco archive outcomes
 
-Each attempt has one original log position. A match identifies a reader. A parsed result has passed the checks for its specific reply. Check the row count and the evidence for an explicit zero before using a result as evidence of absence.
+A match selects a reader for one attempt. It says nothing yet about whether the response is usable. A parsed result has passed the checks for that reply. Open the original position to see the evidence.
+
+| Outcome | What the reply supports |
+| --- | --- |
+| With rows | The reader verified one or more observations. A disabled setting and a printed counter value of zero can each be part of a populated row. |
+| Verified zero | A complete, supported layout printed a numerical total of zero. |
+| Explicit absence | The device stated that the selected configuration was absent. There was no numerical count. |
+| Withheld | The reader could not establish a result. The status retains the reason. |
+
+The four rows above partition matched attempts. Unmatched requests are counted separately. The previous archive parser may already have accepted a reply whose cells needed correction. **Corrected projection** preserves the original row digest. **Archive recovery** preserves the earlier refusal.
 
 ## When the reader reports an explicit zero
 
@@ -8,10 +17,17 @@ Each attempt has one original log position. A match identifies a reader. A parse
 | --- | --- | --- |
 | [Spanning tree summary](recorded-stp.md) | Complete supported heading, grid and all-zero total with no instance records | An unprinted mode and the completeness of any root-list continuation |
 | DHCP snooping binding table | Entire six-column heading, matching divider and printed binding total of zero | Whether the device had other entries outside this request or at a different time |
+| [BGP advertised routes](recorded-advertised.md) | Exact standalone footer and delimiters, established peer, linked summary and earlier inventory for a named VRF | No table version, router ID or route distinguisher appears in the zero display |
 
 The [pinned NTC table](https://github.com/networktocode/ntc-templates/blob/e60dae39a28d148253e751176bd3ff15e35bfd56/tests/cisco_ios/show_ip_dhcp_snooping_binding/provided_output.raw) confirms the column layout and a positive total. [Cisco shows an explicit zero](https://www.cisco.com/c/en/us/support/docs/cloud-systems-management/catalyst-center/224569-troubleshoot-dhcp-in-layer-2-only-vlan.pdf#page=48). RelayMap requires one of the two checked indentations and rejects any additional nonblank line. The saved-table recovery leaves the standard reader's refusal reason in `archive_recovery`. Only the archive reviewer can recover this result. Neither an ordinary response file nor a live collection job can be restored from it.
 
 A query for a different DHCP role can print headings without a total. This remains unresolved. A blank, rejected login, missing echo, cut display, stale VRF inventory or ambiguous role also provides no positive zero evidence.
+
+## Explicit absence and printed settings
+
+[Peer policy templates and SPAN sessions](recorded-absence.md) have separate, complete absence statements. The filter, earlier failed attempts and exact command role matter. The result applies only to the selected role. An incomplete list, bare heading or silent response remains withheld.
+
+[DHCP snooping status and statistics](recorded-dhcp-stats.md) are independent displays. A disabled observation does not erase the printed counters or establish the binding count. [UDLD](recorded-udld.md) includes only complete port-state sections. Each interface mentioned without a subblock is checked against the earlier inventory and retained separately in a private table. It contributes no state.
 
 ## Status without a table
 
@@ -24,6 +40,12 @@ The [IOS](https://matrix.ipfabric.io/8.2.0/family/200121752) and [IOS XE](https:
 | Evidence | What must agree | What stays separate |
 | --- | --- | --- |
 | [VRF routes and ARP](recorded-vrf.md) | A single earlier verified inventory and a matching named table or unambiguous interface membership. A newer failed inventory invalidates an earlier success. | Scope-specific evidence never supplies a default-table comparison. |
+| [VRF detail](recorded-vrf-detail.md) | Verify source columns, wrapped labels and address families before using interface membership. | Stitching occurrences stay separate from ordinary route targets. The prior digest remains visible. |
+| [Legacy VRFs](recorded-legacy-vrf.md) | Compact inventory and subsequent requests must have their own paired markers. | Compact scope evidence cannot establish a full detail table. |
+| [Inherited route fields](recorded-vrf-inherited.md) | A complete path must reconcile with an independent projection of the same reply. | A whole omitted field can still look valid. |
+| [Routing protocols](recorded-protocols.md) | Preserve each routing source under its own process. | A source record alone cannot confirm a live adjacency. |
+| [BGP summary](recorded-bgp-summary.md) | Match the immediately preceding peer detail by family, neighbor and remote AS. | Received and advertised prefixes describe different directions. |
+| [BGP advertisements](recorded-advertised.md) | Check the peer, earlier summary, complete grid and advertised total. A named inventory must precede the peer evidence. | Acceptance or installation by the other router remains unknown. |
 | [CEF detail](recorded-cef.md) | Every numeric path must agree with the earlier unscoped routes. Local roles and adjacency checks have distinct evidence. | The order of printed paths is retained. No claim of reachability or packet delivery. |
 | [Spanning tree detail](recorded-tree.md) | Detail and summary are interpreted independently. Compare counts only for a unique pair from one device log. | Broken port states remain unclassified. A later summary cannot admit a failed detail display. |
 | [OSPF interfaces](recorded-ospf.md) | Visible sections and adjacency counts must match their printed roles. | Neighbor counts and adjacent neighbor counts can differ. |
@@ -38,6 +60,8 @@ The [IOS](https://matrix.ipfabric.io/8.2.0/family/200121752) and [IOS XE](https:
 ### Label and VLAN evidence
 
 The [MPLS reader](recorded-mpls.md) checks the complete set of global path tuples against earlier, qualified CEF rows from the same log. It records VPN paths separately. A missing CEF label cannot confirm that a label was popped.
+
+The [LDP comparison](recorded-ldp.md) needs one qualifying CEF display, one LDP peer display and one MPLS forwarding display in that order. Open any of the three events to see which LDP discovery addresses and interfaces also appear in the other tables. A different interface and a missing address have distinct counts. A retry can make the comparison unavailable while leaving the individual tables usable. No printed peer total establishes completeness.
 
 [Named CEF](recorded-scoped-cef.md) additionally requires one earlier matching inventory, ordinary route table and named route table. Each accepted display carries the linked event numbers and table digests. A route pointing to another scope does not establish packet delivery. The private name is suppressed in the default report.
 

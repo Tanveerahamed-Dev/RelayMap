@@ -165,7 +165,12 @@ def filtered_reference(family, name):
 def classify(family, name, *, legacy=False):
     profiles, rows, exact = _indexes()
     profile = profiles.get(family)
-    if not profile or not isinstance(name, str) or not 0 < len(name) <= 1024:
+    if (
+        type(legacy) is not bool
+        or not profile
+        or not isinstance(name, str)
+        or not 0 < len(name) <= 1024
+    ):
         return "unknown", None, ()
     digest = hashlib.sha256(name.encode("utf-8")).hexdigest()
     positions = rows[family].get(digest, ())
