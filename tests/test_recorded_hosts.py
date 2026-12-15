@@ -197,6 +197,15 @@ class RecordedHostTests(unittest.TestCase):
         ):
             self.reject([*DNS, DNS_A, last])
 
+    def test_repeated_owner_preserves_distinct_data_without_conflicting_ttls(self):
+        other = DNS_A.replace("192.0.2.7", "192.0.2.8")
+        rows, _ = self.check([*DNS, DNS_A, other])
+        self.assertEqual([v["data"] for v in rows[1:]], ["192.0.2.7", "192.0.2.8"])
+        self.reject([*DNS, DNS_A, other.replace("3600", "3601")])
+        self.reject(
+            [*DNS, DNS_A, other.replace("edge.", "EDGE.").replace("3600", "42")]
+        )
+
     def test_truncated_or_contradictory_headers_are_held(self):
         for lines in (CLASSIC, SERVICE, DNS):
             for i, line in enumerate(lines):
@@ -210,6 +219,8 @@ class RecordedHostTests(unittest.TestCase):
             [DOMAIN, SERVERS.replace(", ", ","), *DNS[2:]],
             [DOMAIN, SERVERS.replace("205", "204"), *DNS[2:]],
             ["Default domain is not", *DNS[1:]],
+            ["Default domain is NOt", *DNS[1:]],
+            ["Default domain is Set", *DNS[1:]],
             ["Default domain is .", *DNS[1:]],
             ["Default domain is bad..example", *DNS[1:]],
             [*CLASSIC[:-1], " " + CLASSIC[-1]],

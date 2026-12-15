@@ -91,7 +91,7 @@ def _resolver(header, classic):
     if name == "not set":
         state = "resolver_domain_unset"
     else:
-        _need(name not in ("not", "set"), "invalid_value")
+        _need(name.casefold() not in ("not", "set"), "invalid_value")
         _label(name)
         row["default_domain"] = name
         state = "resolver_settings"
@@ -158,6 +158,7 @@ def _classic_rows(lines):
 
 def _record_rows(lines):
     rows, notes, seen = [], [], set()
+    ttl_by_key = {}
     for line in lines:
         parts = line.split()
         _need(len(parts) == 5)
@@ -175,7 +176,9 @@ def _record_rows(lines):
             _need(name.casefold().endswith(suffix))
             _address(".".join(reversed(name[: -len(suffix)].split("."))))
             _label(data)
-        identity = (name.casefold(), cls, kind, data.casefold())
+        key = (name.casefold(), cls, kind)
+        _need(ttl_by_key.setdefault(key, ttl) == ttl, "ambiguous_host_display")
+        identity = (*key, data.casefold())
         _need(identity not in seen, "ambiguous_host_display")
         seen.add(identity)
         row = dict.fromkeys(COLUMNS, "")
