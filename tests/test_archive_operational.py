@@ -144,12 +144,28 @@ class Status(Local):
         for f in self.report.iterdir():
             self.assertNotIn(mentions[0].encode(), f.read_bytes())
         out = self.base / "private-udld"
-        archive_bundle.table(
-            self.report, self.source, out, device=2, event=3, expected=self.pin
-        )
+
+        def export(*, verify):
+            return archive_bundle.table(
+                self.report,
+                self.source,
+                out,
+                device=2,
+                event=3,
+                expected=self.pin,
+                verify_output=verify,
+            )
+
+        original_export = export(verify=False)
+        self.assertEqual(export(verify=True), original_export)
         selected = decode((out / "table.json").read_bytes())
         self.assertEqual(selected["subblock_mentions"], mentions)
         self.assertEqual(selected["rows"], rows)
+        altered = encoded({**selected, "subblock_mentions": mentions[::-1]})
+        (out / "table.json").write_bytes(altered)
+        (out / "table.sha256").write_text(sha(altered) + "\n", encoding="ascii")
+        with self.assertRaisesRegex(ValueError, "differs from source evidence"):
+            export(verify=True)
         old = {"events": [good]}
         changed = {
             "events": [

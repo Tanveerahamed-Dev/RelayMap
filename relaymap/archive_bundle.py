@@ -737,12 +737,13 @@ def table(
     document = selected[0]
     account = next(data for data in model["sources"] if data["role"] == role)
     owner = account["devices"][device - 1]
-    check = owner.get("ldp_check")
-    if check and event in (check["cef_event"], check["ldp_event"], check["mpls_event"]):
-        document["ldp_check"] = check
-    linkage = owner.get("tree_check")
-    if linkage and event in (linkage["detail_event"], linkage["summary_event"]):
-        document["tree_check"] = linkage
+    for key, positions in (
+        ("ldp_check", ("cef_event", "ldp_event", "mpls_event")),
+        ("tree_check", ("detail_event", "summary_event")),
+    ):
+        linkage = owner.get(key)
+        if linkage and any(linkage[role_event] == event for role_event in positions):
+            document[key] = linkage
     document["review_sha256"] = receipt["sha256"]
     result = encoded(document)
     ensure(len(result) <= MAX_OUTPUT, "selected table is too large")

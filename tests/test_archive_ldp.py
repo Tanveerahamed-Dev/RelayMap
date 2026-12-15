@@ -55,8 +55,13 @@ class LdpFrames(Local):
         for f in self.report.iterdir():
             self.assertNotIn(b"198.51.100.10", f.read_bytes())
         out = self.base / "private-peers"
-        archive_bundle.table(
-            self.report, self.source, out, device=2, event=1, expected=self.pin
+        options = {"device": 2, "event": 1, "expected": self.pin}
+        first = archive_bundle.table(self.report, self.source, out, **options)
+        self.assertEqual(
+            archive_bundle.table(
+                self.report, self.source, out, verify_output=True, **options
+            ),
+            first,
         )
         table = decode((out / "table.json").read_bytes())
         self.assertEqual(table["rows"], recorded_ldp.parse(body(peer())))
