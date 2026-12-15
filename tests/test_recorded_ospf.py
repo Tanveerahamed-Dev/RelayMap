@@ -132,6 +132,9 @@ class InterfaceDetails(unittest.TestCase):
         )
         for newline in (b"\r\n", b"\r\r\n"):
             self.assertEqual(ospf.parse(source.replace(b"\n", newline)), data)
+        for newline in (b"\r", b"\r\r\r\n", b"\r\r\r\r\n"):
+            with self.assertRaisesRegex(ValueError, "unsupported_control"):
+                ospf.parse(source.replace(b"\n", newline))
         altered = deepcopy(data)
         altered[0]["cost"] = "51"
         with self.assertRaisesRegex(ValueError, "recorded_cell_mismatch"):

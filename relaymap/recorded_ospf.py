@@ -321,7 +321,9 @@ def _read(body):
     if PAGER.search(body):
         raise ValueError("pager")
     try:
-        source = body.decode("utf8").replace("\r\r\n", "\n").replace("\r\n", "\n")
+        # Consume at most one approved line ending. A second replacement
+        # would accidentally erase an additional carriage return.
+        source = re.sub(r"\r{1,2}\n", "\n", body.decode("utf8"))
     except UnicodeError:
         raise ValueError("invalid_encoding") from None
     if _REJECTION.search(source):
