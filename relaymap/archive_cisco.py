@@ -12,6 +12,7 @@ from functools import partial
 from . import (
     recorded_bgp,
     recorded_hosts,
+    recorded_legacy_vrf,
     recorded_mpls,
     recorded_mroute,
     recorded_multicast,
@@ -21,7 +22,7 @@ from . import (
     recorded_tables,
     recorded_tree,
 )
-from .archive_reader import ensure
+from .archive_reader import ensure, sha
 from .catalog import PAGER
 
 FORM = "recorded_table"
@@ -50,6 +51,22 @@ def _selection(source, dataset, references, templates=()):
 
 
 _READERS = {
+    recorded_legacy_vrf.DATASET: Reader(
+        recorded_legacy_vrf.identify,
+        recorded_legacy_vrf.parse,
+        recorded_legacy_vrf.annotations,
+        recorded_legacy_vrf.COLUMNS,
+        (
+            (
+                "Cisco VRF display",
+                "https://www.cisco.com/c/en/us/td/docs/ios-xml/ios/mp_l3_vpns/configuration/15-s/mp-l3-vpns-15-s-book.pdf#page=141",
+            ),
+            (
+                "Cisco Genie VRF fields",
+                "https://github.com/CiscoTestAutomation/genieparser/blob/909afaccc19c9bcfd02de49d6fafd2e831a9631f/src/genie/libs/parser/iosxe/show_vrf.py#L23-L78",
+            ),
+        ),
+    ),
     recorded_snooping.DATASET: Reader(
         recorded_snooping.identify,
         recorded_snooping.parse,
@@ -263,10 +280,15 @@ _READERS = {
 }
 
 
-def identify(family, name):
+def identify(family, name, *, legacy=False):
     if family not in ("cisco@ios", "cisco@ios-xe") or not isinstance(name, str):
         return None
     if not 0 < len(name) <= 1024 or not name.isascii():
+        return None
+    if legacy is not True and (
+        recorded_legacy_vrf.abbreviated(family, name)
+        or sha(name.encode("ascii")) in (recorded_bgp._LEGACY, recorded_mpls._LEGACY)
+    ):
         return None
     matches = [key for key, reader in _READERS.items() if reader.identify(family, name)]
     # A new, conflicting binding must not silently inherit another role.

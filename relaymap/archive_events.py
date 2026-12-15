@@ -240,7 +240,7 @@ def _legacy_event(prior, marker, raw, end, last, family, profile):
         name = literal.decode("ascii").rstrip(" ")
     except UnicodeError:
         name = ""
-    match, key, positions = classify(family, name)
+    match, key, positions = classify(family, name, legacy=True)
     frame = body = error = None
     if not marker or marker[1] != prompt:
         error = "unconfirmed_boundary"

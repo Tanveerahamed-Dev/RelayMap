@@ -9,6 +9,7 @@ import re
 from . import (
     ios_health,
     recorded_cef,
+    recorded_legacy_vrf,
     recorded_mpls,
     recorded_multicast,
     recorded_outcomes,
@@ -20,11 +21,16 @@ from . import (
 from .archive_reader import ensure
 
 
-def scope_for(family, name):
-    """Return only an explicitly supported recorded scope. Never build a request."""
-    return recorded_vrf.identify(family, name) or recorded_scoped_cef.identify(
+def scope_for(family, name, *, legacy=False):
+    """Recognize complete spellings without constructing a request."""
+    standard = recorded_vrf.identify(family, name) or recorded_scoped_cef.identify(
         family, name
     )
+    if standard is not None:
+        return standard
+    if legacy is True:
+        return recorded_legacy_vrf.scoped(family, name)
+    return None
 
 
 def _retain(receipts, new):
@@ -38,7 +44,10 @@ class Earlier:
     def __init__(self, device):
         self.family = device["family"]
         self.profile = device["profile"]
+        self.legacy = device.get("format") == "legacy"
         self.inventory = []
+        self.compact = []
+        self.short_routes = {}
         self.routes = []
         self.named = {}
         self.cef = []
@@ -46,23 +55,40 @@ class Earlier:
         self.trees = {}
 
     def scoped(self, capture, event):
-        selection = scope_for(self.family, capture.name)
+        selection = scope_for(self.family, capture.name, legacy=self.legacy)
         ensure(
             selection and selection.dataset == capture.dataset, "invalid recorded scope"
         )
-        if selection.dataset == recorded_scoped_cef.DATASET:
-            return recorded_scoped_cef.validate(
+        short = self.legacy and bool(
+            recorded_legacy_vrf.scoped(self.family, capture.name)
+        )
+        cef = selection.dataset == recorded_scoped_cef.DATASET
+        compact = short or (self.legacy and cef)
+        if compact:
+            ensure(capture.frame == "paired_markers", "unconfirmed_boundary")
+        inventory = tuple(self.compact if compact else self.inventory)
+        if cef:
+            tables = self.short_routes if compact else self.named
+            result = recorded_scoped_cef.validate(
                 self.profile,
                 selection,
                 capture.body,
                 event,
-                tuple(self.inventory),
-                tuple(self.named.get(selection.scope_key, ())),
+                inventory,
+                tuple(tables.get(selection.scope_key, ())),
                 tuple(self.routes),
             )
-        return recorded_vrf.validate(
-            self.profile, selection, capture.body, tuple(self.inventory)
-        )
+        elif short:
+            result = recorded_legacy_vrf.validate(
+                self.profile, selection, capture.body, event, inventory
+            )
+        else:
+            result = recorded_vrf.validate(
+                self.profile, selection, capture.body, inventory
+            )
+        rows, proof, error = result
+        proof["inventory_kind"] = "compact" if compact else "detail"
+        return rows, proof, error
 
     def recover(self, capture, record, reason):
         if (
@@ -112,7 +138,13 @@ class Earlier:
                 (record, rows) if good and dataset not in self.trees else None
             )
             return
-        if dataset not in ("vrfs", "routes", "cef_detail", recorded_multicast.PEERS):
+        if dataset not in (
+            "vrfs",
+            recorded_legacy_vrf.DATASET,
+            "routes",
+            "cef_detail",
+            recorded_multicast.PEERS,
+        ):
             return
         scoped = capture.match == "scoped_recording"
         receipt = None
@@ -122,7 +154,13 @@ class Earlier:
                 "rows": rows,
                 "rows_sha256": record["rows_sha256"],
             }
-        if dataset == "vrfs":
+        if dataset == recorded_legacy_vrf.DATASET:
+            self.short_routes.clear()
+            if good:
+                _retain(self.compact, receipt)
+            else:
+                self.compact.clear()
+        elif dataset == "vrfs":
             self.named.clear()
             if good:
                 _retain(self.inventory, receipt)
@@ -133,13 +171,17 @@ class Earlier:
         elif dataset == "routes" and scoped:
             # Resolve the name again even on missing echoes and failed delivery.
             # A failed attempt invalidates only prior evidence in that scope.
-            key = scope_for(self.family, capture.name).scope_key
+            short = self.legacy and recorded_legacy_vrf.scoped(
+                self.family, capture.name
+            )
+            tables = self.short_routes if short else self.named
+            key = scope_for(self.family, capture.name, legacy=self.legacy).scope_key
             if good:
                 ensure(key == record["scope"]["scope_key"], "invalid recorded scope")
                 receipt["scope"] = record["scope"]
-                _retain(self.named.setdefault(key, []), receipt)
+                _retain(tables.setdefault(key, []), receipt)
             else:
-                self.named.pop(key, None)
+                tables.pop(key, None)
         elif dataset == "routes":
             if good:
                 _retain(self.routes, receipt)

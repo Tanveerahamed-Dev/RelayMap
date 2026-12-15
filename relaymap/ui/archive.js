@@ -249,7 +249,7 @@ function eventPanel(d,r,source=selected){
      const q=r.scope;
      const vrfs=d.events.find(t=>t.event===q.inventory_event&&t.rows_sha256===q.inventory_sha256);
      b.append(el('h3','Scope evidence'),properties([
-       ['Basis',stateLabel(q.basis)],['Earlier VRF inventory',vrfs?button('Event '+q.inventory_event,()=>eventPanel(d,vrfs,source)):'Unconfirmed'],
+       ['Basis',stateLabel(q.basis)],['Inventory layout',words(q.inventory_kind)],['Earlier VRF inventory',vrfs?button('Event '+q.inventory_event,()=>eventPanel(d,vrfs,source)):'Unconfirmed'],
        ['Inventory row',fmt(q.inventory_row)],['Linked rows',fmt(q.linked_rows)],['Abbreviated interfaces',fmt(q.abbreviation_rows)]]));
      if(q.basis==='interface_membership')b.append(el('p','ARP scope was inferred from the earlier interface membership. The display does not name the VRF.','note warn'));
      if(q.basis==='named_cef_and_route_paths'){

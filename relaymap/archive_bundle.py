@@ -127,6 +127,7 @@ def _event_rows(model):
         "adjacent_paths",
         "prior_paths",
         "scope_basis",
+        "inventory_kind",
         "scope_key",
         "inventory_event",
         "inventory_row",
@@ -163,6 +164,7 @@ def _event_rows(model):
                         r.get("scope", {}).get(k)
                         for k in (
                             "basis",
+                            "inventory_kind",
                             "scope_key",
                             "inventory_event",
                             "inventory_row",

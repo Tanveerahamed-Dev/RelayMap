@@ -160,7 +160,7 @@ def filtered_reference(family, name):
     return None
 
 
-def classify(family, name):
+def classify(family, name, *, legacy=False):
     profiles, rows, exact = _indexes()
     profile = profiles.get(family)
     if not profile or not isinstance(name, str) or not 0 < len(name) <= 1024:
@@ -175,13 +175,13 @@ def classify(family, name):
             return "recorded", dataset, positions
     if profile == ios_health.PROFILE:
         binding = recorded_ios.classify(family, name)
-        if binding:
+        if binding and (binding[1] != recorded_ios.ALIAS or legacy is True):
             dataset, form = binding
             return form, dataset, positions
-        scope = scope_for(family, name)
+        scope = scope_for(family, name, legacy=legacy)
         if scope:
             return "scoped_recording", scope.dataset, positions
-        dataset = archive_cisco.identify(family, name)
+        dataset = archive_cisco.identify(family, name, legacy=legacy)
         if dataset:
             return archive_cisco.FORM, dataset, positions
         if not positions and filtered_reference(family, name):
