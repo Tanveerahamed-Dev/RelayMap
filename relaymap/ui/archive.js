@@ -306,6 +306,10 @@ function eventPanel(d,r,source=selected){
  }
  b.append(references);
  if(r.status!=='parsed')b.append(el('p',reasons[r.status]||'The original evidence does not support an accepted table. Review the raw input privately.','note warn'));
+ if(r.message_totals){
+   b.append(el('h3','BGP message totals'),properties(Object.entries(r.message_totals).map(([k,v])=>[words(k),fmt(v)])));
+   if(r.message_totals.unreconciled)b.append(el('p','Some printed totals exceed the listed categories. The saved peer rows exclude the statistics panel.','note warn'));
+ }
  if(r.context)b.append(el('h3','Evidence roles'),properties(Object.entries(r.context).map(([k,v])=>[words(k),fmt(v)])));
  if(r.port_counts?.length)b.append(el('h3','Port totals by type'),el('p','These source rows are aggregate counts and are excluded from individual hardware components.'),sheet(['Row','Type','Ports'],r.port_counts,v=>[v.row,v.type,fmt(v.count)]));
  if(r.overlap){

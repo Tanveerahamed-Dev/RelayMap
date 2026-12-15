@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from functools import partial
 
 from . import (
+    recorded_bgp,
     recorded_hosts,
     recorded_mroute,
     recorded_multicast,
@@ -47,6 +48,22 @@ def _selection(source, dataset, references, templates=()):
 
 
 _READERS = {
+    recorded_bgp.DATASET: Reader(
+        recorded_bgp.identify,
+        recorded_bgp.parse,
+        recorded_bgp.annotations,
+        recorded_bgp.COLUMNS,
+        (
+            (
+                "Cisco BGP reference",
+                "https://www.cisco.com/c/en/us/td/docs/ios/iproute_bgp/command/reference/irg_book/irg_bgp4.html",
+            ),
+            (
+                "Cisco Genie fields",
+                "https://github.com/CiscoTestAutomation/genieparser/blob/909afaccc19c9bcfd02de49d6fafd2e831a9631f/src/genie/libs/parser/iosxe/show_bgp.py#L2870-L2935",
+            ),
+        ),
+    ),
     recorded_tree.DATASET: Reader(
         recorded_tree.identify,
         recorded_tree.parse,

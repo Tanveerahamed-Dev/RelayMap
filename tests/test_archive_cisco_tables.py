@@ -309,6 +309,34 @@ class SavedOnly(Local):
             data = decode((dest / "table.json").read_bytes())
             self.assertEqual(data["tree_check"], current[1]["tree_check"])
 
+    def test_peer_statistics_are_independent_of_the_peer_fields(self):
+        from relaymap import recorded_bgp
+        from tests.test_recorded_bgp import ACTIVE
+        from tests.test_recorded_bgp import body as bgp_body
+
+        marker = " " * 13
+        self.enterContext(patch.object(recorded_bgp, "_MAPPED", sha(marker.encode())))
+        original = bgp_body(ACTIVE)
+        unknown = original.replace(b"7          6", b"9          6")
+
+        def reading(data):
+            self.change_log(1, lambda lines: put(lines[0], marker, data))
+            return self.review()["devices"][1]
+
+        before = reading(original)
+        after = reading(unknown)
+        self.assertEqual(before["events"][0]["message_totals"], {"balanced": 1})
+        self.assertEqual(after["events"][0]["message_totals"], {"unreconciled": 1})
+        self.assertEqual(
+            before["events"][0]["rows_sha256"], after["events"][0]["rows_sha256"]
+        )
+        delta = archive_review._compare_results(before, after)
+        self.assertEqual(
+            [e["state"] for e in delta if e["dataset"] == "bgp_peer_detail"],
+            ["context_changed"],
+        )
+        self.assertNotIn("bgp_peer_detail", profile_commands(IOS))
+
     def test_later_failed_inventory_disqualifies_earlier_membership(self):
         padding = " " * 8
         self.enterContext(patch.object(recorded_vrf, "_SUFFIX", sha(padding.encode())))

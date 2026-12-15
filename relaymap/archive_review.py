@@ -14,6 +14,7 @@ from . import (
     ios_gateway,
     ios_health,
     ios_ip,
+    recorded_bgp,
     recorded_cef,
     recorded_ios,
     recorded_multicast,
@@ -402,6 +403,10 @@ def _process(item, captures, tables, indexes, handler, stop):
                 )
                 label = "address_mode" if feature == "ipv4_context" else "state"
                 record["context"] = dict(Counter(v[label] for v in details))
+                if capture.dataset == recorded_bgp.DATASET:
+                    record["message_totals"] = dict(
+                        Counter(v["statistics"] for v in details)
+                    )
             record["multiset_sha256"] = sha(
                 encoded(sorted(sha(encoded(row)) for row in rows))
             )
