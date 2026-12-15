@@ -13,7 +13,8 @@ from .inventory import PAGING
 # on an image where the base of the expression resembles a version request.
 _PROBE = "620877bca7a63aff3bd949361d5c64f18a6cb620c7a73382ccd4aca3d5b7554c"
 _IOS = ("cisco@ios", "cisco@ios-xe")
-_CTRL = re.compile(rb"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+_CTRL = re.compile(rb"[\x00-\x08\x0b-\x1f\x7f]")
+_UNSUPPORTED = re.compile(r"[\x80-\x9f\u2028\u2029]")
 ROLES = (
     "reported_error",
     "delivery_unknown",
@@ -37,13 +38,18 @@ def screen(family, profile, name, error, body):
         return "session_setup"
     if family in _IOS and sha(name.encode("utf-8")) == _PROBE:
         return "capability_probe"
-    if not body.strip(b" \t\r\n"):
+    # Consume known line endings once. A second replacement could collapse
+    # an additional bare carriage return into a valid-looking boundary.
+    body = re.sub(rb"\r{1,2}\n", b"\n", body)
+    if not body.strip(b" \t\n"):
         return "blank"
     if _CTRL.search(body) or PAGER.search(body):
         return "terminal_control"
     try:
         text = body.decode("utf-8")
     except UnicodeError:
+        return "terminal_control"
+    if _UNSUPPORTED.search(text):
         return "terminal_control"
     if _REJECTION.search(text):
         return "diagnostic_marker"
