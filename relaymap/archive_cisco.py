@@ -9,7 +9,13 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
 
-from . import recorded_ospf, recorded_stp, recorded_tables
+from . import (
+    recorded_mroute,
+    recorded_multicast,
+    recorded_ospf,
+    recorded_stp,
+    recorded_tables,
+)
 from .archive_reader import ensure
 from .catalog import PAGER
 
@@ -39,6 +45,65 @@ def _selection(source, dataset, references, templates=()):
 
 
 _READERS = {
+    recorded_mroute.DATASET: Reader(
+        recorded_mroute.identify,
+        recorded_mroute.parse,
+        recorded_mroute.annotations,
+        recorded_mroute.COLUMNS,
+        (
+            (
+                "Cisco multicast monitoring",
+                "https://www.cisco.com/en/US/docs/ios/ipmulti/configuration/guide/imc_monitor_maint.html",
+            ),
+            (
+                "Cisco interface states",
+                "https://www.cisco.com/c/en/us/td/docs/ios-xml/ios/ipmulti_pim/configuration/xe-16-6/imc-pim-xe-16-6-book/imc-verify.pdf#page=9",
+            ),
+        ),
+        (recorded_mroute.TEMPLATE,),
+    ),
+    recorded_multicast.PEERS: _selection(
+        recorded_multicast,
+        recorded_multicast.PEERS,
+        (
+            (
+                "Cisco Genie peers",
+                "https://github.com/CiscoTestAutomation/genieparser/blob/909afaccc19c9bcfd02de49d6fafd2e831a9631f/src/genie/libs/parser/iosxe/show_pim.py#L1748-L1862",
+            ),
+            (
+                "IOS reference",
+                "https://github.com/CiscoTestAutomation/genieparser/blob/909afaccc19c9bcfd02de49d6fafd2e831a9631f/src/genie/libs/parser/ios/show_pim.py#L49-L90",
+            ),
+        ),
+    ),
+    recorded_multicast.INTERFACES: _selection(
+        recorded_multicast,
+        recorded_multicast.INTERFACES,
+        (
+            (
+                "Cisco PIM reference",
+                "https://www.cisco.com/en/US/docs/ios-xml/ios/ipmulti/command/imc-xe-3se-3850-cr-book.pdf#page=168",
+            ),
+            (
+                "Cisco Genie interfaces",
+                "https://github.com/CiscoTestAutomation/genieparser/blob/909afaccc19c9bcfd02de49d6fafd2e831a9631f/src/genie/libs/parser/iosxe/show_pim.py#L528-L580",
+            ),
+        ),
+    ),
+    recorded_multicast.GROUPS: _selection(
+        recorded_multicast,
+        recorded_multicast.GROUPS,
+        (
+            (
+                "Cisco IGMP reference",
+                "https://www.cisco.com/en/US/docs/ios-xml/ios/ipmulti/command/imc-xe-3se-3850-cr-book.pdf#page=125",
+            ),
+            (
+                "Cisco Genie groups and sources",
+                "https://github.com/CiscoTestAutomation/genieparser/blob/909afaccc19c9bcfd02de49d6fafd2e831a9631f/src/genie/libs/parser/iosxe/show_igmp.py#L430-L596",
+            ),
+        ),
+    ),
     recorded_ospf.DATASET: Reader(
         recorded_ospf.identify,
         recorded_ospf.parse,

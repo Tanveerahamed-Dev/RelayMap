@@ -184,7 +184,7 @@ def _ntp(lines):
 def _read(dataset, text):
     _need(isinstance(dataset, str) and dataset in COMMANDS, "unsupported_dataset")
     _need(isinstance(text, str) and text.strip(), "empty_output")
-    text = text.replace("\r\r\n", "\n").replace("\r\n", "\n")
+    text = re.sub(r"\r{1,2}\n", "\n", text)
     _need(not re.search(r"[^\x20-\x7e\t\n]", text), "unsupported_control")
     lines = []
     for line in text.split("\n"):

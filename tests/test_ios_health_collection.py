@@ -74,6 +74,17 @@ class Local(unittest.TestCase):
             with self.assertRaises(ValueError):
                 device(**forbidden)
 
+    def test_line_endings_are_consumed_once(self):
+        for key, body in inputs().items():
+            ordinary = parse(ios_health.PROFILE, key, body)
+            for valid in (b"\r\n", b"\r\r\n"):
+                self.assertEqual(
+                    parse(ios_health.PROFILE, key, body.replace(b"\n", valid)), ordinary
+                )
+            for invalid in (b"\r", b"\r\r\r\n", b"\r\r\r\r\n"):
+                with self.assertRaisesRegex(ValueError, "unsupported_control"):
+                    parse(ios_health.PROFILE, key, body.replace(b"\n", invalid))
+
     def test_raw_and_paged_context(self):
         path, result = self.snapshot("capture")
         rows = result["devices"][0]["results"]

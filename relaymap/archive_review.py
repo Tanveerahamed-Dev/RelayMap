@@ -15,6 +15,8 @@ from . import (
     ios_health,
     ios_ip,
     recorded_ios,
+    recorded_multicast,
+    recorded_outcomes,
     recorded_vrf,
 )
 from .archive_match import OFFLINE, filtered_reference, identify
@@ -175,6 +177,9 @@ def _parsed(profile, event):
 def annotations(profile, capture, rows):
     if capture.match == archive_cisco.FORM:
         return archive_cisco.annotations(capture.dataset, capture.body, rows)
+    if not rows and capture.dataset == "snooping" and profile == ios_health.PROFILE:
+        ensure(recorded_outcomes.zero_bindings(capture.body), "unconfirmed_empty")
+        return "empty_summary", {"state": "explicit_zero", "bindings": 0}
     if profile == ios_health.PROFILE and capture.dataset in ios_health.COMMANDS:
         return "health_context", ios_health.annotations(
             capture.dataset, capture.body.decode("utf-8"), rows
@@ -211,9 +216,11 @@ def _process(item, captures, tables, indexes, handler, stop):
     # This list is local to one attributed log. Only earlier, accepted tables
     # can establish VRF membership. Two candidates are already ambiguous.
     prior = []
+    previous_peers = None
     for i, capture in enumerate(captures, 1):
         if stop and i % 8 == 1:
             stop()
+        peers, previous_peers = previous_peers, None
         tally[capture.match] += 1
         if capture.error == "reported_error":
             tally["reported_errors"] += 1
@@ -257,7 +264,11 @@ def _process(item, captures, tables, indexes, handler, stop):
             ensure(capture.body is not None, "no verified response body")
             record["body_sha256"] = sha(capture.body)
             record["body_bytes"] = len(capture.body)
-            if scoped:
+            # Never turn a residual terminal return into a valid row boundary
+            # by successively replacing several line-ending patterns.
+            if b"\r\r\r\n" in capture.body:
+                status = "unsupported_control"
+            elif scoped:
                 scope = recorded_vrf.identify(item["family"], capture.name)
                 ensure(
                     scope and scope.dataset == capture.dataset, "invalid recorded scope"
@@ -267,7 +278,32 @@ def _process(item, captures, tables, indexes, handler, stop):
                 )
             else:
                 rows, status = _parsed(item["profile"], capture)
-        if not status and not rows and capture.match != archive_cisco.FORM:
+                if status:
+                    fallback = recorded_outcomes.recover(
+                        item["profile"], capture, status
+                    )
+                    if fallback is not None:
+                        record["archive_recovery"] = status
+                        rows, status = fallback, None
+                if not status and capture.dataset == recorded_multicast.INTERFACES:
+                    try:
+                        record["peer_check"] = recorded_multicast.confirm_interfaces(
+                            capture.body, rows, i, peers
+                        )
+                    except ValueError as exc:
+                        rows = None
+                        reason = str(exc)
+                        status = (
+                            reason
+                            if re.fullmatch(r"pim_[a-z_]{1,55}", reason)
+                            else "pim_evidence_mismatch"
+                        )
+        if (
+            not status
+            and not rows
+            and capture.match != archive_cisco.FORM
+            and not (capture.dataset == "snooping" and "archive_recovery" in record)
+        ):
             status, rows = "unconfirmed_empty", None
         if status:
             if capture.dataset == "vrfs":
@@ -287,6 +323,12 @@ def _process(item, captures, tables, indexes, handler, stop):
                     if (group := port_summary(row))
                 ]
             record["rows_sha256"] = sha(encoded(rows))
+            if capture.dataset == recorded_multicast.PEERS:
+                previous_peers = {
+                    "event": i,
+                    "rows": rows,
+                    "rows_sha256": record["rows_sha256"],
+                }
             if capture.dataset == "vrfs" and len(prior) < 2:
                 prior.append(
                     {"event": i, "rows": rows, "rows_sha256": record["rows_sha256"]}
@@ -318,6 +360,7 @@ def _process(item, captures, tables, indexes, handler, stop):
             record["multiset_sha256"] = sha(
                 encoded(sorted(sha(encoded(row)) for row in rows))
             )
+            tally["archive_recovered"] += int("archive_recovery" in record)
             tally["parsed"] += 1
             tally["rows"] += len(rows)
             tally[capture.match + "_parsed"] += 1
@@ -348,6 +391,7 @@ def _process(item, captures, tables, indexes, handler, stop):
             "parsed",
             "rows",
             "verified_empty",
+            "archive_recovered",
             "exact_parsed",
             *(k + "_parsed" for k in OFFLINE),
         )

@@ -108,6 +108,7 @@ def _event_rows(model):
         "source_sha256",
         "body_sha256",
         "rows_sha256",
+        "archive_recovery",
     )
     yield (
         "input",
@@ -117,6 +118,7 @@ def _event_rows(model):
         *names,
         "explicit_zero",
         "zero_mode",
+        "pim_neighbor_event",
         "scope_basis",
         "scope_key",
         "inventory_event",
@@ -137,6 +139,7 @@ def _event_rows(model):
                     *(r.get(k) for k in names),
                     int("empty_summary" in r),
                     r.get("empty_summary", {}).get("mode"),
+                    r.get("peer_check", {}).get("neighbor_event"),
                     *(
                         r.get("scope", {}).get(k)
                         for k in (
@@ -337,6 +340,7 @@ def _summary(model):
                         "recorded_parsed",
                         "offline_parsed",
                         "verified_empty",
+                        "archive_recovered",
                         "exact_parsed",
                     )
                 },
@@ -360,6 +364,7 @@ def needs_review(model):
         if (
             s["with_rows"] != s["devices"]
             or s["events"] != s["exact_parsed"]
+            or s["archive_recovered"]
             or s["repeats"]
             or source["tasks"]["without_device"]
             or source["unreferenced_logs"]

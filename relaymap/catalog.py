@@ -351,7 +351,7 @@ def parse(platform: str, dataset: str, body: bytes) -> list[dict[str, object]]:
     if not isinstance(body, bytes) or not body.strip():
         raise ValueError("empty_output")
     try:
-        text = body.decode("utf-8").replace("\r\r\n", "\n").replace("\r\n", "\n")
+        text = re.sub(r"\r{1,2}\n", "\n", body.decode("utf-8"))
     except UnicodeError:
         raise ValueError("invalid_encoding") from None
     if PAGER.search(body):

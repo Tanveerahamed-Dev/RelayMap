@@ -5,6 +5,7 @@ This is a triage screen. A nonempty frame is never a successful parse.
 
 import re
 
+from . import recorded_outcomes
 from .archive_reader import sha
 from .catalog import _REJECTION, PAGER
 from .inventory import PAGING
@@ -24,6 +25,7 @@ ROLES = (
     "blank",
     "terminal_control",
     "diagnostic_marker",
+    "flow_export_disabled",
     "nonempty",
 )
 
@@ -53,4 +55,6 @@ def screen(family, profile, name, error, body):
         return "terminal_control"
     if _REJECTION.search(text):
         return "diagnostic_marker"
+    if recorded_outcomes.disabled_export(family, name, text):
+        return "flow_export_disabled"
     return "nonempty"

@@ -258,9 +258,21 @@ function eventPanel(d,r,source=selected){
    b.append(el('p','This reader applies only to the saved request. A filter or an abbreviation can affect the reply.','note warn'));
    if(reader.request&&reader.request!==r.request)b.append(proof('Related catalog entry',reader.request));
  }
+ if(r.archive_recovery){
+   b.append(el('p','An archive-only reader recovered this result after the standard reader reported “'+words(r.archive_recovery)+'”. It cannot supply a live job or restore an ordinary response file.','note'));
+ }
+ if(r.peer_check){
+   const q=r.peer_check;
+   const peers=d.events.find(t=>t.event===q.neighbor_event&&t.rows_sha256===q.neighbor_rows_sha256);
+   b.append(el('h3','PIM neighbor check'),properties([
+      ['Previous table',peers?button('Event '+q.neighbor_event,()=>eventPanel(d,peers,source)):'Unconfirmed'],
+      ['Neighbor rows',fmt(q.neighbor_rows)],['Checked interfaces',fmt(q.interface_rows)],
+      ['Remote designated routers matched',fmt(q.remote_dr_matches)]]),
+     el('p','Neighbor counts and remote designated routers agree. A complete interface with no visible peer could still be absent.','note'));
+ }
  if(r.empty_summary){
    b.append(el('p','This display reports an explicit zero total. No individual rows were created.','note'),
-     properties([['Printed mode',r.empty_summary.mode||'Unreported']]));
+     properties(r.empty_summary.bindings===0?[['Displayed bindings',0]]:[['Printed mode',r.empty_summary.mode||'Unreported']]));
  }
  const references=el('div',null,'btns');
  for(const ref of reader.references||[]){
@@ -586,6 +598,7 @@ function changesView(main,filters){
 const gapLabels={
  reported_error:'Recorded failure',delivery_unknown:'Delivery unknown',unconfirmed_frame:'Unconfirmed boundaries',
  session_setup:'Session setup',capability_probe:'Capability probe',blank:'Empty reply',
+ flow_export_disabled:'Main-cache flow export disabled',
  diagnostic_marker:'Diagnostic marker',terminal_control:'Terminal controls or encoding',nonempty:'Other nonempty replies'
 };
 function gapKeys(gaps){
@@ -595,6 +608,7 @@ function gapView(source){
  const s=source.summary;
  const p=panel('Why requests remain unmatched','Each attempt without a reader contributes to one group. Delivery and framing problems take precedence. A diagnostic marker can occur alongside data. Other nonempty replies still need a reader.');
  p.append(el('div',fmt(s.events-s.matched)+' unmatched events','leadNumber'),gapKeys(s.gaps));
+ if(s.archive_recovered)p.append(el('p',fmt(s.archive_recovered)+' results used archive-only recovery. They cannot restore a response file.','note'));
  if(s.verified_empty)p.append(el('p',fmt(s.verified_empty)+' accepted tables reported an explicit zero. These are counted separately from empty replies.','note'));
  return p;
 }

@@ -133,7 +133,12 @@ class JunosContract(unittest.TestCase):
 
     def test_native_bindings_are_opt_in_and_verified_offline(self):
         catalog = operation_sources.catalog()
-        native = catalog["native"]
+        self.assertEqual(len(catalog["native"]), 7)
+        self.assertEqual(
+            {r["dataset"] for r in catalog["native"] if r["profile"] == "cisco_ios"},
+            {"memory", "clock", "ntp"},
+        )
+        native = [row for row in catalog["native"] if row["profile"] == vc.PROFILE]
         self.assertEqual(len(native), 4)
         self.assertEqual(
             [r["matrix"][0]["rows"] for r in native],
