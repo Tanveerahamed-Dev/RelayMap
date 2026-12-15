@@ -8,6 +8,7 @@ import re
 
 from . import (
     ios_health,
+    recorded_advertised,
     recorded_bgp,
     recorded_bgp_summary,
     recorded_cef,
@@ -47,6 +48,7 @@ class Earlier:
         self.family = device["family"]
         self.profile = device["profile"]
         self.legacy = device.get("format") == "legacy"
+        self.structured = device.get("format") == "structured"
         self.inventory = []
         self.compact = []
         self.short_routes = {}
@@ -55,6 +57,8 @@ class Earlier:
         self.cef = []
         self.peers = None
         self.bgp = None
+        self.bgp_details = []
+        self.bgp_summary = None
         self.trees = {}
 
     def scoped(self, capture, event):
@@ -92,6 +96,28 @@ class Earlier:
         rows, proof, error = result
         proof["inventory_kind"] = "compact" if compact else "detail"
         return rows, proof, error
+
+    def advertised(self, capture, event):
+        if (
+            not self.structured
+            or self.profile != ios_health.PROFILE
+            or capture.dataset != recorded_advertised.DATASET
+            or capture.frame != "echo_prompt"
+        ):
+            return None, {}, "unconfirmed_boundary"
+        selection = recorded_advertised.identify(self.family, capture.name)
+        if not selection:
+            return None, {}, "bgp_advertised_unconfirmed"
+        if len(self.bgp_details) > 1:
+            return None, {}, "ambiguous_bgp_detail"
+        return recorded_advertised.qualify(
+            selection,
+            capture.body,
+            event,
+            self.bgp,
+            tuple(self.inventory),
+            self.bgp_summary,
+        )
 
     def recover(self, capture, record, reason):
         if (
@@ -154,6 +180,7 @@ class Earlier:
             "routes",
             "cef_detail",
             recorded_bgp.DATASET,
+            recorded_bgp_summary.DATASET,
             recorded_multicast.PEERS,
         ):
             return
@@ -180,7 +207,24 @@ class Earlier:
         elif dataset == recorded_multicast.PEERS:
             self.peers = receipt
         elif dataset == recorded_bgp.DATASET:
+            # The summary reader checks its immediate predecessor. A later
+            # advertisement also needs a unique pair in this device's log.
             self.bgp = receipt
+            self.bgp_summary = None
+            if good:
+                _retain(self.bgp_details, receipt)
+            else:
+                self.bgp_details.clear()
+        elif dataset == recorded_bgp_summary.DATASET:
+            self.bgp_summary = None
+            if good and len(self.bgp_details) == 1:
+                check = record.get("bgp_check", {})
+                if (
+                    record["event"] == self.bgp["event"] + 1
+                    and check.get("detail_event") == self.bgp["event"]
+                    and check.get("detail_rows_sha256") == self.bgp["rows_sha256"]
+                ):
+                    self.bgp_summary = receipt
         elif dataset == "routes" and scoped:
             # Resolve the name again even on missing echoes and failed delivery.
             # A failed attempt invalidates only prior evidence in that scope.

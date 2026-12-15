@@ -14,6 +14,7 @@ from . import (
     site_jobs,
     tree_scopes,
 )
+from .archive_match import PRIVATE_REQUESTS
 from .archive_reader import decode, encoded, ensure, read_file, sha
 from .catalog import COMMANDS
 from .gap_plan import _preserve_names
@@ -91,7 +92,7 @@ def _reduce(devices, items, mode):
         by_key = defaultdict(list)
         if source:
             for event in source["events"]:
-                if event["match"] not in ("scoped_recording", archive_cisco.FORM):
+                if event["match"] not in (*PRIVATE_REQUESTS, archive_cisco.FORM):
                     by_key[event["dataset"]].append(event)
         decisions = []
         for key in device.datasets:

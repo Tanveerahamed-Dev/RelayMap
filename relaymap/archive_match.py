@@ -5,19 +5,21 @@ import re
 from collections import defaultdict
 from functools import lru_cache
 
-from . import archive_cisco, ios_health, recorded_ios, recorded_vrf
+from . import archive_cisco, ios_health, recorded_advertised, recorded_ios, recorded_vrf
 from .archive_prior import scope_for
 from .catalog import COMMANDS, profile_commands
 from .operation_sources import catalog
 
 # Complete, distinct saved request fingerprints. The values contain neither
 # executable command strings nor any device configuration. See docs/archives.md.
+PEER = "peer_recording"
+PRIVATE_REQUESTS = ("scoped_recording", PEER)
 OFFLINE = (
     "recorded",
     recorded_ios.ALIAS,
     recorded_ios.SOURCE,
     archive_cisco.FORM,
-    "scoped_recording",
+    *PRIVATE_REQUESTS,
 )
 
 _RECORDED = {
@@ -178,6 +180,8 @@ def classify(family, name, *, legacy=False):
         if binding and (binding[1] != recorded_ios.ALIAS or legacy is True):
             dataset, form = binding
             return form, dataset, positions
+        if legacy is False and recorded_advertised.identify(family, name):
+            return PEER, recorded_advertised.DATASET, positions
         scope = scope_for(family, name, legacy=legacy)
         if scope:
             return "scoped_recording", scope.dataset, positions

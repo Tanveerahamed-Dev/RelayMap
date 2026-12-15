@@ -43,7 +43,7 @@ const reasons={
  no_readers:'No observed request matches an enabled reader.',
  invalid_log:'The log could not be validated as one unambiguous source.',
 };
-const stateLabel=s=>({api_record:'API record',same_rows:'Same rows',rows_differ:'Rows differ',later_only:'Later only',earlier_only:'Earlier only',recorded:'Recorded form',exact:'Exact',observed_alias:'Saved abbreviation',source_variant:'Saved variant',scoped_recording:'Named VRF',recorded_table:'Offline only',filtered:'Filtered base',same_keys:'Same keys',unconfirmed_interface_vrf:'VRF uncertain',interface_layout_unconfirmed:'Layout uncertain'}[s]||words(s));
+const stateLabel=s=>({api_record:'API record',same_rows:'Same rows',rows_differ:'Rows differ',later_only:'Later only',earlier_only:'Earlier only',recorded:'Recorded form',exact:'Exact',observed_alias:'Saved abbreviation',source_variant:'Saved variant',scoped_recording:'Named VRF',peer_recording:'BGP advertisement',recorded_table:'Offline only',filtered:'Filtered base',same_keys:'Same keys',unconfirmed_interface_vrf:'VRF uncertain',interface_layout_unconfirmed:'Layout uncertain'}[s]||words(s));
 let selected=latest, view='overview';
 function el(tag,value,style){
  const n=document.createElement(tag);
@@ -67,7 +67,7 @@ function button(title,fn,style='link'){
 function badge(value,style){
  const color=style||(['parsed','tracked','paired','same_rows','same_keys','shared','now_readable'].includes(value)?'good':
   ['exact','api_record','earlier','current','order_only','present'].includes(value)?'blue':
-  ['recorded','observed_alias','source_variant','scoped_recording','recorded_table','filtered','legacy','unknown','multiple_attempts','different','rows_differ','context_changed','later_only'].includes(value)?'warn':
+  ['recorded','observed_alias','source_variant','scoped_recording','peer_recording','recorded_table','filtered','legacy','unknown','multiple_attempts','different','rows_differ','context_changed','later_only'].includes(value)?'warn':
   ['task_conflict','no_longer_readable','invalid_log','reported_error','ambiguous_command_identity','earlier_only'].includes(value)?'bad':'');
  return el('span',stateLabel(value),'chip '+color);
 }
@@ -286,6 +286,25 @@ function eventPanel(d,r,source=selected){
      }
      if(q.scope_key)b.append(proof('Recorded scope SHA-256',q.scope_key));
    }
+ } else if(r.match==='peer_recording'){
+   b.append(el('p','This saved request names a BGP peer. Its address and any VRF name stay private.','note'));
+   if(r.peer_advertisement){
+     const q=r.peer_advertisement;
+     const earlier=(pos,hash)=>{
+       const t=d.events.find(x=>x.event===pos&&x.event<r.event&&x.rows_sha256===hash);
+       return t?button('Event '+pos,()=>eventPanel(d,t,source)):'Unconfirmed';
+     };
+     const rows=[
+       ['Earlier peer detail',earlier(q.detail_event,q.detail_rows_sha256)],
+       ['Peer row',fmt(q.detail_row)+' of '+fmt(q.detail_rows)],
+       ['Linked summary',earlier(q.summary_event,q.summary_rows_sha256)],
+       ['Printed advertised prefixes',fmt(q.printed_prefixes)]
+     ];
+     if(q.named_scope)rows.push(['Earlier VRF inventory',earlier(q.inventory_event,q.inventory_sha256)],
+       ['Inventory row',fmt(q.inventory_row)],['Route distinguisher',q.rd_confirmed?'Matched to inventory':'Absent on the empty display']);
+     b.append(el('h3','Advertisement evidence'),properties(rows),
+       el('p','The advertised total comes from this reply. The peer summary describes received prefixes. This evidence cannot establish acceptance or installation by the other router.','note'));
+   }
  } else if(r.match!=='exact'){
    b.append(el('p','This reader applies only to the saved request. A filter or an abbreviation can affect the reply.','note warn'));
    if(reader.request&&reader.request!==r.request)b.append(proof('Related catalog entry',reader.request));
@@ -343,7 +362,7 @@ function eventPanel(d,r,source=selected){
  }
  if(r.empty_summary){
    b.append(el('p','This display reports an explicit zero total. No individual rows were created.','note'),
-     properties(r.empty_summary.bindings===0?[['Displayed bindings',0]]:[['Printed mode',r.empty_summary.mode||'Unreported']]));
+     properties(r.empty_summary.prefixes===0?[['Advertised prefixes',0]]:r.empty_summary.bindings===0?[['Displayed bindings',0]]:[['Printed mode',r.empty_summary.mode||'Unreported']]));
  }
  const references=el('div',null,'btns');
  for(const ref of reader.references||[]){

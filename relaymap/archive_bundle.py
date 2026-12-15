@@ -12,7 +12,9 @@ from . import (
     archive_tables,
     ios_health,
     operation_sources,
+    recorded_advertised,
 )
+from .archive_match import PRIVATE_REQUESTS
 from .archive_reader import decode, encoded, ensure, read_file, sha
 from .archive_signals import ROLES
 from .storage import create_local_folder, local_folder
@@ -124,6 +126,10 @@ def _event_rows(model):
         "zero_mode",
         "pim_neighbor_event",
         "bgp_detail_event",
+        "bgp_summary_event",
+        "bgp_detail_row",
+        "printed_prefixes",
+        "rd_confirmed",
         "cef_event",
         "named_route_event",
         "unscoped_route_event",
@@ -144,6 +150,7 @@ def _event_rows(model):
         for d in source["devices"]:
             for r in d["events"]:
                 common = r.get("overlap", {})
+                peer = r.get("peer_advertisement", {})
                 yield (
                     source["role"],
                     d["id"],
@@ -155,7 +162,11 @@ def _event_rows(model):
                     int("empty_summary" in r),
                     r.get("empty_summary", {}).get("mode"),
                     r.get("peer_check", {}).get("neighbor_event"),
-                    r.get("bgp_check", {}).get("detail_event"),
+                    r.get("bgp_check", peer).get("detail_event"),
+                    peer.get("summary_event"),
+                    peer.get("detail_row"),
+                    peer.get("printed_prefixes"),
+                    peer.get("rd_confirmed"),
                     r.get("cef_check", {}).get("cef_event"),
                     r.get("scope", {}).get("route_event"),
                     r.get("scope", {}).get("base_route_event"),
@@ -169,7 +180,7 @@ def _event_rows(model):
                         )
                     ),
                     *(
-                        r.get("scope", {}).get(k)
+                        r.get("scope", peer).get(k)
                         for k in (
                             "basis",
                             "inventory_kind",
@@ -369,6 +380,21 @@ def _collect(
             "url": "https://github.com/CiscoTestAutomation/genieparser/blob/909afaccc19c9bcfd02de49d6fafd2e831a9631f/src/genie/libs/parser/iosxe/show_routing.py#L2072-L2105",
         },
     ]
+    readers["cisco_ios/" + recorded_advertised.DATASET] = {
+        "request": None,
+        "fields": list(recorded_advertised.COLUMNS),
+        "templates": [],
+        "references": [
+            {
+                "label": "Cisco BGP neighbor displays",
+                "url": "https://www.cisco.com/c/en/us/td/docs/ios-xml/ios/mpls/command/mp-cr-book/mp-s1.html",
+            },
+            {
+                "label": "Cisco Genie advertised route fields",
+                "url": "https://github.com/CiscoTestAutomation/genieparser/blob/909afaccc19c9bcfd02de49d6fafd2e831a9631f/src/genie/libs/parser/iosxe/show_bgp.py#L4315-L4466",
+            },
+        ],
+    }
     extra = archive_cisco.sources()
     ensure(readers.keys().isdisjoint(extra), "ambiguous offline reader")
     readers.update(extra)
@@ -655,7 +681,7 @@ def table(
         )
         if annotation:
             data[annotation] = context
-        if record["dataset"] in indexes and record["match"] != "scoped_recording":
+        if record["dataset"] in indexes and record["match"] not in PRIVATE_REQUESTS:
             key = record["dataset"]
             projected, _ = archive_tables.keys(rows, key, item["profile"])
             data["positions"] = archive_tables.crosswalk(indexes[key], projected)

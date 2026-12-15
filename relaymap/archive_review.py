@@ -24,7 +24,7 @@ from . import (
     recorded_scoped_cef,
     recorded_vrf_detail,
 )
-from .archive_match import OFFLINE, filtered_reference, identify
+from .archive_match import OFFLINE, PEER, PRIVATE_REQUESTS, filtered_reference, identify
 from .archive_reader import (
     MAX_EVENTS,
     Source,
@@ -185,6 +185,10 @@ def annotations(profile, capture, rows, *, cef=False):
         and capture.dataset == recorded_scoped_cef.DATASET
     ):
         return "cef_context", recorded_scoped_cef.annotations(capture.body, rows)
+    if capture.match == PEER:
+        if rows:
+            return None, None
+        return "empty_summary", {"state": "explicit_zero", "prefixes": 0}
     if cef:
         return "cef_context", recorded_cef.annotations(capture.body, rows)
     if capture.match == archive_cisco.FORM:
@@ -252,6 +256,7 @@ def _process(item, captures, tables, indexes, handler, stop):
                     positions[group].append(capture.line)
             continue
         status = capture.error
+        private = capture.match in PRIVATE_REQUESTS
         scoped = capture.match == "scoped_recording"
         record = {
             "event": i,
@@ -260,7 +265,7 @@ def _process(item, captures, tables, indexes, handler, stop):
             "dataset": capture.dataset,
             "match": capture.match,
             "matrix": list(capture.positions),
-            "request": None if scoped else capture.name,
+            "request": None if private else capture.name,
             "command_sha256": sha(capture.name.encode("utf-8")),
             "source_sha256": capture.digest,
             "frame": capture.frame,
@@ -278,6 +283,14 @@ def _process(item, captures, tables, indexes, handler, stop):
                 status = "unsupported_control"
             elif scoped:
                 rows, record["scope"], status = prior.scoped(capture, i)
+            elif capture.match == PEER:
+                rows, proof, status = prior.advertised(capture, i)
+                if not status:
+                    ensure(
+                        rows is not None and proof["printed_prefixes"] == len(rows),
+                        "unconfirmed_bgp_count",
+                    )
+                    record["peer_advertisement"] = proof
             else:
                 rows, status = _parsed(item["profile"], capture)
                 if (
@@ -308,6 +321,7 @@ def _process(item, captures, tables, indexes, handler, stop):
             not status
             and not rows
             and capture.match != archive_cisco.FORM
+            and "peer_advertisement" not in record
             and not (capture.dataset == "snooping" and "archive_recovery" in record)
         ):
             status, rows = "unconfirmed_empty", None
@@ -383,7 +397,7 @@ def _process(item, captures, tables, indexes, handler, stop):
             # An unscoped projection cannot corroborate a named table.
             overlap = (
                 None
-                if scoped
+                if private
                 else archive_tables.overlap(
                     tables, indexes, capture.dataset, rows, item["profile"]
                 )
