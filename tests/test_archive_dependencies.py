@@ -81,27 +81,37 @@ class EarlierInputs(Local):
         self.assertIsNone(recent.scoped(self.cef, 8)[0])
 
     def test_private_named_forwarding_selection_and_no_unscoped_overlap(self):
-        # Inject only the already-parsed prerequisites. The subject display,
-        # framing, classification, matching, table and seal are all real code.
-        (inv,), (named,), (base,) = evidence()
+        # Use the actual VRF detail reader, with prequalified route rows.
+        from tests.test_recorded_vrf_detail import section
+
+        _, (named,), (base,) = evidence()
+        listing = section(ports=("Et0/2.10",), v4=((), ())).encode("ascii")
         standard = archive_review.parse
         validate = recorded_vrf.validate
 
         def source(profile, key, data):
             if data.strip() == b"fixture":
-                return {"vrfs": inv["rows"], "routes": base["rows"]}[key]
+                return {"routes": base["rows"]}[key]
             return standard(profile, key, data)
 
         def scope(profile, selection, body, previous):
             if selection.dataset == "routes" and body.strip() == b"fixture":
-                return named["rows"], {**named["scope"], "inventory_event": 1}, None
+                return (
+                    named["rows"],
+                    {
+                        **named["scope"],
+                        "inventory_event": 1,
+                        "inventory_sha256": previous[0]["rows_sha256"],
+                    },
+                    None,
+                )
             return validate(profile, selection, body, previous)
 
         self.enterContext(patch.object(archive_review, "parse", side_effect=source))
         self.enterContext(patch.object(recorded_vrf, "validate", side_effect=scope))
 
         def sequence(lines):
-            put(lines[0], COMMANDS[IOS]["vrfs"], b"fixture")
+            put(lines[0], COMMANDS[IOS]["vrfs"], listing)
             put(lines[1], COMMANDS[IOS]["routes"], b"fixture")
             put(lines[2], self.named.name, b"fixture")
             put(lines[3], self.cef.name, self.cef.body)
@@ -223,6 +233,39 @@ class EarlierInputs(Local):
         self.assertEqual(stale["status"], "bgp_detail_unavailable")
         self.assertEqual(conflict["status"], "bgp_summary_state_mismatch")
         self.assertNotIn("bgp_check", conflict)
+
+    def test_corrected_vrf_inventory_precedes_scope_evidence_and_cannot_restore(self):
+        from relaymap import archive_jobs
+        from tests.test_recorded_vrf_detail import V6, section
+
+        original = section(ports=("Lo1", "Gi1/2.8"), v6=V6).encode()
+        native = archive_review.parse(IOS, "vrfs", original)
+        self.assertEqual(native[0]["interfaces"], [])
+        self.change_log(1, lambda lines: put(lines[0], COMMANDS[IOS]["vrfs"], original))
+        model = self.build(before=False)
+        device = model["sources"][0]["devices"][1]
+        first = device["events"][0]
+        self.assertEqual(first["status"], "parsed")
+        self.assertNotIn("archive_recovery", first)
+        self.assertEqual(device["counts"]["archive_corrected"], 1)
+        receipt = first["detail_correction"]
+        self.assertEqual(receipt["original_rows_sha256"], sha(encoded(native)))
+        self.assertEqual(receipt["added_interfaces"], 2)
+        self.assertNotEqual(first["rows_sha256"], receipt["original_rows_sha256"])
+        self.assertEqual(
+            archive_jobs._decision(SimpleNamespace(platform=IOS), "vrfs", [first]),
+            "withheld",
+        )
+        for value in (b"Gi1/2.8", b"BLUE"):
+            self.assertNotIn(value, encoded(model))
+        dest = self.base / "repaired"
+        archive_bundle.table(
+            self.report, self.source, dest, expected=self.pin, device=2, event=1
+        )
+        selected = decode((dest / "table.json").read_bytes())
+        self.assertEqual(sha(encoded(selected["rows"])), first["rows_sha256"])
+        self.assertEqual(selected["rows"][0]["interfaces"], ["Lo1", "Gi1/2.8"])
+        self.assertEqual(selected["entry"]["detail_correction"], receipt)
 
     def test_mpls_only_with_a_unique_previous_confirmed_global_table(self):
         detail = SimpleNamespace(dataset="cef_detail", match="recorded")

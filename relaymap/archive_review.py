@@ -22,6 +22,7 @@ from . import (
     recorded_outcomes,
     recorded_protocols,
     recorded_scoped_cef,
+    recorded_vrf_detail,
 )
 from .archive_match import OFFLINE, filtered_reference, identify
 from .archive_reader import (
@@ -279,6 +280,21 @@ def _process(item, captures, tables, indexes, handler, stop):
                 rows, record["scope"], status = prior.scoped(capture, i)
             else:
                 rows, status = _parsed(item["profile"], capture)
+                if (
+                    not status
+                    and item["profile"] == ios_health.PROFILE
+                    and capture.dataset == "vrfs"
+                ):
+                    try:
+                        # Correct only from the same already bound reply.
+                        # A damaged display must not seed later membership.
+                        rows, correction = recorded_vrf_detail.resolve(
+                            item["profile"], capture.body, rows
+                        )
+                        if correction:
+                            record["detail_correction"] = correction
+                    except ValueError:
+                        rows, status = None, "vrf_detail_loss_unconfirmed"
                 if status:
                     fallback = prior.recover(capture, record, status)
                     if fallback is not None:
@@ -360,6 +376,7 @@ def _process(item, captures, tables, indexes, handler, stop):
                 encoded(sorted(sha(encoded(row)) for row in rows))
             )
             tally["archive_recovered"] += int("archive_recovery" in record)
+            tally["archive_corrected"] += int("detail_correction" in record)
             tally["parsed"] += 1
             tally["rows"] += len(rows)
             tally[capture.match + "_parsed"] += 1
@@ -393,6 +410,7 @@ def _process(item, captures, tables, indexes, handler, stop):
             "rows",
             "verified_empty",
             "archive_recovered",
+            "archive_corrected",
             "exact_parsed",
             *(k + "_parsed" for k in OFFLINE),
         )
@@ -476,6 +494,7 @@ def _reader_outcomes(devices):
                 stats["rows"] += event["rows"]
                 stats["empty" if "empty_summary" in event else "populated"] += 1
                 stats["recovered"] += int("archive_recovery" in event)
+                stats["corrected"] += int("detail_correction" in event)
             else:
                 stats["withheld"] += 1
                 reasons[key][event["status"]] += 1
@@ -502,6 +521,7 @@ def _reader_outcomes(devices):
                         "withheld",
                         "rows",
                         "recovered",
+                        "corrected",
                     )
                 },
                 "reasons": dict(ordered),

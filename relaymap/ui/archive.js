@@ -290,6 +290,15 @@ function eventPanel(d,r,source=selected){
    b.append(el('p','This reader applies only to the saved request. A filter or an abbreviation can affect the reply.','note warn'));
    if(reader.request&&reader.request!==r.request)b.append(proof('Related catalog entry',reader.request));
  }
+ if(r.detail_correction){
+   const c=r.detail_correction;
+   b.append(el('h3','VRF values checked against the display'),properties([
+     ['Rows corrected',fmt(c.corrected_rows)],['Interfaces recovered',fmt(c.added_interfaces)],
+     ['Import occurrences recovered',fmt(c.added_rt_import)],['Export occurrences recovered',fmt(c.added_rt_export)],
+     ['Stitching imports separated',fmt(c.separated_rt_import||0)],['Stitching exports separated',fmt(c.separated_rt_export||0)]]),
+     el('p','The standard projection differed from the printed columns. Recovery used only this reply. The original locations and both row digests are retained. This response cannot be restored as a standard file.','note'),
+     proof('Standard projection SHA-256',c.original_rows_sha256));
+ }
  if(r.archive_recovery){
    b.append(el('p','An archive-only reader recovered this result after the standard reader reported “'+words(r.archive_recovery)+'”. It cannot supply a live job or restore an ordinary response file.','note'));
  }
@@ -585,13 +594,13 @@ function readerKey({d,r}){return d.family+' / '+r.dataset;}
 function eventsView(main,filters){
  const data=reqs(selected);
  const p=panel('Matched requests','The event number is local to one device. Open a row for the source line, timing and digest. Recorded forms use an offline reader only.');
- const outcomes=[['parsed','All parsed'],['populated','With rows'],['empty','Verified zero'],['recovered','Archive recovery'],['held','All withheld'],...by(data.filter(v=>v.r.status!=='parsed'),v=>v.r.status,stateLabel)];
+ const outcomes=[['parsed','All parsed'],['populated','With rows'],['empty','Verified zero'],['recovered','Archive recovery'],['corrected','Corrected projection'],['held','All withheld'],...by(data.filter(v=>v.r.status!=='parsed'),v=>v.r.status,stateLabel)];
  const dChoices=selected.devices.filter(d=>d.events.length).map(d=>[d.id,display(d)+' · #'+d.id]);
  listing(p,['Reader','Device','Event','Form','Result','Rows','End (ms)','Saved keys'],data,
   ({d,r})=>[button(r.dataset,()=>eventPanel(d,r)),display(d),fmt(r.event),badge(r.match),badge(r.empty_summary?'verified_zero':r.status),
        r.status==='parsed'?fmt(r.rows):'—',fmt(r.end_ms),r.overlap?badge(r.overlap.state):'—'],
   ({d,r})=>eventPanel(d,r),({d,r})=>[d.label,d.address,d.family,d.profile,r.dataset,r.request,r.status,r.source_sha256,r.command_sha256,r.rows_sha256,'#'+d.id],
-  [['state','All outcomes',outcomes,({r},v)=>v==='held'?r.status!=='parsed':v==='empty'?!!r.empty_summary:v==='populated'?r.status==='parsed'&&r.rows>0:v==='recovered'?!!r.archive_recovery:r.status===v],
+  [['state','All outcomes',outcomes,({r},v)=>v==='held'?r.status!=='parsed':v==='empty'?!!r.empty_summary:v==='populated'?r.status==='parsed'&&r.rows>0:v==='recovered'?!!r.archive_recovery:v==='corrected'?!!r.detail_correction:r.status===v],
    ['reader','All readers',by(data,readerKey,x=>x), (item,v)=>readerKey(item)===v],
    ['match','All forms',by(data,x=>x.r.match,stateLabel),({r},v)=>r.match===v],
    ['device','All devices',dChoices,({d},v)=>String(d.id)===v]],filters);
@@ -687,6 +696,7 @@ function gapView(source){
  const s=source.summary;
  const p=panel('Why requests remain unmatched','Each attempt without a reader contributes to one group. Delivery and framing problems take precedence. A diagnostic marker can occur alongside data. Other nonempty replies still need a reader.');
  p.append(el('div',fmt(s.events-s.matched)+' unmatched events','leadNumber'),gapKeys(s.gaps));
+ if(s.archive_corrected)p.append(el('p',fmt(s.archive_corrected)+' prior projections were corrected against their printed fields. These remain an archive-only result.','note'));
  if(s.archive_recovered)p.append(el('p',fmt(s.archive_recovered)+' results used archive-only recovery. They cannot restore a response file.','note'));
  if(s.verified_empty)p.append(el('p',fmt(s.verified_empty)+' accepted tables reported an explicit zero. These are counted separately from empty replies.','note'));
  return p;
@@ -724,13 +734,13 @@ function readerView(source){
  p.id='reader-outcomes';
  const open=(r,state='')=>go('events',{reader:r.family+' / '+r.dataset,state},source);
  const number=(r,key,state)=>r[key]?button(fmt(r[key]),()=>open(r,state)):'0';
- listing(p,['Reader','Family','Devices','Attempts','With rows','Verified zero','Withheld','Rows','Recovery','Most common hold'],data,
+ listing(p,['Reader','Family','Devices','Attempts','With rows','Verified zero','Withheld','Rows','Recovery','Corrected','Most common hold'],data,
     r=>[button(r.dataset,()=>open(r)),r.family,fmt(r.devices),fmt(r.matched),
      number(r,'populated','populated'),number(r,'empty','empty'),number(r,'withheld','held'),fmt(r.rows),
-     number(r,'recovered','recovered'),r.most_common_hold?button(stateLabel(r.most_common_hold)+' · '+fmt(r.reasons[r.most_common_hold]),()=>open(r,r.most_common_hold)):'—'],
+     number(r,'recovered','recovered'),number(r,'corrected','corrected'),r.most_common_hold?button(stateLabel(r.most_common_hold)+' · '+fmt(r.reasons[r.most_common_hold]),()=>open(r,r.most_common_hold)):'—'],
     r=>open(r),r=>[r.family,r.dataset,...Object.keys(r.reasons)],
     [['family','Reader families',by(data,r=>r.family,x=>x),(r,k)=>r.family===k],
-    ['set','All reader outcomes',[['withheld','With holds'],['empty','With verified zeros'],['recovered','With recoveries']],(r,k)=>r[k]>0]],
+    ['set','All reader outcomes',[['withheld','With holds'],['empty','With verified zeros'],['recovered','With recoveries'],['corrected','With corrections']],(r,k)=>r[k]>0]],
     {prefix:'readers-'});
  return p;
 }

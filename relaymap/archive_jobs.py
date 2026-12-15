@@ -61,7 +61,11 @@ def _decision(device, key, events):
     event = events[0]
     if event["match"] != "exact":
         return "different_request"
-    if event["status"] != "parsed" or "archive_recovery" in event:
+    if (
+        event["status"] != "parsed"
+        or "archive_recovery" in event
+        or "detail_correction" in event
+    ):
         return "withheld"
     return "available"
 
@@ -210,6 +214,7 @@ def _package(
             and r["dataset"] in d.datasets
             and r["match"] == "exact"
             and "archive_recovery" not in r
+            and "detail_correction" not in r
             and rows is not None
             and item["format"] == "structured"
         ):

@@ -118,6 +118,8 @@ def _event_rows(model):
         "label",
         "profile",
         *names,
+        "corrected_rows",
+        "original_rows_sha256",
         "explicit_zero",
         "zero_mode",
         "pim_neighbor_event",
@@ -148,6 +150,8 @@ def _event_rows(model):
                     d["label"],
                     d["profile"],
                     *(r.get(k) for k in names),
+                    r.get("detail_correction", {}).get("corrected_rows"),
+                    r.get("detail_correction", {}).get("original_rows_sha256"),
                     int("empty_summary" in r),
                     r.get("empty_summary", {}).get("mode"),
                     r.get("peer_check", {}).get("neighbor_event"),
@@ -189,6 +193,7 @@ def _reader_rows(model):
         "withheld",
         "rows",
         "recovered",
+        "corrected",
         "most_common_hold",
     )
     yield ("input", *keys, "hold_counts")
@@ -410,6 +415,7 @@ def _summary(model):
                         "offline_parsed",
                         "verified_empty",
                         "archive_recovered",
+                        "archive_corrected",
                         "exact_parsed",
                     )
                 },
@@ -434,6 +440,7 @@ def needs_review(model):
             s["with_rows"] != s["devices"]
             or s["events"] != s["exact_parsed"]
             or s["archive_recovered"]
+            or s["archive_corrected"]
             or s["repeats"]
             or source["tasks"]["without_device"]
             or source["unreferenced_logs"]
