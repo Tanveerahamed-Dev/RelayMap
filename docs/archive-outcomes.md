@@ -35,6 +35,14 @@ The [IOS](https://matrix.ipfabric.io/8.2.0/family/200121752) and [IOS XE](https:
 
 **Comparison rule.** A reordered table must still preserve each row's attached evidence. A mode or marker change remains a context change even when the rows moved. The comparison preserves duplicates.
 
+### Label and VLAN evidence
+
+The [MPLS reader](recorded-mpls.md) checks the complete set of global path tuples against earlier, qualified CEF rows from the same log. It records VPN paths separately. A missing CEF label cannot confirm that a label was popped.
+
+[Named CEF](recorded-scoped-cef.md) additionally requires one earlier matching inventory, ordinary route table and named route table. Each accepted display carries the linked event numbers and table digests. A route pointing to another scope does not establish packet delivery. The private name is suppressed in the default report.
+
+[IGMP snooping](recorded-snooping.md) uses the `igmp_snooping` reader. The legacy `snooping` selection refers to DHCP bindings. IGMP global settings are display-level qualifiers, so repeated copies count once per display. Group membership and router ports require other observations.
+
 ## Choosing the next case to investigate
 
 On the Coverage tab, distinguish a full published spelling from a public base followed by a recognized filter. Only the exact base is shown for filtered references. The saved hash covers the whole request. A filter link cannot select a reader or authorize another command. A nonempty reply is a candidate for review. Diagnostic and control screens are intentionally conservative and do not infer hardware support.

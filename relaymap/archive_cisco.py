@@ -16,6 +16,7 @@ from . import (
     recorded_mroute,
     recorded_multicast,
     recorded_ospf,
+    recorded_snooping,
     recorded_stp,
     recorded_tables,
     recorded_tree,
@@ -49,6 +50,22 @@ def _selection(source, dataset, references, templates=()):
 
 
 _READERS = {
+    recorded_snooping.DATASET: Reader(
+        recorded_snooping.identify,
+        recorded_snooping.parse,
+        recorded_snooping.annotations,
+        recorded_snooping.COLUMNS,
+        (
+            (
+                "Cisco IGMP field reference",
+                "https://www.cisco.com/c/en/us/td/docs/switches/lan/catalyst2960x/software/15-2_7_e/command_reference/b_1527_2960x_cr/igmp_snooping_and_mvr_commands.html",
+            ),
+            (
+                "Cisco Genie fields",
+                "https://github.com/CiscoTestAutomation/genieparser/blob/909afaccc19c9bcfd02de49d6fafd2e831a9631f/src/genie/libs/parser/iosxe/show_igmp.py#L1695-L1879",
+            ),
+        ),
+    ),
     recorded_mpls.DATASET: Reader(
         recorded_mpls.identify,
         recorded_mpls.parse,

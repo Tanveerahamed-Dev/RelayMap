@@ -130,6 +130,37 @@ class EarlierInputs(Local):
             sha(encoded(selected["cef_context"])), record["context_sha256"]
         )
 
+    def test_igmp_qualifiers_do_not_confuse_vlans_or_dhcp_bindings(self):
+        from relaymap import recorded_snooping
+        from tests.test_recorded_snooping import OFF, body, classic
+
+        name = " " * 23
+        self.enterContext(
+            patch.object(recorded_snooping, "_REQUEST", sha(name.encode()))
+        )
+        self.assertEqual(
+            archive_match.classify("cisco@ios", name)[:2],
+            ("recorded_table", "igmp_snooping"),
+        )
+        self.assertEqual(
+            archive_match.classify("cisco@ios", COMMANDS[IOS]["snooping"])[1],
+            "snooping",
+        )
+        self.change_log(
+            1, lambda items: put(items[0], name, body(OFF + classic(1) + classic(2)))
+        )
+        before = self.review()["devices"][1]
+        self.change_log(
+            1, lambda items: put(items[0], name, body(OFF + classic(2) + classic(1)))
+        )
+        after = self.review()["devices"][1]
+        change = archive_review._compare_results(before, after)
+        self.assertEqual(
+            [c["state"] for c in change if c["dataset"] == "igmp_snooping"],
+            ["order_only"],
+        )
+        self.assertEqual(after["events"][0]["rows"], 2)
+
     def test_mpls_only_with_a_unique_previous_confirmed_global_table(self):
         detail = SimpleNamespace(dataset="cef_detail", match="recorded")
         mpls = SimpleNamespace(
