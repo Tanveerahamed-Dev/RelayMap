@@ -20,6 +20,8 @@ The [Cisco LAN switching reference](https://www.cisco.com/c/en/us/td/docs/ios-xm
 
 A broken port retains the printed inconsistency text. When its designated root disagrees with the current root, `broken_root_differs` marks that difference. The reader makes no assertion about a remote device, cabling, convergence or actual traffic. A designated-root conflict on an otherwise supported healthy port withholds the table. Conditions outside the supported subset may be legitimate on another software release.
 
+For a remote root, the declared bridge ID must outrank the local bridge ID by priority and then MAC value, following [Cisco's root selection description](https://www.cisco.com/c/en/us/td/docs/switches/lan/catalyst9600/software/release/26-x/configuration_guide/lyr2/b_26x_lyr2_9600_cg/configuring_spanning_tree_protocol.html). The reader holds a root port naming the local bridge as designated. For ordinary port states it requires zero designated path cost exactly when the designated bridge identifies the root. Broken-port status keeps its independent printed values. These checks do not assume identical bridge MACs across instances.
+
 ## Compare a separate summary
 
 The optional `compare_summary(rows, summary_rows)` function operates after both readers have completed. The caller is responsible for ensuring a unique qualifying pair on the same device and log. This comparison never fills a missing detail cell, admits an unverified reply or changes an existing table. It returns counts and a fixed reason without interface names or addresses.

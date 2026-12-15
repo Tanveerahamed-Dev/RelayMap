@@ -125,6 +125,25 @@ class Detail(unittest.TestCase):
         other[-2] = "   Link type is point-to-point by default, Peer is STP"
         self.assertEqual(tree.parse(raw(other))[0]["peer"], "STP")
 
+    def test_inconsistent_root_and_designated_identities_are_held(self):
+        current = raw(AWAY)
+        for case in (
+            current.replace(b"priority 24583", b"priority 40967"),
+            current.replace(b"priority 24583", b"priority 32775"),
+            current.replace(ROOT[3].encode(), DESIGNATED[3].encode(), 1),
+            current.replace(
+                ROOT[3].encode(),
+                b"   Designated bridge has priority 28679, address 0200.0000.0003",
+                1,
+            ),
+        ):
+            with self.assertRaises(ValueError):
+                tree.parse(case)
+        elected = current.replace(b"priority 24583", b"priority 32775").replace(
+            b"0200.0000.0001", b"0200.0000.0003"
+        )
+        self.assertEqual(len(tree.parse(elected)), 2)
+
     def test_a_root_port_needs_a_consistent_header_and_physical_section(self):
         for old, replacement in (
             ("Root port is 1", "Root port is 9"),
@@ -217,6 +236,36 @@ class SummaryCheck(unittest.TestCase):
         self.assertEqual(other["detail_only"], 1)
         self.assertEqual(other["summary_only"], 1)
         self.assertEqual(other["state"], "disagreement")
+
+    def test_consistent_counts_cannot_hide_identity_conflicts(self):
+        for field, value in (
+            ("port_identifier", "128.2."),
+            ("bridge_priority", "0"),
+            ("bridge_sysid", "8"),
+            ("root_id", "not-a-mac"),
+        ):
+            changed = [dict(row) for row in self.rows]
+            changed[0][field] = value
+            self.assertEqual(
+                tree.compare_summary(changed, [SUMMARY])["state"], "unknown"
+            )
+        other = [
+            {
+                **row,
+                "inst": "VLAN0008",
+                "bridge_sysid": "8",
+                "priority": "24584",
+                "port_num": str(int(row["port_num"]) + 1),
+                "port_identifier": f"128.{int(row['port_num']) + 1}.",
+            }
+            for row in self.rows
+        ]
+        self.assertEqual(
+            tree.compare_summary(
+                self.rows + other, [SUMMARY, {**SUMMARY, "id": "VLAN0008"}]
+            )["state"],
+            "unknown",
+        )
 
     def test_unavailable_ambiguous_and_malformed_comparisons_are_unknown(self):
         for rows in (

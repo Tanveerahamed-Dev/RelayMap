@@ -137,6 +137,7 @@ def _port(value):
 
 
 def _address(value):
+    _need(re.fullmatch(_MAC, value), "invalid_value")
     number = int(value.replace(".", ""), 16)
     _need(number and not number & (1 << 40), "invalid_value")
     return number
@@ -169,6 +170,32 @@ def _timers(cells):
     for value in cells:
         if value:
             _number(value, 0, 65535)
+
+
+def _ranking(bridge):
+    """Keep explicit root statements separate from local and remote IDs."""
+    sysid = _index(bridge["inst"])
+    priority = _number(bridge["bridge_priority"], 0, 61440)
+    _need(
+        priority % 4096 == 0 and bridge["bridge_sysid"] == str(sysid),
+        "tree_bridge_conflict",
+    )
+    local = priority + sysid, _address(bridge["bridge_address"])
+    if bridge["root_of_spanning_tree"]:
+        _need(
+            bridge["root_of_spanning_tree"] == _LOCAL
+            and not any(
+                bridge[key] for key in ("priority", "root_id", "root_port", "root_cost")
+            ),
+            "tree_root_conflict",
+        )
+        return local
+    other = _number(bridge["priority"], 0, 65535), _address(bridge["root_id"])
+    _need(
+        other[0] % 4096 == sysid and other < local and other[1] != local[1],
+        "tree_root_conflict",
+    )
+    return other
 
 
 def _instance(lines):
@@ -246,7 +273,9 @@ def _instance(lines):
         elapsed,
         origin,
     )
-    return dict(zip(_BRIDGE, fields, strict=True)), number
+    details = dict(zip(_BRIDGE, fields, strict=True))
+    _ranking(details)
+    return details, number
 
 
 def _links(lines, mst):
@@ -292,7 +321,13 @@ def _one_port(lines, bridge, root_number):
     )
     same = (int(root), _address(root_mac)) == expected
     _need(same or broken, "tree_root_conflict")
-    _address(designated_mac)
+    designated_pair = int(designated), _address(designated_mac)
+    if not broken:
+        _need(
+            designated_pair >= expected
+            and (designated_pair == expected) == (designated_cost == "0"),
+            "tree_designated_conflict",
+        )
     if status.startswith("designated "):
         _need(
             int(designated) == local
@@ -303,7 +338,8 @@ def _one_port(lines, bridge, root_number):
         )
     if status == "root forwarding":
         _need(
-            root_number == number
+            designated_mac.lower() != bridge["bridge_address"].lower()
+            and root_number == number
             and bridge["root_port"] == name
             and int(designated_cost) + int(cost) == int(bridge["root_cost"]),
             "tree_root_conflict",
@@ -421,7 +457,7 @@ def _detail_counts(rows):
     # devices or establishing eligibility from another table.
     totals = defaultdict(Counter)
     used = set()
-    names = {}
+    names, numbers, headers = {}, {}, {}
     scope = None
     for row in rows:
         _need(type(row) is dict and row.keys() == set(COLUMNS))
@@ -435,7 +471,12 @@ def _detail_counts(rows):
         _number(port, 1, 4095)
         _port(name)
         _need(names.setdefault(port, name) == name and (key, port) not in used)
-        _need((key, name) not in used)
+        _need(numbers.setdefault(name, port) == port and (key, name) not in used)
+        _need(row["port_identifier"] == f"{row['port_priority']}.{port}.")
+        _port_id(row["port_identifier"][:-1])
+        header = tuple(row[k] for k in _BRIDGE)
+        _need(headers.setdefault(key, header) == header)
+        _ranking(row)
         used.update(((key, port), (key, name)))
         status = row["status"]
         _need(
