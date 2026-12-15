@@ -235,6 +235,12 @@ class Protocols(unittest.TestCase):
         self.reject(OSPF[:4] + [OSPF[4].replace("1 normal", "0 normal")] + OSPF[5:])
         self.reject([*BGP[:7], "    198.51.100.7 unexpected", *BGP[8:]])
 
+    def test_duplicated_ancillary_roles_cannot_validate_a_complete_section(self):
+        for panel, line in ((OSPF, 7), (BGP, 7), (RIP, 8), (RIP, 12), (EIGRP, 19)):
+            self.reject([*panel[: line + 1], *panel[line:]])
+        self.reject([*APP[:-1], source(distance="4"), APP[-1]])
+        self.assertEqual(len(reader.parse(body([*BGP[:7], " " + BGP[7], *BGP[7:]]))), 1)
+
     def test_ancillary_wrapping_never_attaches_to_the_next_section(self):
         self.assertEqual(
             len(reader.parse(body(OSPF[:9] + [" " + OSPF[9]] + OSPF[9:]))), 1

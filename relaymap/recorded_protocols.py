@@ -164,11 +164,14 @@ def _ospf(lines, row):
     _maximum(lines, row)
     _literal(lines, _NETWORKS)
     seen = False
+    networks = set()
     while lines and lines[0][0].isdigit():
         address, mask, area = _take(lines, rf"({_PREFIX}) ({_PREFIX}) area ([0-9.]+)")
         _ip(address, literal=True)
         _ip(mask, literal=True)
         _area(area)
+        _need((address, mask) not in networks, "ambiguous_protocol_network")
+        networks.add((address, mask))
         seen = True
     while _at(lines, "Routing on Interfaces Configured Explicitly"):
         (area,) = _take(
@@ -198,7 +201,7 @@ def _bgp(lines, row):
         _literal(lines, "Neighbor(s):")
         _literal(lines, _NEIGHBORS)
         # The neighbor panel has policy columns. It supplies no source rows.
-        count = 0
+        seen = set()
         while lines and not _at(lines, "Maximum path:"):
             fields = lines.popleft().split()
             _need(
@@ -208,8 +211,9 @@ def _bgp(lines, row):
                 )
             )
             _ip(fields[0])
-            count += 1
-        _need(count)
+            _need(fields[0] not in seen, "ambiguous_protocol_neighbor")
+            seen.add(fields[0])
+        _need(seen)
     _maximum(lines, row)
 
 
@@ -237,7 +241,7 @@ def _eigrp(lines, row):
     _literal(lines, "Automatic Summarization: disabled")
     _maximum(lines, row)
     _literal(lines, _NETWORKS)
-    seen = False
+    seen = set()
     while lines and not _at(lines, _PASSIVE):
         token = lines.popleft()
         try:
@@ -245,7 +249,8 @@ def _eigrp(lines, row):
         except ValueError:
             raise ValueError("invalid_value") from None
         _need(str(network) == token, "invalid_value")
-        seen = True
+        _need(network not in seen, "ambiguous_protocol_network")
+        seen.add(network)
     _need(seen)
 
 
@@ -275,19 +280,22 @@ def _rip(lines, row):
     _take(lines, r"Default version control: send version [12], receive version [12]")
     _literal(lines, "Interface Send Recv Triggered RIP Key-chain")
     # Both ancillary columns must be empty. Reject any additional value.
-    count = 0
+    interfaces = set()
     while lines and not _at(lines, "Automatic network summarization"):
         (port,) = _take(lines, r"(\S+) [12] [12]")
         _interface(port)
-        count += 1
-    _need(count)
+        _need(port not in interfaces, "ambiguous_protocol_interface")
+        interfaces.add(port)
+    _need(interfaces)
     _literal(lines, "Automatic network summarization is not in effect")
     _maximum(lines, row)
     _literal(lines, _NETWORKS)
-    seen = False
+    seen = set()
     while lines and not _at(lines, _PASSIVE):
-        _ip(lines.popleft(), literal=True)
-        seen = True
+        item = lines.popleft()
+        _ip(item, literal=True)
+        _need(item not in seen, "ambiguous_protocol_network")
+        seen.add(item)
     _need(seen)
 
 
@@ -412,6 +420,7 @@ def _section(panel):
     _frame(panel[1:start], row)
     limits = _distances(panel[-1], row)
     observations = _sources(panel[start + 2 : -1], limits)
+    _need(protocol != "application" or not observations, "protocol_source_mismatch")
     distinct = {entry["gateway"] for entry in observations}
     state = "sources_displayed" if observations else "no_source_rows_displayed"
     if len(distinct) != len(observations):
