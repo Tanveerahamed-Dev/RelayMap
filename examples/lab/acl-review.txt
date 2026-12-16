@@ -1,0 +1,4 @@
+Extended IP access list REVIEW-LAB
+    10 deny tcp host 192.0.2.10 host 198.51.100.20 eq 443
+    20 permit tcp 192.0.2.0 0.0.0.255 host 198.51.100.20 eq 443
+    30 permit icmp host 192.0.2.10 host 198.51.100.20

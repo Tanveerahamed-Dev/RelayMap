@@ -1,0 +1,6 @@
+Mac Address Table
+-----------------------------------------------------------------
+Vlan Mac Address Type Ports Moves Last Move
+---- ----------- ---- ----- ----- ---------
+ 381 0200.00fe.0082 DYNAMIC Et14/2 1 0:07:18 ago
+Total Mac Addresses for this criterion: 1

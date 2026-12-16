@@ -1,0 +1,15 @@
+Port        Mode             Encapsulation  Status        Native vlan
+Po12        on               802.1q         trunking      1
+Gi1/0/7     on               802.1q         trunking      1
+
+Port        Vlans allowed on trunk
+Po12        10,20,30,40
+Gi1/0/7     10,20
+
+Port        Vlans allowed and active in management domain
+Po12        10,20,30
+Gi1/0/7     10
+
+Port        Vlans in spanning tree forwarding state and not pruned
+Po12        10,30
+Gi1/0/7     10

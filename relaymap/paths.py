@@ -3,7 +3,7 @@
 import ipaddress
 from collections import defaultdict, deque
 
-from .analysis import lookup
+from .analysis import _lookup_indexed, lookup as lookup
 from .facts import addresses, interfaces
 from .routing import prefix, selectors, terminal_route
 from .scopes import name_of
@@ -70,11 +70,16 @@ def _items(value):
     return value if isinstance(value, list) else [value] if value else []
 
 
-def _choices(device, address, result):
+def _choices(device, address, result, winners=None):
     """Return equivalent longest prefixes. Neither RIB preference nor ECMP is inferred."""
     table = next(r for r in device["results"] if r["dataset"]==result["dataset"])
     backups = set(table.get("backup_rows", ()))
-    for number, row in enumerate(table["rows"], 1):
+    # The normal verified case shares the exact device and result used for
+    # lookup. Keep the legacy path for a nonidentical input representation.
+    refs = (winners.refs if winners is not None
+            and winners.device is device and winners.table is table
+            else enumerate(table["rows"], 1))
+    for number, row in refs:
         if number in backups or row.get("vrf") != result["vrf"]:
             continue
         network = prefix(device["platform"], row)
@@ -121,12 +126,12 @@ def route_candidates(snapshot, source, destination, vrf=None, *, max_hops=16):
         if name in visited:
             branches.append({"stop": "repeated_device", "device": name, "steps": history})
             continue
-        found = lookup(snapshot, name, str(address), scope)
+        found, winners = _lookup_indexed(snapshot, name, str(address), scope)
         if found["status"] != "matched":
             branches.append({"stop": found.get("reason", found["status"]), "device": name, "steps": history,
                              "vrf_choices": found.get("choices", [])})
             continue
-        for choice in _choices(device, address, found):
+        for choice in _choices(device, address, found, winners):
             if len(branches) + len(work) >= LIMIT:
                 cutoff = True
                 break

@@ -1,0 +1,17 @@
+Capability codes:
+  (R) Router, (B) Bridge, (T) Telephone, (C) DOCSIS Cable Device
+  (W) WLAN Access Point, (P) Repeater, (S) Station, (O) Other
+Device ID            Local Intf      Hold-time  Capability  Port ID
+
+Chassis id: 0200.0000.00a1
+Port id: Eth1/2
+Local Port id: Eth1/4
+Port Description: Ethernet1/2
+System Name: fabric-a
+Time remaining: 91 seconds
+System Capabilities: B, R
+Enabled Capabilities: B, R
+Management Address: 192.0.2.90
+Vlan ID: 1
+
+Total entries displayed: 1

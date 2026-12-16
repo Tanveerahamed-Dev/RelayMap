@@ -14,7 +14,6 @@ Invoke-Item -LiteralPath .\runs\reference\report.html
 
 The example combines a fresh import of the [six simulated devices](../examples/lab/README.md) with a [fictional inventory CSV](../examples/lab/reference/devices.csv) and [device JSON excerpt](../examples/lab/reference/core.json). Login addresses and serials corroborate three pairs. Seven of nine compared values agree. One is different and one unknown. The seven ARP comparison rows include two literal agreements, one MAC difference, one interface difference and three one-sided observations. No device connection is attempted.
 
-![Simulated inventory comparison](reference.png)
 
 ## Use your own files
 

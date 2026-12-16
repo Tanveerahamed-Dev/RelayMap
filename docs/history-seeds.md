@@ -23,7 +23,6 @@ The example uses the six [simulated campus devices](../examples/lab/README.md). 
 | `floor-02` | The version bytes were retained. The serial differed. None of the eight follow-up files was opened. |
 | `lab-01`, `floor-01`, `floor-03` | No qualifying observation. No input files were read for these devices. |
 
-![Historical seeds and device outcomes](discovery-rounds.png)
 
 ## Select historical starts
 

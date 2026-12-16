@@ -20,10 +20,20 @@ def available(snapshot):
     )
 
 
-def _basis(snapshot, name):
+def _origin(snapshot, index, name, review_continuation):
     if name in retained_names(snapshot):
-        return "retained"
-    return "recovery" if snapshot["source"] == "recovery" else "current"
+        return {"basis": "retained"}
+    if snapshot["source"] == "recovery":
+        return {"basis": "recovery"}
+    if review_continuation:
+        continuation = snapshot.get("continuation", {})
+        record = continuation.get("retained", {}).get(str(index))
+        if record is not None:
+            return {"basis": "continued",
+                    "origin": {"snapshot": continuation["parent_id"],
+                               "snapshot_sha256": continuation["parent_sha256"],
+                               "device_record_sha256": record}}
+    return {"basis": "current"}
 
 
 def _address(value):
@@ -100,14 +110,16 @@ def marker_change(left, right):
     }
 
 
-def summary(snapshot):
+def summary(snapshot, *, review_continuation=False):
+    # Sealed report HTML embeds the legacy projection and must replay byte-exactly.
+    # Use the explicit saved-evidence review for present provenance questions.
     output = []
     incomplete = False
-    for d in snapshot["devices"]:
+    for index, d in enumerate(snapshot["devices"]):
         platform = d["platform"]
         if platform not in tables.COMMANDS:
             continue
-        basis = _basis(snapshot, d["name"])
+        origin = _origin(snapshot, index, d["name"], review_continuation)
         for table in d["results"]:
             key = table["dataset"]
             if not tables.has(platform, key):
@@ -119,7 +131,7 @@ def summary(snapshot):
                     "device": d["name"],
                     "platform": platform,
                     "dataset": key,
-                    "basis": basis,
+                    **origin,
                     **_receipt(table),
                     "scope": proof.get("scope"),
                     "declared": proof.get("declared"),
@@ -130,7 +142,7 @@ def summary(snapshot):
                     else None,
                 }
             )
-            incomplete = incomplete or table["status"] != "ok" or basis != "current"
+            incomplete = incomplete or table["status"] != "ok" or origin["basis"] != "current"
     if not output:
         raise ValueError("choose a snapshot with Cisco forwarding evidence")
     return {
@@ -327,9 +339,12 @@ def _joins(fib, table):
     return result
 
 
-def lookup(snapshot, name, address, selection=None):
+def lookup(snapshot, name, address, selection=None, *, review_continuation=False):
+    # The directional path review binds its own origins and embeds the legacy
+    # wire projection. Only explicit single-device review requests opt in.
     ip = _address(address)
-    d = next((d for d in snapshot["devices"] if d["name"] == name), None)
+    index, d = next(((i, d) for i, d in enumerate(snapshot["devices"]) if d["name"] == name),
+                    (-1, None))
     if d is None or d["platform"] not in tables.COMMANDS:
         raise ValueError("choose a Cisco forwarding device")
     datasets = {t["dataset"]: t for t in d["results"]}
@@ -343,8 +358,8 @@ def lookup(snapshot, name, address, selection=None):
     adjacency = _joins(fib, datasets.get(tables.ADJ))
     difference = _difference(rib, fib)
     issues = []
-    basis = _basis(snapshot, name)
-    if basis != "current":
+    origin = _origin(snapshot, index, name, review_continuation)
+    if origin["basis"] != "current":
         issues.append("earlier_or_recovered")
     if difference != MATCH:
         issues.append(difference)
@@ -360,7 +375,7 @@ def lookup(snapshot, name, address, selection=None):
         "snapshot": snapshot["id"],
         "device": name,
         "address": str(ip),
-        "basis": basis,
+        **origin,
         "table": selection,
         "comparison": difference,
         "review": issues,

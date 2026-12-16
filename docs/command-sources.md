@@ -2,7 +2,6 @@
 
 Choose **Command sources** in the Windows launcher, leave **Plan** empty and select **Open source browser**. Search by command, field, profile, operation ID, dataset or template name. The browser works offline. Selecting a public reference opens a separate browser tab.
 
-![The Native CLI tab shows the three optional IOS health readers, their two family references and the 11 NTP association fields.](command-sources.png)
 
 ## Review a plan before providing credentials
 

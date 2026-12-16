@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "questions": [
+    {
+      "id": "selected-lldp",
+      "kind": "lldp_pair",
+      "source": "floor-02",
+      "target": "core-01"
+    },
+    {
+      "id": "reversed-selection",
+      "kind": "lldp_pair",
+      "source": "core-01",
+      "target": "floor-02"
+    },
+    {
+      "id": "selected-ios-cdp",
+      "kind": "cdp_pair",
+      "source": "island-west",
+      "target": "island-east"
+    },
+    {
+      "id": "two-hops-held",
+      "kind": "lldp_pair",
+      "source": "floor-01",
+      "target": "floor-02"
+    },
+    {
+      "id": "same-pair-legacy-note",
+      "kind": "adjacency",
+      "source": "floor-02",
+      "target": "core-01",
+      "one_sided": true
+    },
+    {
+      "id": "one-sided-note",
+      "kind": "adjacency",
+      "source": "core-01",
+      "target": "floor-03",
+      "one_sided": true
+    },
+    {
+      "id": "not-a-topology-question",
+      "kind": "facts",
+      "device": "core-01",
+      "table": "interfaces"
+    }
+  ]
+}

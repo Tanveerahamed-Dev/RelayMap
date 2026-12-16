@@ -1,3 +1,3 @@
-SW version    1.3.7.18 ( date  12-Jan-2014 time  18:02:59 )
-Boot version    1.1.0.6 ( date  11-May-2011 time  18:31:00 )
-HW version    V02
+SW version  9.8.7.65 ( date  31-Dec-2098 time  23:58:57 )
+Boot version  8.7.6.54 ( date  01-Jan-2098 time  00:01:02 )
+HW version  V09

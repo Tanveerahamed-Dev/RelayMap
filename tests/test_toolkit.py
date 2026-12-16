@@ -83,7 +83,7 @@ class ToolkitTests(unittest.TestCase):
         for cmd in CATALOG[NX].values():
             if cmd != VERSION:
                 self.add(cmd, BODY)
-        # Pinned source L628-629, L694, L723. Metadata only, unrelated files
+        # Metadata-only entries: these unrelated files are
         # deliberately absent. Proves compatibility with the pipe/caret form.
         for command, filename in (
             ("show bfd neighbors", "show_bfd_neighbors.txt"),
@@ -108,7 +108,7 @@ class ToolkitTests(unittest.TestCase):
         result = self.load()
         self.assertEqual(result["version"], "timing_fallback")
         self.assertEqual(result["inventory"], "send_failed")
-        # Pinned toolkit COLLECT_PARSE_V3_23_0.py L837.
+        # Match the device-level terminal setup flag in the optional sidecar.
         self.save({"terminal width 511": "terminal_setup_failed"})
         self.assertEqual(set(self.load().values()), {"terminal_setup_failed"})
         self.save({VERSION: None})

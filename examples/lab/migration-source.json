@@ -1,0 +1,15 @@
+{
+  "devices": [
+    {
+      "name": "nexus-local",
+      "host": "192.0.2.37",
+      "platform": "cisco_nxos",
+      "datasets": [
+        "ports",
+        "switchports",
+        "arp",
+        "mac"
+      ]
+    }
+  ]
+}

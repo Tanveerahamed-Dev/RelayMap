@@ -1,0 +1,6 @@
+IP Route Table for VRF "default"
+
+198.51.100.0/24, ubest/mbest: 1/0, attached
+    *via 198.51.100.1, Vlan20, [0/0], 2d09h, direct
+203.0.113.0/24, ubest/mbest: 1/0
+    *via 192.0.2.6, Vlan30, [1/0], 1d10h, static

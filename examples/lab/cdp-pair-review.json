@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "questions": [
+    {
+      "id": "exact-pair",
+      "kind": "cdp_pair",
+      "source": "island-west",
+      "target": "island-east"
+    }
+  ]
+}

@@ -1,0 +1,3 @@
+VRF: Site.Blue
+Address Age (min) Hardware Addr Interface
+198.51.100.82 3 0200.00fe.0082 Vlan381

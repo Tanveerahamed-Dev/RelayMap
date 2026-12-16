@@ -1,0 +1,7 @@
+Number of channel-groups in use: 2
+Number of aggregators: 2
+
+Group  Port-channel  Protocol    Ports
+------+-------------+-----------+-----------------------------------------------
+12    Po12(SU)    LACP    Gi1/0/1(P) Gi1/0/2(P)
+63    Po63(SU)    LACP    Te1/0/31(P) Te1/0/32(P)

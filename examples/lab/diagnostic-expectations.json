@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "diagnostic_request_sha256": "17d3d6e2f0c375de306953b941aa23713479976fdcab7860977da194480beeba",
+  "conditions": [
+    {
+      "id": "recorded-forward-rib",
+      "field": "forward_rib",
+      "expected": "recorded"
+    },
+    {
+      "id": "recorded-return-rib",
+      "field": "return_rib",
+      "expected": "recorded"
+    },
+    {
+      "id": "same-forward-rib-fib",
+      "field": "forward_rib_fib",
+      "expected": "matched_recorded_observations"
+    },
+    {
+      "id": "recorded-local-membership",
+      "field": "vlan_membership",
+      "expected": "listed"
+    },
+    {
+      "id": "expected-stp-field",
+      "field": "stp_state",
+      "expected": "FWD"
+    },
+    {
+      "id": "independent-acl-model",
+      "field": "acl_decision",
+      "expected": "permit"
+    },
+    {
+      "id": "match-selected-local-egress",
+      "field": "forward_egress_port",
+      "expected": "matched_recorded_observations"
+    }
+  ]
+}

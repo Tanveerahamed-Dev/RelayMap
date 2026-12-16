@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "source_snapshot_sha256": "",
+  "target_snapshot_sha256": "",
+  "rows": [
+    {
+      "id": "CABLE-LAB-01",
+      "source": {
+        "device": "nexus-local",
+        "port": "Eth1/17",
+        "switchport": "Ethernet1/17",
+        "vlan": 381,
+        "l2_scope": "lab-source-rack"
+      },
+      "target": {
+        "device": "core-01",
+        "port": "Gi1/0/1",
+        "switchport": "Gi1/0/1",
+        "vlan": 20,
+        "l2_scope": "lab-target-rack"
+      },
+      "source_endpoint": {
+        "address": "198.51.100.82",
+        "arp_context": "default"
+      }
+    },
+    {
+      "id": "CABLE-LAB-02",
+      "source": {
+        "device": "nexus-local",
+        "port": "Eth1/18",
+        "switchport": "Ethernet1/18",
+        "vlan": 20,
+        "l2_scope": "lab-source-rack"
+      },
+      "target": {
+        "device": "core-01",
+        "port": "Gi1/0/2",
+        "switchport": "Gi1/0/2",
+        "vlan": 382,
+        "l2_scope": "lab-target-rack"
+      },
+      "source_endpoint": null
+    }
+  ]
+}

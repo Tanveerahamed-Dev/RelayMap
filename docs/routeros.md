@@ -24,11 +24,26 @@ The [simulation](../examples/routeros/README.md) contains 25 accepted tables out
 | BLUE mark | 3 | `203.0.113.0/24` |
 | RED mark | 4 | `203.0.113.128/25`, reported as blackhole |
 
-![One recorded route for the RED context](routeros.png)
 
 The context argument is the one-based evidence row within the device's route response. Any row in a context can select it. The lookup compares the exact pair of routing table and routing mark values, including absent labels. It does not infer that an unlabeled table is the global table. The VRF interface and immediate gateway remain evidence fields. Only active rows are considered. All equal longest matches are returned. A [routing decision](https://manual.mikrotik.com/docs/user-guides/routing-and-networking-protocols/routing-decision/) can also involve policy, recursion and other state. No forwarding or drop verdict is inferred.
 
 The selection `route_entries` is separate from other profiles' generic route tables. It cannot qualify a next-hop discovery. A RouterOS lookup needs its own context. Browser summaries omit complete device tables once the route or combined ARP and bridge budget passes 10,000 rows. The full captured tables and the CLI remain available.
+
+### Review an offline recovery
+
+Use `routeros route ... --expected SHA256` with the independently kept
+digest of the recovered snapshot. A matched route in an ordinary
+Files recovery remains a historical observation. The lookup preserves
+the exact context row, native route row, raw response digest and the
+original plan's `transaction` label. It also reports
+`saved_authority.status: historical_only` and exits 2. The reference is
+the interrupted snapshot ID, not an externally verified original seal.
+Current means assigned to the selected saved run, not observed live.
+
+A saved `blackhole` token remains a table observation. It does not show
+that a real packet was dropped. A missing context or unobserved context
+continues to withhold the lookup independently of evidence age. Archived
+report HTML is not rewritten.
 
 ## Discovery and bridge evidence
 

@@ -57,7 +57,6 @@ The scheduler considers only eligible devices in the current discovery round. It
 
 ## Timing a command
 
-![Command timing table with separate response size, read time, capture, parsing and page preparation measurements](timings.png)
 
 Open **Connections** and choose **Command timings**. Use the column headings to sort. **Read** covers the device exchange or file read in milliseconds. A toolkit import may do work for several datasets during one read. A zero can mean the elapsed time was under one millisecond. SSH login and optional session setup are separate.
 

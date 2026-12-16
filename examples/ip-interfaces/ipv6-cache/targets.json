@@ -1,0 +1,5 @@
+{
+  "devices": [
+    {"name": "edge-cache", "host": "192.0.2.71", "platform": "cisco_ios", "datasets": ["ipv6_neighbors"]}
+  ]
+}

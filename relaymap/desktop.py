@@ -940,6 +940,36 @@ class Desktop:
         self.rail_canvas = scroller
         tk.Label(rail, text="RelayMap", font=("Segoe UI", 20, "bold"), fg="white",
                  bg=NAVY, padx=9).pack(anchor="w", pady=(0, 6))
+        self.evidence_review_button = tk.Button(
+            rail, text="Evidence review…", width=20, anchor="w", relief="flat", bd=0, padx=10, pady=5,
+            bg="#254852", fg="white", activebackground="#23605f", activeforeground="white",
+            command=self.open_evidence_review,
+        )
+        self.evidence_review_button.pack(fill="x", pady=(0, 5))
+        self.application_evidence_button = tk.Button(
+            rail, text="Application evidence…", width=20, anchor="w", relief="flat", bd=0, padx=10, pady=5,
+            bg="#254852", fg="white", activebackground="#23605f", activeforeground="white",
+            command=self.open_application_evidence,
+        )
+        self.application_evidence_button.pack(fill="x", pady=(0, 5))
+        self.project_transfer_button = tk.Button(
+            rail, text="Project transfer…", width=20, anchor="w", relief="flat", bd=0, padx=10, pady=5,
+            bg="#254852", fg="white", activebackground="#23605f", activeforeground="white",
+            command=self.open_project_transfer,
+        )
+        self.project_transfer_button.pack(fill="x", pady=(0, 5))
+        self.diagnostic_button = tk.Button(
+            rail, text="Reachability evidence…", width=20, anchor="w", relief="flat", bd=0, padx=10, pady=5,
+            bg="#254852", fg="white", activebackground="#23605f", activeforeground="white",
+            command=self.open_reachability_diagnostic,
+        )
+        self.diagnostic_button.pack(fill="x", pady=(0, 5))
+        self.saved_topology_button = tk.Button(
+            rail, text="Saved topology…", width=20, anchor="w", relief="flat", bd=0, padx=10, pady=5,
+            bg="#254852", fg="white", activebackground="#23605f", activeforeground="white",
+            command=self.open_saved_topology,
+        )
+        self.saved_topology_button.pack(fill="x", pady=(0, 5))
         self.tabs = {}
         for label, actions in (("EXPLORE", (DEMO, ARCHIVES, LAB, ROUTING_DEMO, LIMIT_DEMO, ACCESS_DEMO, CHASSIS_DEMO, FORWARDING_DEMO, HEALTH_DEMO, IP_DEMO, MERAKI_DEMO)), ("DEVICES", (BATCH,GAPS,SOURCES,LIVE, RAW, TOOLKIT,SCOPE)),
                                ("CONTROLLERS", (MERAKI_LIVE, MERAKI_FILES,MANAGER,CATALYST,APIC)),
@@ -978,7 +1008,8 @@ class Desktop:
         scroller.bind("<Configure>", resize_sidebar)
         for widget in (scroller, rail, *rail.winfo_children()):
             widget.bind("<MouseWheel>", lambda e: scroller.yview_scroll(-2 if e.delta > 0 else 2, "units"))
-        for item in self.tabs.values():
+        for item in (self.evidence_review_button, self.application_evidence_button, self.project_transfer_button,
+                     self.diagnostic_button, self.saved_topology_button, *self.tabs.values()):
             item.bind("<FocusIn>", reveal_tab)
         frame = tk.Frame(root, bg="white", padx=26, pady=23)
         frame.grid(row=0, column=1, sticky="nsew")
@@ -1726,6 +1757,36 @@ class Desktop:
         if folder:
             self.start(refresh_parent=folder)
 
+    def open_evidence_review(self):
+        if not self.busy:
+            from .evidence_panel import open_evidence_review
+
+            open_evidence_review(self.root)
+
+    def open_application_evidence(self):
+        if not self.busy:
+            from .application_panel import open_application_evidence
+
+            open_application_evidence(self.root)
+
+    def open_project_transfer(self):
+        if not self.busy:
+            from .project_transfer_panel import open_project_transfer
+
+            open_project_transfer(self.root)
+
+    def open_reachability_diagnostic(self):
+        if not self.busy:
+            from .diagnostic_panel import open_reachability_diagnostic
+
+            open_reachability_diagnostic(self.root)
+
+    def open_saved_topology(self):
+        if not self.busy:
+            from .saved_topology_panel import open_saved_topology
+
+            open_saved_topology(self.root)
+
     def open_snapshot(self):
         path = filedialog.askdirectory(parent=self.root, mustexist=True, title="Verify and open snapshot")
         if path:
@@ -1801,7 +1862,7 @@ class Desktop:
         self.routeros_toggle.configure(state="disabled")
         self.xr_toggle.configure(state="disabled")
         self.refresh_summary=None
-        for widget in [self.open,self.edit,self.refresh_button,self.partial_toggle,self.account_toggle,self.vedge_toggle,self.wireless_toggle,self.query_toggle,
+        for widget in [self.open,self.edit,self.evidence_review_button,self.application_evidence_button,self.refresh_button,self.partial_toggle,self.account_toggle,self.vedge_toggle,self.wireless_toggle,self.query_toggle,
                        self.history_button,self.history_toggle,self.limits_button,self.limit_toggle,self.network_toggle,self.profile_toggle,self.switching_toggle,self.scope_toggle,
                        *self.tabs.values(), *(row[2] for row in self.fields)]:
             widget.configure(state="disabled")
@@ -2218,7 +2279,7 @@ class Desktop:
         self.activity_board=None
         self.use_selected.configure(state="normal")
         self.activity_controls()
-        for widget in [self.open,self.edit,self.refresh_button,self.partial_toggle,self.account_toggle,self.vedge_toggle,self.wireless_toggle,self.query_toggle,
+        for widget in [self.open,self.edit,self.evidence_review_button,self.application_evidence_button,self.refresh_button,self.partial_toggle,self.account_toggle,self.vedge_toggle,self.wireless_toggle,self.query_toggle,
                        self.history_button,self.history_toggle,self.limits_button,self.limit_toggle,self.network_toggle,self.profile_toggle,self.switching_toggle,self.scope_toggle,
                        *self.tabs.values(), *(row[2] for row in self.fields)]:
             widget.configure(state="normal")

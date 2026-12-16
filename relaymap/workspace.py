@@ -50,7 +50,7 @@ def lab_assets():
         return
     with tempfile.TemporaryDirectory() as tmp:
         copy_wheel_resources(Path(tmp), "relaymap_lab",
-                             r"(?:(?:inventory|checks|session-limits|filters)\.json|reference/(?:devices\.csv|core\.json)|(?:before|after)/[\w-]+/[a-z_]+\.txt)")
+                             r"(?:(?:inventory|checks|session-limits|filters|evidence-review|coverage-census)\.json|acl-review\.(?:json|txt)|vendor-endpoints\.json|vendor-endpoint-review\.json|vendor-endpoints/[\w-]+/[a-z_]+\.txt|service-(?:network|bindings-template|question)\.json|service-network/[\w-]+/[a-z_]+\.txt|switchport-endpoint\.json|switchport-endpoint/[\w-]+/[a-z_]+\.txt|policy-interface\.json|acl-reference-template\.json|policy-interface/[\w-]+/[a-z_]+\.txt|(?:ios|nxos|eos)-bundle\.json|(?:ios|nxos|eos)-bundle/[\w-]+/[a-z_]+\.txt|(?:vlan-chain|port-vlan|lldp-pair|cdp-pair|port-vlan-compare|saved-command)-review\.json|cdp-pair\.json|cdp-pair/[\w-]+/cdp\.txt|diagnostic-(?:network|request|expectations|return-network|return-request|return-expectations|port-comparison-request|port-comparison-expectations)\.json|diagnostic-return-drop\.txt|topology-(?:inventory|review)\.json|topology-captures/[\w-]+/(?:lldp|cdp|interfaces)\.txt|ios-trunk-display\.txt|migration-(?:source|target|plan-template)\.json|migration-source/[\w-]+/[a-z_]+\.txt|why-plan-scopes\.json|why-plan-scope-inputs/[\w-]+/(?:vrfs|interfaces|routes\.BLUE|route_summary\.(?:BLUE|RED))\.txt|diagnostic-return-network/[\w-]+/[a-z_]+\.txt|diagnostic-acl\.txt|diagnostic-network/[\w-]+/(?:[a-z_]+|stp\.[0-9]{1,4})\.txt|port-vlan-change\.json|port-vlan-change/(?:before|after)/[\w-]+/(?:[a-z_]+|stp\.[0-9]{1,4})\.txt|reference/(?:devices\.csv|core\.json)|(?:before|after)/[\w-]+/[a-z_]+\.txt)")
         yield Path(tmp)
 
 
@@ -257,7 +257,9 @@ def forwarding_assets():
         yield folder
         return
     with tempfile.TemporaryDirectory() as tmp:
-        copy_wheel_resources(Path(tmp),"relaymap_forwarding",r"inventory\.json|responses/[\w-]+/[a-z_]+\.txt")
+        copy_wheel_resources(
+            Path(tmp), "relaymap_forwarding", r"(?:path/)?(?:inventory\.json|responses/[\w-]+/[a-z_]+\.txt)",
+        )
         yield Path(tmp)
 
 
@@ -265,6 +267,14 @@ def build_forwarding_demo(out, *, stop=None, progress=None):
     with forwarding_assets() as assets:
         devices=inventory(read_json(assets/"inventory.json"))
         run(devices,Files(assets/"responses"),out,stop=stop,progress=progress)
+    return verify(out)
+
+
+def build_forwarding_path_demo(out, *, stop=None, progress=None):
+    with forwarding_assets() as assets:
+        source = assets / "path"
+        devices = inventory(read_json(source / "inventory.json"))
+        run(devices, Files(source / "responses"), out, stop=stop, progress=progress)
     return verify(out)
 
 

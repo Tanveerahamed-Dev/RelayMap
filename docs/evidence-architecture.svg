@@ -1,0 +1,179 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1460 1138" width="1460" height="1138" role="img" aria-labelledby="map-title" aria-describedby="map-desc">
+  <title id="map-title">RelayMap evidence architecture: from saved reply to optional review</title>
+  <desc id="map-desc">Nine stages in a zigzag order. Choose local inputs, create a closed plan, select the next dataset, read and hash the saved reply, identify and parse native rows, seal the saved run, verify its read-only replay, bind normalized facts to native rows, and save a detached review. A reviewed version result can select the next permitted dataset. Separate graph, route, forwarding and application views use saved evidence and do not prove live delivery.</desc>
+  <defs>
+    <linearGradient id="navy" x2="1" y2="1">
+      <stop stop-color="#0b253d"/><stop offset="1" stop-color="#164957"/>
+    </linearGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#456e83"/>
+    </marker>
+    <marker id="conditional-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#8c5b18"/>
+    </marker>
+    <style>
+      text{font-family:"Segoe UI",Arial,sans-serif;fill:#133249}
+      .main-title{font-size:45px;font-weight:700;fill:#f6fbfd}
+      .subtitle{font-size:20px;fill:#d6eaf1}
+      .mono,.number,.badge,.band{font-family:Consolas,"DejaVu Sans Mono",monospace}
+      .top-label{font-size:15px;font-weight:700;letter-spacing:1.7px;fill:#a8e9df}
+      .card{fill:#fff;stroke:#b8cdd8;stroke-width:2}
+      .num-a{fill:#16476c}.num-b{fill:#705021}.num-c{fill:#0f6259}
+      .number{font-size:15px;font-weight:700;fill:#fff}
+      .card-title{font-size:25px;font-weight:700}
+      .copy{font-size:19px;fill:#345369}
+      .badge{font-size:14px;font-weight:700;letter-spacing:.5px;fill:#0d665c}
+      .band{font-size:15px;font-weight:700;letter-spacing:1.25px;fill:#234c65}
+      .line{fill:none;stroke:#456e83;stroke-width:3;marker-end:url(#arrow)}
+      .conditional{fill:none;stroke:#8c5b18;stroke-width:2.8;stroke-dasharray:6 6;marker-end:url(#conditional-arrow)}
+      .conditional-label{font-size:16px;font-weight:700;fill:#714513}
+      .support-title{font-size:19px;font-weight:700;fill:#214c5e}
+      .support-head{font-size:20px;font-weight:700}
+      .support-copy{font-size:17px;fill:#345369}
+      .small{font-size:16px;fill:#345369}
+    </style>
+  </defs>
+  <rect width="1460" height="1138" fill="#f3f7fa"/>
+  <rect width="1460" height="135" fill="url(#navy)"/>
+  <text x="58" y="35" class="top-label mono">RELAYMAP / LOCAL EVIDENCE ARCHITECTURE</text>
+  <text x="58" y="87" class="main-title">From a saved reply to a review</text>
+  <text x="60" y="115" class="subtitle">One observed offline path · private inputs · no new collection</text>
+  <text x="1396" y="45" text-anchor="end" class="top-label mono">SOURCE PIN c768552</text>
+
+  <rect x="42" y="151" width="1376" height="214" rx="19" fill="#e6eff6"/>
+  <text x="59" y="179" class="band">A / OPERATOR FILES AND CLOSED SELECTION</text>
+  <rect x="42" y="397" width="1376" height="217" rx="19" fill="#f7eedf"/>
+  <text x="59" y="425" class="band">B / RUN WRITER</text>
+  <rect x="42" y="644" width="1376" height="217" rx="19" fill="#e4f1ee"/>
+  <text x="59" y="672" class="band">C / SAVED EVIDENCE</text>
+
+  <path d="M475 273 H519" class="line"/>
+  <path d="M935 273 H979" class="line"/>
+  <path d="M1190 355 V429" class="line"/>
+  <path d="M984 520 H942" class="line"/>
+  <path d="M524 520 H482" class="line"/>
+  <path d="M270 604 V678" class="line"/>
+  <path d="M475 767 H519" class="line"/>
+  <path d="M935 767 H979" class="line"/>
+
+  <path d="M751 439 V385 H1105 V365" class="conditional"/>
+  <rect x="760" y="371" width="333" height="26" rx="7" fill="#fff7e7"/>
+  <text x="771" y="390" class="conditional-label">Version selects a reviewed next dataset</text>
+
+  <g>
+    <rect x="70" y="195" width="400" height="156" rx="16" class="card"/>
+    <circle cx="100" cy="225" r="16" class="num-a"/>
+    <text x="100" y="231" text-anchor="middle" class="number">01</text>
+    <text x="127" y="234" class="card-title">Choose local inputs</text>
+    <text x="91" y="271" class="copy">Inventory and saved response files.</text>
+    <text x="91" y="298" class="copy">The inventory limits the device list.</text>
+    <text x="91" y="331" class="badge">CLI · FILE SOURCE</text>
+  </g>
+
+  <g>
+    <rect x="530" y="195" width="400" height="156" rx="16" class="card"/>
+    <circle cx="560" cy="225" r="16" class="num-a"/>
+    <text x="560" y="231" text-anchor="middle" class="number">02</text>
+    <text x="587" y="234" class="card-title">Create a closed plan</text>
+    <text x="551" y="271" class="copy">Record limits, targets and sources.</text>
+    <text x="551" y="298" class="copy">Evidence can admit only a listed target.</text>
+    <text x="551" y="331" class="badge">PLAN · ELIGIBILITY</text>
+  </g>
+
+  <g>
+    <rect x="990" y="195" width="400" height="156" rx="16" class="card"/>
+    <circle cx="1020" cy="225" r="16" class="num-a"/>
+    <text x="1020" y="231" text-anchor="middle" class="number">03</text>
+    <text x="1047" y="234" class="card-title">Select the next dataset</text>
+    <text x="1011" y="271" class="copy">Use the reviewed list and prerequisites.</text>
+    <text x="1011" y="298" class="copy">For a profile branch, begin with version.</text>
+    <text x="1011" y="331" class="badge">SELECTOR · NOTHING SENT</text>
+  </g>
+
+  <g>
+    <rect x="990" y="442" width="400" height="156" rx="16" class="card"/>
+    <circle cx="1020" cy="472" r="16" class="num-b"/>
+    <text x="1020" y="478" text-anchor="middle" class="number">04</text>
+    <text x="1047" y="481" class="card-title">Read and hash bytes</text>
+    <text x="1011" y="518" class="copy">Read the selected bounded local file.</text>
+    <text x="1011" y="545" class="copy">Write raw bytes and record the digest.</text>
+    <text x="1011" y="578" class="badge">RAW REPLY · FILE BASIS</text>
+  </g>
+
+  <g>
+    <rect x="530" y="442" width="400" height="156" rx="16" class="card"/>
+    <circle cx="560" cy="472" r="16" class="num-b"/>
+    <text x="560" y="478" text-anchor="middle" class="number">05</text>
+    <text x="587" y="481" class="card-title">Identify and parse</text>
+    <text x="551" y="518" class="copy">Use the saved version reply if needed.</text>
+    <text x="551" y="545" class="copy">Verify native rows, or retain a gap.</text>
+    <text x="551" y="578" class="badge">NATIVE ROWS · RESULT STATUS</text>
+  </g>
+
+  <g>
+    <rect x="70" y="442" width="400" height="156" rx="16" class="card"/>
+    <circle cx="100" cy="472" r="16" class="num-b"/>
+    <text x="100" y="478" text-anchor="middle" class="number">06</text>
+    <text x="127" y="481" class="card-title">Seal the saved run</text>
+    <text x="91" y="518" class="copy">Assemble records and neighbor links.</text>
+    <text x="91" y="545" class="copy">Write the snapshot and checksum.</text>
+    <text x="91" y="578" class="badge">SEALED RUN · PRIVATE FILES</text>
+  </g>
+
+  <g>
+    <rect x="70" y="689" width="400" height="156" rx="16" class="card"/>
+    <circle cx="100" cy="719" r="16" class="num-c"/>
+    <text x="100" y="725" text-anchor="middle" class="number">07</text>
+    <text x="127" y="728" class="card-title">Verify the saved run</text>
+    <text x="91" y="765" class="copy">Check the seal and any supplied pin.</text>
+    <text x="91" y="792" class="copy">Rebuild rows, links and the report.</text>
+    <text x="91" y="825" class="badge">READ-ONLY REPLAY</text>
+  </g>
+
+  <g>
+    <rect x="530" y="689" width="400" height="156" rx="16" class="card"/>
+    <circle cx="560" cy="719" r="16" class="num-c"/>
+    <text x="560" y="725" text-anchor="middle" class="number">08</text>
+    <text x="587" y="728" class="card-title">Bind requested facts</text>
+    <text x="551" y="765" class="copy">Run one explicit question on saved data.</text>
+    <text x="551" y="792" class="copy">Link normalized values to native rows.</text>
+    <text x="551" y="825" class="badge">RECEIPTS · CURRENT OR EARLIER</text>
+  </g>
+
+  <g>
+    <rect x="990" y="689" width="400" height="156" rx="16" class="card"/>
+    <circle cx="1020" cy="719" r="16" class="num-c"/>
+    <text x="1020" y="725" text-anchor="middle" class="number">09</text>
+    <text x="1047" y="728" class="card-title">Save a review copy</text>
+    <text x="1011" y="765" class="copy">Write a new, detached review folder.</text>
+    <text x="1011" y="792" class="copy">Reopen with the same source pins.</text>
+    <text x="1011" y="825" class="badge">DETACHED JSON · SCRIPT-FREE HTML</text>
+  </g>
+
+
+  <text x="60" y="909" class="support-title">Optional views from verified saved evidence</text>
+  <text x="1397" y="909" text-anchor="end" class="small">These are not additional collection stages.</text>
+  <g>
+    <rect x="60" y="925" width="422" height="113" rx="13" class="card"/>
+    <text x="77" y="954" class="support-head">Neighbor evidence</text>
+    <text x="77" y="983" class="support-copy">Read recorded graph and local port pairs.</text>
+    <text x="77" y="1009" class="support-copy">No proof of a packet path.</text>
+  </g>
+  <g>
+    <rect x="520" y="925" width="422" height="113" rx="13" class="card"/>
+    <text x="537" y="954" class="support-head">Route and forwarding evidence</text>
+    <text x="537" y="983" class="support-copy">Read saved RIBs; add selected FIB witnesses.</text>
+    <text x="537" y="1009" class="support-copy">Forward and return are independent.</text>
+  </g>
+  <g>
+    <rect x="980" y="925" width="422" height="113" rx="13" class="card"/>
+    <text x="997" y="954" class="support-head">Declared identity and model</text>
+    <text x="997" y="983" class="support-copy">Bind reviewed service or policy inputs.</text>
+    <text x="997" y="1009" class="support-copy">No live health or policy enforcement claim.</text>
+  </g>
+  <path d="M60 1064 H1401" stroke="#bfd4dd" stroke-width="2"/>
+  <text x="60" y="1094" class="small"><tspan font-weight="700">Recorded:</tspan> qualified saved observation</text>
+  <text x="520" y="1094" class="small"><tspan font-weight="700">Modeled:</tspan> bounded saved-input result</text>
+  <text x="980" y="1094" class="small"><tspan font-weight="700">Unknown:</tspan> evidence does not establish it</text>
+  <text x="60" y="1117" class="small">Verified fictional local walkthrough · source and limits in the companion guide</text>
+</svg>

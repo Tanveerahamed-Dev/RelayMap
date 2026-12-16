@@ -1,0 +1,5 @@
+VLAN Name                             Status    Ports
+---- -------------------------------- --------- -------------------------------
+1    default                          active    Eth1/1, Eth1/2
+10   Design                           active    Eth1/1, Eth1/2
+20   Research                         active    Eth1/1, Eth1/2

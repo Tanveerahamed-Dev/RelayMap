@@ -2,7 +2,6 @@
 
 Route limits are optional. A limit applies to one selected IPv4 route table on one device. RelayMap reads the summary first. It reads the full table only when every selected count is usable and within its ceiling. A number equal to the ceiling qualifies. A zero limit is different from leaving the field blank.
 
-![Six routing decisions across three simulated routers. The RED summary reports 80,001 BGP entries above a configured ceiling of 40,000.](route-limits.png)
 
 ## Try the decisions offline
 

@@ -1,0 +1,3 @@
+VLAN MAC Address Type age Secure NTFY Ports
+---------+-----------------+--------+---------+------+----+------------------
+* 381 0200.00fe.0082 dynamic 0 F F Eth1/17

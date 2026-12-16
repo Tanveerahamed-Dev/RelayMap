@@ -32,7 +32,6 @@ Invoke-Item -LiteralPath .\runs\junos\report.html
 
 The [example](../examples/junos-chassis/README.md) is simulated and uses documentation addresses. In the portable folder, substitute `.\RelayMap-CLI.exe` for `uv run --locked relaymap`. The demo and replay return 0 because all four requested tables were accepted. The separate evidence command returns 2 because a port conflict needs review.
 
-![Three simulated Junos members with two supported pairs and a conflicting report from FPC 0](junos-chassis.png)
 
 1. On **edge-stack**, select the line between members 0 and 1. The supporting records are two port rows, two member rows and the device observations from three topology sections for each endpoint. The line represents those reports. Current forwarding is unknown.
 2. Select the amber finding. Inspect the port link to row 5. Member 0 reports its second port Up while member 2 reports its corresponding port Down. The membership table and topology alone cannot supply the missing operational agreement. This pair has no line.

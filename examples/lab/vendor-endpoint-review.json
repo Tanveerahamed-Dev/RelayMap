@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "questions": [
+    {"id":"nx-local", "kind":"vendor_endpoint", "device":"nexus-local", "address":"198.51.100.82", "vlan":381, "vrf":"default"},
+    {"id":"eos-local", "kind":"vendor_endpoint", "device":"eos-local", "address":"198.51.100.82", "vlan":381, "vrf":"Site.Blue"},
+    {"id":"scope-is-not-shared", "kind":"vendor_endpoint", "device":"eos-local", "address":"198.51.100.82", "vlan":381, "vrf":"default"}
+  ]
+}

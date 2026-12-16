@@ -2,7 +2,6 @@
 
 Use a mixed collection when a reviewed CLI inventory and one or more controller scopes belong in a single review. Each job keeps its own settings, credentials and progress. A completed job has its own evidence and sealed snapshot. The top-level report links to the verified sources and a combined inventory. It keeps overlapping addresses and serial numbers visible and preserves each source identity.
 
-![The mixed collection shows four source jobs, overlapping worker times, 16 device records and a partial Manager export.](mixed-collection.png)
 
 [IP Fabric describes combining CLI and API discovery](https://docs.ipfabric.io/latest/overview/How_Discovery_Works/API_discovery/). RelayMap implements this workflow locally. The batch file, directory layout, digests and controls on this page belong to RelayMap. They are independent of any vendor interface. No service has to run between collections.
 

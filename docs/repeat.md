@@ -10,7 +10,6 @@ Each selection creates a separate batch. The new inventory contains just the ver
 
 In Windows, choose **Mixed collection → Selected-source example → Run example**. The example writes its own editable batch JSON, public sample files and two separate reports to a new local folder. It uses no credentials or network access.
 
-![Selected-source report showing a recovered Junos topology input and a recovered Nexus forwarding table. A third input is still incomplete.](repeated-sources.png)
 
 | Position in the first batch | Source | First capture | Repeated capture |
 | --- | --- | --- | --- |

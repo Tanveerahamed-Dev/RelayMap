@@ -8,7 +8,6 @@ Use **IP Fabric archives** in the Windows application or `relaymap archive` in a
 
 Choose **IP Fabric archives → Offline archive example → Run example**. The four devices, addresses and responses are simulations based on the [packaged campus](../examples/demo/README.md). The [example generator](../relaymap/archive_demo.py) writes a minimal test layout. Never import those files into a real appliance.
 
-![Simulated comparison with three shared devices, one later device and a withheld response](archive-example.png)
 
 1. Switch between **Earlier** and **Later**. There are two shared links and a third link involving the device observed only later. The same paired devices stay in place.
 2. Select **Withheld**. The later port request on **floor-01** has no usable text. A blank reply cannot confirm whether any ports exist.

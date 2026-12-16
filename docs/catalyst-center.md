@@ -4,7 +4,6 @@ Use **Catalyst Center** to import recorded responses or collect from one reviewe
 
 **Qualification** — The five operations and 64 selected row fields were checked against a pinned Cisco SDK and its schema tests. The examples here are simulations. There has been no run against a deployed controller. Role permissions, compatibility with other versions, the meaning of missing fields, and the extent to which device and port IDs agree across real deployments remain unverified.
 
-![Two reports for the same simulated local port, with conflicting evidence kept for review](catalyst-center.png)
 
 ## Try it without a network
 

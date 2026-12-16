@@ -1,0 +1,4 @@
+IPv6 Address               Age Link-layer Addr State Interface
+FE80::2                       4 0200.00ab.1201 STALE Vl6
+FE80::2                       0 0200.00ab.1202 REACH Vl7
+2001:DB8:10::2                0 -              INCMP GigabitEthernet0/0/2

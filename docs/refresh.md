@@ -18,7 +18,6 @@ Invoke-Item -LiteralPath .\runs\refresh\report.html
 
 The lab intentionally returns 3 for a failing condition. In the first run six simulated devices supply 51 datasets. The follow-up processes 19 datasets from the core and border only. Four have changed values, one has a timer-only change and 14 match. The remaining 32 are marked **Not refreshed**. Five checks are unknown and one fails. The two-device follow-up contains no new response for any of the four retained switches.
 
-![Selective refresh showing the origin and processing time of each transaction](refresh.png)
 
 ## Choose the parent
 
@@ -74,6 +73,18 @@ The discovery receipt for the border device points to earlier evidence from the 
 | CSV | In a refresh report, the device list, device evidence tables and search results carry a Basis column for the corresponding device. |
 
 A mixed-time capture, import or replay returns 2 to distinguish it from a complete new collection. Its JSON includes current coverage and the device list by origin. The separate `freshness` command reports the selection and returns 0 for a completed selection without current gaps. A successful comparison with an explicitly supplied parent returns a verified parent record. A missing parent argument leaves that comparison unverified. A digest adjacent to the data does not independently establish authenticity.
+
+### Check the evidence for one adjacency chain
+
+~~~powershell
+uv run --locked relaymap path runs/original core-01 floor-02 --evidence --expected SHA256
+~~~
+
+The optional digest is kept separately from the snapshot. Exit 0 describes recorded adjacency only; exit 2 means inconclusive, and exit 1 means an input or verification error. Without the evidence option, the original path view is unchanged.
+
+A reported reciprocal link can combine a newly processed neighbor reply with a retained reply from a different run. An evidence-qualified adjacency report keeps the chosen port pairs and the original chain status, and labels each participating reply by its source run. Inspect the one-based observation and native row positions, reply digest, recorded capture time, and any LLDP summary row used to identify the local port. The report does not open the parent files.
+
+A chain qualifies as recorded adjacency only when each hop has both directions supported by bound LLDP or CDP device receipts from this run. An earlier, recovered, one-sided or controller-only observation cannot supply a missing direction. Unrelated retained devices do not disqualify a chain. The qualifier describes the one chain already selected: an inconclusive result does not prove that no other observation path exists. An import time is not the originating device's observation time; a qualified chain establishes neither simultaneity nor packet delivery.
 
 ## Integrity and interruption
 

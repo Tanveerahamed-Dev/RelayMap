@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "snapshot": "REPLACE_WITH_EXACT_SAVED_RUN_ID",
+  "device": "policy-gateway",
+  "interface": "GigabitEthernet0/0",
+  "direction": "inbound",
+  "acl": "REVIEW-LAB",
+  "flow": {
+    "source": "192.0.2.10",
+    "destination": "198.51.100.20",
+    "protocol": "tcp",
+    "source_port": 55000,
+    "destination_port": 443
+  },
+  "expected_sequences": [10, 20, 30]
+}

@@ -1,0 +1,3 @@
+Gateway of last resort is not set
+
+S      198.51.100.0/24 [1/0] via 192.0.2.61

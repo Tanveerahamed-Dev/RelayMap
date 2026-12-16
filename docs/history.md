@@ -2,7 +2,6 @@
 
 **Discovery history** compares local RelayMap snapshots without initiating collection. It separates a failed or missing observation from an omitted device and from evidence copied by a [selective refresh](refresh.md). The report shows outcomes, dates, identifiers, row counts and hashes. Original rows and response bodies stay in the snapshot folders.
 
-![Five local runs showing selected devices, prior observations, missing seed evidence and restoration](history.png)
 
 ## Start with the five-run example
 

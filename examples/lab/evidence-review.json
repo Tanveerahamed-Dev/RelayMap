@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "questions": [
+    {
+      "id": "local-address",
+      "kind": "facts",
+      "device": "floor-01",
+      "table": "addresses"
+    },
+    {
+      "id": "recorded-neighbor",
+      "kind": "adjacency",
+      "source": "core-01",
+      "target": "floor-02"
+    },
+    {
+      "id": "saved-office-route",
+      "kind": "rib",
+      "device": "border-01",
+      "destination": "198.51.100.55",
+      "vrf": "default"
+    },
+    {
+      "id": "separate-return",
+      "kind": "rib_pair",
+      "source_device": "border-01",
+      "source_ip": "203.0.113.42",
+      "source_vrf": "default",
+      "destination_device": "core-01",
+      "destination_ip": "198.51.100.55",
+      "destination_vrf": "default"
+    },
+    {
+      "id": "local-arp-and-fdb",
+      "kind": "endpoint",
+      "device": "floor-01",
+      "address": "192.0.2.1",
+      "vlan": 10
+    },
+    {
+      "id": "changes",
+      "kind": "changes"
+    }
+  ]
+}

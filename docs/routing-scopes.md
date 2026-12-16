@@ -4,7 +4,6 @@ A **virtual routing and forwarding instance** (VRF) has a separate routing table
 
 Try the [four-device simulation](../examples/routing/README.md). Choose **Routing tables**, click the BLUE label for `edge`, then trace `198.51.100.55`. Switch to RED to see the other captured next hop.
 
-![The BLUE routing candidate with links to the route and interface evidence](routing.png)
 
 ## Select named tables
 

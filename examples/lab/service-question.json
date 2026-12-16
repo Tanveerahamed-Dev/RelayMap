@@ -1,0 +1,5 @@
+{
+  "schema": 1,
+  "selection": {"revision":"practice-r1","workload":"training-portal","service":"orders","protocol":"tcp","port":443},
+  "source": {"device":"service-west","address":"198.51.100.42","vrf":"@unnamed"}
+}

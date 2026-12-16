@@ -62,6 +62,58 @@ def local_output(path):
     return target
 
 
+def inside_local_folder(target, source):
+    """Compare output path and existing ancestors after local/ordinary checks."""
+    if target.is_relative_to(source):
+        return True
+    # Windows drive aliases, including a local SUBST drive, can have
+    # distinct path text but identify the same directory.
+    for parent in target.parents:
+        try:
+            if parent.samefile(source):
+                return True
+        except FileNotFoundError:
+            continue
+    return False
+
+
+def _write_new_local_report(path, page, *, source_folders, limit, outside_message, extension):
+    """Create exclusively, keep host permissions explicit, and read back the exact bytes."""
+    kind = extension[1:].upper()
+    if not isinstance(page, bytes) or not page or len(page) > limit:
+        raise ValueError(f"{kind} report exceeds its output limit")
+    target = local_output(path)
+    if target.suffix.casefold() != extension:
+        raise ValueError(f"use a new local {extension} report filename")
+    sources = tuple(local_folder(source) for source in source_folders)
+    if any(inside_local_folder(target, source) for source in sources):
+        raise ValueError(outside_message)
+    target = local_output(target)
+    if any(inside_local_folder(target, source) for source in sources):
+        raise ValueError(outside_message)
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
+    fd = os.open(target, flags, 0o600)
+    with os.fdopen(fd, "wb") as stream:
+        stream.write(page)
+        stream.flush()
+        os.fsync(stream.fileno())
+    if local_read(target, limit) != page:
+        raise ValueError(f"local {kind} report write verification failed")
+    return target
+
+
+def write_new_local_html(path, page, *, source_folders, limit, outside_message):
+    """Write local-only HTML requesting 0600 on POSIX; Windows inherits its folder ACL."""
+    return _write_new_local_report(path,page,source_folders=source_folders,limit=limit,
+                                   outside_message=outside_message,extension=".html")
+
+
+def write_new_local_csv(path, page, *, source_folders, limit, outside_message):
+    """Write a local-only values document with the same exclusive protection as HTML."""
+    return _write_new_local_report(path,page,source_folders=source_folders,limit=limit,
+                                   outside_message=outside_message,extension=".csv")
+
+
 def create_local_folder(folder):
     """Create a new local output directory, checking ancestors before any write."""
     path = _folder_path(folder)

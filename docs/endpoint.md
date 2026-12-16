@@ -40,6 +40,25 @@ Duplicate and conflicting rows remain visible. A shared MAC can appear in severa
 | `no_captured_match` | 2 | No matching row in the parsed tables. Other routing instances or omitted lines may contain evidence. |
 | Input or verification error | 1 | The query or snapshot could not be used. |
 
+### Earlier observations in a completed continuation
+
+Use `locate SNAPSHOT QUERY --expected SHA256` with the independently
+kept snapshot digest to review copied evidence. A participating ARP
+or MAC row from an earlier transaction stays visible with its own
+`basis`, original digest and copied record reference. An earlier match
+returns **Partial** (exit 2), not a new observation. An optional exact
+port-status row can carry its own earlier label without changing the
+coverage rule. Plain selective-refresh and exact device/VLAN/VRF
+review keep their existing behavior.
+
+If only earlier ARP evidence supports an IPv4 lookup's MAC candidate,
+`association_basis: earlier_arp_only` describes that association.
+A newly assigned MAC row stays an independent observation, not a
+new IPv4 association. A literal MAC search does not derive an ARP
+association. A separate current-only match stays inspectable and does
+not imply complete coverage for the entire run. Current refers to
+assignment in the selected saved run, not live state.
+
 ## Parser and fixture evidence
 
 The output above is RelayMap's local format. The underlying [NTC 9.1.0 templates](https://github.com/networktocode/ntc-templates/tree/e60dae39a28d148253e751176bd3ff15e35bfd56/ntc_templates/templates) supply the following source fields, lowercased by the parser.

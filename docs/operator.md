@@ -122,9 +122,22 @@ Each check applies to every listed device of the selected platform unless you pr
 
 A contradictory comparable row fails the device check. Absent devices, missing captures, empty selections and noncomparable values remain unknown. No matching rows never count as a pass. Reports retain a bounded sample of up to twenty non-passing row references per evaluation. The original tables remain available in the device inspector.
 
+An accepted reply copied from an earlier completed transaction into a **continued** run cannot pass or fail a current check. This also applies to a completed reply in a direct offline Files **recovery**. The output identifies the exact saved result, raw reply digest and recorded recovery origin. Selectively retained devices still report `not_refreshed`. Independently current rows still evaluate; missing or rejected replies keep their original reasons. These checks do not observe current devices.
+
 ```powershell
 relaymap check runs/change-lab/after examples/lab/checks.json
 relaymap assurance runs/change-lab/after
 ```
+
+For a completed Files continuation, `assurance` retains the stored
+`dataset_coverage` counts and original review findings. Use the separate
+`current_assignment` section for saved positions assigned to this run
+versus selectively retained or continued. The command exits 2 when an
+earlier assignment participates, even if all stored tables parsed and
+no finding was reported. The numbered review sources describe the exact
+native receipts, not new findings or physical causes. Unbound review
+sources are not current evidence. The original sealed HTML remains a
+historical report and is not rewritten. No packet delivery or live state
+is established by an assigned saved receipt.
 
 **Review** lists candidates from built-in evidence checks, such as conflicting address observations and one-sided links. **Intent checks** evaluates your explicit expectations. Neither implies the private IP Fabric rule engine was reproduced.

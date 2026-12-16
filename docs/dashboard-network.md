@@ -14,7 +14,6 @@ uv run --locked relaymap meraki evidence runs/harbor --table wireless
 Invoke-Item -LiteralPath .\runs\harbor\report.html
 ```
 
-![Configured routes from a switch, switch stack and appliance network](dashboard-network.png)
 
 ## Source contracts
 
@@ -56,7 +55,6 @@ The [IP Fabric 8.2.0 matrix](https://matrix.ipfabric.io/8.2.0/family/200121779) 
 | `aggregations` | Member serial and port ID with scoped switch-port references. Missing or ambiguous port evidence is identified separately. |
 | `spanning_tree` | Network RSTP configuration and supplied priorities. No current root, role or forwarding decision is inferred. |
 
-![BSSID status rows in the offline wireless example](dashboard-wireless.png)
 
 A static route cannot establish the active routing table, preference against dynamic protocols, adjacency, forwarding or delivery. Disabled appliance routes receive no subnet association. Missing VRFs, contradictory gateway VLANs, self-referential IPs, duplicate identifiers and multiple matches remain explicit. No management next hop is substituted for a missing data-plane next hop.
 

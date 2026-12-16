@@ -1,0 +1,27 @@
+{
+  "schema": 2,
+  "flow": {
+    "source": {
+      "device": "lab-leaf",
+      "ip": "192.0.2.94",
+      "vrf": "default"
+    },
+    "destination": {
+      "device": "lab-leaf",
+      "ip": "192.0.2.95",
+      "vrf": "default"
+    },
+    "protocol": "tcp",
+    "source_port": 49123,
+    "destination_port": 443
+  },
+  "forward_fib": null,
+  "return_fib": null,
+  "port": {
+    "device": "lab-leaf",
+    "port": "Eth1/2",
+    "switchport": "Ethernet1/2",
+    "vlan": 10,
+    "dataset": "stp.10"
+  }
+}

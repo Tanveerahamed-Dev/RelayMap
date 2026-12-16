@@ -18,7 +18,6 @@ uv run --locked relaymap sites verify runs/sites
 Invoke-Item -LiteralPath .\runs\sites\report.html
 ```
 
-![Three independent site assignments with two returns and one shared login address](sites.png)
 
 | Site | Result in the simulation |
 | --- | --- |

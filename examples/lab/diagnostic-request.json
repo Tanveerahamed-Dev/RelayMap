@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "flow": {
+    "source": {
+      "device": "fabric-a",
+      "ip": "192.0.2.1",
+      "vrf": "default"
+    },
+    "destination": {
+      "device": "fabric-b",
+      "ip": "198.51.100.44",
+      "vrf": "default"
+    },
+    "protocol": "tcp",
+    "source_port": 53000,
+    "destination_port": 443
+  },
+  "forward_fib": {
+    "fabric-a": "fib",
+    "fabric-b": "fib"
+  },
+  "adjacency": {
+    "source": "fabric-a",
+    "target": "fabric-b"
+  },
+  "port": {
+    "device": "fabric-a",
+    "port": "Eth1/2",
+    "switchport": "Ethernet1/2",
+    "vlan": 10,
+    "dataset": "stp.10"
+  },
+  "acl": {
+    "name": "REVIEW-DEMO",
+    "sequences": [
+      10,
+      20
+    ]
+  }
+}

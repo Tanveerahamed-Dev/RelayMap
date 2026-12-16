@@ -1,0 +1,5 @@
+--------------------------------------------------------------------------------
+Port          Name               Status    Vlan      Duplex  Speed   Type
+--------------------------------------------------------------------------------
+Eth1/1        core-01            connected trunk     full    1000    1000base-T
+Eth1/2        core-01            connected trunk     full    1000    1000base-T

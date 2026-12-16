@@ -17,7 +17,6 @@ Invoke-Item -LiteralPath .\runs\xr\report.html
 
 The [five-device simulation](../examples/xr/README.md) has 15 accepted selections of 17, with 37 parsed records. The return code is 2 because the example deliberately includes a withheld device and missing VRF. No remote sessions are opened.
 
-![IOS XR discovery report showing a backup next hop, a different OSPF scope and a BGP row without a numeric count](ios-xr.png)
 
 One address can appear in several records with different meanings. Here the address of `held-01` appears in three places.
 
@@ -33,7 +32,6 @@ Three other entries did qualify. Open each source row and check the VRF inventor
 
 Open **Routes**, keep `metro-01` selected and enter `203.0.113.77`. Choose **Compare**, then **Trace this VRF**.
 
-![IOS XR scoped lookup with independent red and blue next hops and the skipped gold table](xr-routes.png)
 
 | Selection | Evidence |
 | --- | --- |

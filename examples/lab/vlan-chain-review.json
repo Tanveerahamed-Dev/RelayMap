@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "questions": [
+    {"id":"observed-single-hop","kind":"vlan_chain","source":"core-01","target":"access-01","vlan":20},
+    {"id":"different-native-fields","kind":"vlan_chain","source":"core-01","target":"nexus-01","vlan":20},
+    {"id":"chain-hits-bound","kind":"vlan_chain","source":"core-01","target":"nexus-01","vlan":20,"max_hops":1}
+  ]
+}

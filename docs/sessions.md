@@ -29,6 +29,28 @@ The [offline qualification](../tests/verify_identification.py) uses the same pin
 
 Without `branches` the shared auto selection is limited to version, inventory, interfaces, LLDP, VLANs, ARP and MAC, with version first. Every candidate branch is visible in `plan`. For one of the eight supported profiles, set the local field `confirm_platform` to true with version first to require confirmation. The default is false. [A Nexus 9000 advisory](https://docs.ipfabric.io/latest/support/known_issues/Vendors/cisco/Nexus_9k_Show_Version/) reports a version command hang on release 7.0(3)I7(4). Review that command before collecting. Use an explicit platform and omit the version selection for affected devices.
 
+### Read-only OS family evidence
+
+Run **identify FILE --family-evidence** to explain a saved version reply and show an advisory OS-family observation. For example, with the bundled identification fixture:
+
+~~~powershell
+uv run --locked relaymap identify examples/identification/responses/floor-01/version.txt --family-evidence
+~~~
+
+The additional JSON field **family_evidence** reports the state, vendor, family, reason and source line numbers. For that fixture, **matched_profile** remains **cisco_ios** while the advisory family is **ios-xe**. Family evidence never changes the selected profile, the allowed commands, or existing snapshots and receipts. No network connection is opened.
+
+| State | Meaning |
+|---|---|
+| observed | The existing parser and boundary check accepted a qualified profile. For IOS XE the primary line has an explicit inline IOS-XE label or a compatible, preceding dedicated version heading. |
+| family_only | The existing IOS profile was accepted but the reply did not establish a variant. The family is **ios-family**, not an assumption of classic IOS. |
+| profile_only | The collection profile was accepted but this report does not assign a more specific family label. |
+| withheld | The existing classification was rejected or the optional family evidence conflicts or does not qualify. |
+
+The explicit heading is not sufficient by itself. For IOS XE the selected primary version line must supply the parsed release, the uptime must follow it, and extra parser-shaped software version records prevent refinement. For two version headings, the dedicated heading must be immediately before the primary one (blank lines are allowed). Dotted numeric components are compared without leading zeros, and suffixes must agree. A known Cisco copyright notice is not a version heading. These are deliberately conservative conditions; unfamiliar banners or release shapes can remain unqualified. Cisco publishes examples with separate or inline headings in its [Catalyst 9300 command reference](https://www.cisco.com/c/en/us/td/docs/switches/lan/catalyst9300/software/release/17-2/command_reference/b_172_9300_cr/system_management_commands.html) and [IOS XE command reference](https://www.cisco.com/c/en/us/td/docs/ios-xml/ios/fundamentals/command/xe3se/3850/fundamentals-xe-3se-3850-cr-book/show-commands-xe-3se.html).
+
+Evidence line numbers are 1-based after normalizing CRLF and CRCRLF. At most the first two XE heading signals are returned; they are witnesses, not a total count. The SHA-256 still identifies the original bytes. No reply text is added to the JSON. The opt-in command exits 0 for **observed**, 2 for an unresolved family, and 1 for an input error; plain identify and the existing --explain keep their prior output and exit behavior.
+
+
 ## Pagination
 
 The default behavior leaves terminal settings alone and fails closed on recognized pager markers. To opt in, set the local field `disable_paging` to true on a supported, explicitly selected SSH platform. The plan lists the exact setup command. The collector expects an operational prompt at login. Do not use a login that enters a configuration shell.

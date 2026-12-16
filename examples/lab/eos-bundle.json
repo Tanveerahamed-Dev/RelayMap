@@ -1,0 +1,12 @@
+{
+  "devices": [
+    {
+      "name": "eos-bundle",
+      "host": "192.0.2.109",
+      "platform": "arista_eos",
+      "datasets": [
+        "bundles"
+      ]
+    }
+  ]
+}

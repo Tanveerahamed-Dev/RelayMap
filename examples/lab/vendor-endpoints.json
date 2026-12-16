@@ -1,0 +1,6 @@
+{
+  "devices": [
+    {"name":"nexus-local", "host":"192.0.2.37", "platform":"cisco_nxos", "datasets":["arp","mac"]},
+    {"name":"eos-local", "host":"192.0.2.38", "platform":"arista_eos", "datasets":["arp","mac"]}
+  ]
+}

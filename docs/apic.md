@@ -69,13 +69,57 @@ Invoke-Item -LiteralPath .\runs\aci\report.html
 
 The demo, replay and evidence commands return 2 because three endpoints have no reported path. A successful input check returns 0. A digest mismatch returns 1. Save the snapshot digest separately before moving or archiving a run.
 
-![An offline ACI example showing two matching bindings and three unavailable paths](apic.png)
 
 - In **Endpoints**, open `00:de:ad:00:01:01`. Follow the ten object references. Select object 37 to see the App group, its position under the tenant and its parent application. The receipt shows one digest of the exact original file and another of the saved projection. The browser checks either selected file locally. The CLI input check also rebuilds the selected properties and positions.
 - In **Groups**, search for `Web`. The two groups belong to Shop and Shop2. Only one has a configured path. None of the three Web endpoints has a path observation. Look in **Contracts** for the two consumer references, one provider and one filter reference. The recorded filter contains a service name. RelayMap preserves it without converting it to a port number or predicting policy enforcement.
 - In **LLDP**, open a reporting node to inspect its source. The peer name can match a unique node, but a port description alone does not prove a reciprocal link. There are five directional reports and no asserted physical links. Management addresses never enter a login queue.
 - In **Objects**, select a class or search all selected fields. Each local object number refers to one receipt and a one-based position at each level, including any skipped entries. The detail view also displays zero-based array indices. CLI object numbers, request numbers and evidence references start at 1. Output offsets for `--offset` start at 0. Use `--limit` for 1 to 10,000 records per page.
 - In **Coverage**, zero means an accepted class response contained no objects. An absent class in an export has unknown coverage. Rejected responses, unselected classes, export-only classes and steps never reached are different states. A node table count and a class count measure different things. The example projects 65 objects into 16 node tables with 19 rows and separate fabric observations.
+
+
+### Trace one exact saved ACI projection
+
+Use the same original fictional export and the separately kept snapshot
+SHA-256. This command uses local files only. It does not access APIC or
+issue a device command. It does not open a browser.
+
+~~~powershell
+relaymap apic projection-receipt runs/aci --receipt 1 --object 34 --expected $run.sha256 --input examples/apic/sample_export.json --report "APIC projection trace.html"
+~~~
+
+The selected global object and receipt-local object both have ordinal
+**34**. The class is **fvRsBd**, under **fvAEPg**. Its source position
+**[24, 4, 1, 1]** is a top-level export index and three child indexes,
+not a text line or a page from a controller. Present field names are
+**rn** and **tnFvBDName**. No attribute values, controller address or
+source paths are in the report.
+
+The original input SHA-256 and canonical projection SHA-256 are
+separate from the selected receipt chain link, exact receipt file
+SHA-256 and whole-run chain tail. A plan scope digest is not the capture
+journal plan digest. A match proves only the submitted bytes and their
+projection under the reviewed local schema, not device identity,
+acquisition time or a complete fabric.
+
+Without `--input`, the selected saved projection can verify, but the
+original has not been checked again. A selected class file with zero
+objects remains verified empty. A class not seen in the export is not
+proof of zero. An earlier or unsupported capture, rejected or unvisited
+receipt, or object from another receipt never becomes selected evidence.
+A selected original that does not match the receipt fails; fix the source
+choice rather than replacing the expected digest. The report is written
+only to a new local file outside the snapshot.
+
+- **0:** The selected original reproduced the stored projection and the
+  requested object, if any. The example run itself remains marked incomplete.
+- **2:** Only the stored projection verified, or the selection is held.
+  Read the specific reason. CLI usage errors also use the argument parser's
+  exit code and do not output a receipt.
+- **1:** A required digest, file or proof failed. Do not use that result.
+
+This trace explains saved ACI projection only. It does not establish
+a physical link, an enforced contract, working forwarding or any FTD
+parser behavior.
 
 ## Use existing files
 

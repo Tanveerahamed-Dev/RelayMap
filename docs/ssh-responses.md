@@ -38,7 +38,6 @@ Invoke-Item -LiteralPath .\runs\ssh\comparison\report.html
 
 Open **SSH responses**. Filter by **Output resumed** and inspect the version response. Choose **Collection evidence** to verify the original body with its recorded hash. The timer and delivery observations are local measurements, separate from TextFSM parsing. The review returns code 2 when a response resumed after a possible prompt, a selection was unavailable, earlier transactions are present or there are no measurements.
 
-![SSH responses in the simulated idle-timeout run](ssh-responses.png)
 
 | Display | Interpretation |
 | --- | --- |

@@ -6,7 +6,6 @@ Use **Missing tables** when a completed direct collection has gaps and a full de
 
 Choose **Missing tables → Three-request example → Run example** on Windows. The example is entirely local. It starts with the six-device [change lab](../examples/lab/README.md). The later lab input has two deliberately absent files among 51 selected tables.
 
-![The follow-up accepted both missing tables after checking the same listed source again. Three of 51 original tables were selected.](gap-followup.png)
 
 | Device | Role | Reason |
 | --- | --- | --- |

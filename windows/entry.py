@@ -219,6 +219,8 @@ def check_desktop():
 if __name__ == "__main__":
     if sys.argv[1:] == ["--check-desktop"]:
         check_desktop()
+    elif sys.argv[1:] == ["--check-evidence-desktop"]:
+        raise SystemExit(cli.main(["evidence-desktop-check"]))
     elif Path(sys.executable).stem.casefold() == "relaymap":
         desktop.main()
     else:

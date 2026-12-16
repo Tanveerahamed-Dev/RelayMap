@@ -1,0 +1,5 @@
+{
+  "devices": [
+    {"name":"floor-bundle", "host":"192.0.2.90", "platform":"cisco_ios", "datasets":["bundles"]}
+  ]
+}

@@ -2,7 +2,6 @@
 
 Use **Activity** in the desktop launcher during collection. After a fast local example, choose **Last activity**. The display receives updates from the collector. It opens no device session, consumes no credentials and sends no requests. Closing the activity window or choosing **Pause view** leaves collection running. **Stop** on the main window still controls cancellation.
 
-![A simulated routing collection with eleven parsed steps and five withheld steps. The selected position is the fifth request for device one.](activity.png)
 
 ## Try it offline
 

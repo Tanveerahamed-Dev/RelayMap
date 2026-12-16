@@ -28,11 +28,12 @@ def configure(commands):
         ("collect", "use an existing APIC session on one reviewed HTTPS origin"),
         ("evidence", "page verified objects, receipts and associations"),
         ("check-input", "match an original file against input and projection hashes"),
+        ("projection-receipt", "trace a pinned local APIC projection without exposing values"),
     ):
         p = operations.add_parser(mode, help=title)
         if mode in {"plan", "files", "collect"}:
             p.add_argument("scope", type=Path)
-        if mode in {"import-export", "files", "evidence", "check-input"}:
+        if mode in {"import-export", "files", "evidence", "check-input", "projection-receipt"}:
             p.add_argument("source", type=Path)
         if mode in {"demo", "import-export", "files", "collect"}:
             p.add_argument("--out", type=Path, required=True)
@@ -50,6 +51,12 @@ def configure(commands):
         if mode == "check-input":
             p.add_argument("request", type=int)
             p.add_argument("file", type=Path)
+        if mode == "projection-receipt":
+            p.add_argument("--receipt", type=int, required=True, help="one-based saved APIC plan/receipt position")
+            p.add_argument("--object", type=int, help="one exact one-based run-wide object number")
+            p.add_argument("--expected", required=True, help="separately retained original snapshot SHA-256")
+            p.add_argument("--input", type=Path, help="exact original local source for this receipt, if supplied")
+            p.add_argument("--report", type=Path, help="new private local HTML report")
         if mode == "evidence":
             p.add_argument("--table", choices=TABLES, default="objects")
             p.add_argument(
@@ -123,6 +130,15 @@ def evidence(
 
 
 def execute(args, display, complete):
+    if args.operation == "projection-receipt":
+        from .apic_projection_receipt_entry import build_saved_apic_projection_receipt
+
+        result = build_saved_apic_projection_receipt(
+            args.source, args.receipt, expected=args.expected, object_number=args.object,
+            original=args.input, report=args.report,
+        )
+        display(result)
+        return 0 if result["status"] == "bound_original_projection" else 2
     if args.operation in ("evidence", "check-input"):
         snap = verify(args.source, expected=args.expected)
         if args.operation == "check-input":

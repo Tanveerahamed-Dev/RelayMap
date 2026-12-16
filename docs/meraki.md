@@ -4,7 +4,6 @@ RelayMap supports 16 read-only operations from the [Cisco Meraki Dashboard API v
 
 **Verification boundary** — The public specification, its example shapes, original simulations, file import and HTTPS loopback exchanges have been checked. No live Dashboard tenant or physical switch has been qualified. A deployment that needs another region or a redirect is unsupported. Switch stacks, addresses and neighbor reports have different scopes. Observations may be historical.
 
-![Two simulated networks with separate device assignments and controller review counts](meraki.png)
 
 ## Select the scope
 

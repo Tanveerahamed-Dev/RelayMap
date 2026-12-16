@@ -1,0 +1,7 @@
+{
+  "devices": [
+    {"name":"service-west", "host":"192.0.2.41", "platform":"cisco_ios", "datasets":["interfaces","routes"]},
+    {"name":"service-east", "host":"192.0.2.42", "platform":"cisco_ios", "datasets":["interfaces","routes"]},
+    {"name":"service-return", "host":"192.0.2.43", "platform":"cisco_ios", "datasets":["interfaces","routes"]}
+  ]
+}

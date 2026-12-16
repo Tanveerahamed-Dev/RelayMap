@@ -42,12 +42,14 @@ from .engine import (
     verify,
 )
 from .facts import inventory_facts
+from .family_evidence import classify_with_family_evidence
 from .identification import VERSION_PROFILES
 from .inventory import DETECTABLE, classify, identify, read_file, read_json
 from .jobs import inspect_result, job_status, preview
 from .meraki_observations import TABLES as DASHBOARD_TABLES
 from .meraki_observations import observations
 from .paths import adjacency, route_candidates
+from .route_evidence import explain_route_evidence
 from .preflight import inspect_local
 from .refresh import assert_lineage, context, coverage, freshness, previous
 from .refresh import prepare as refresh_selection
@@ -57,6 +59,7 @@ from .workspace import (
     build_access_demo,
     build_chassis_demo,
     build_forwarding_demo,
+    build_forwarding_path_demo,
     build_identification_demo,
     build_ip_demo,
     build_lab,
@@ -173,6 +176,8 @@ def _parser():
     fwd=sub.add_parser("forwarding",help="inspect captured Cisco forwarding tables and compare one destination offline")
     cases=fwd.add_subparsers(dest="operation",required=True)
     cases.add_parser("demo").add_argument("--out",type=Path,required=True)
+    path_demo = cases.add_parser("path-demo", help="import two bundled synthetic Nexus observations")
+    path_demo.add_argument("--out", type=Path, required=True)
     for action in ("coverage","lookup"):
         cmd=cases.add_parser(action)
         cmd.add_argument("run",type=Path)
@@ -181,6 +186,15 @@ def _parser():
             cmd.add_argument("device")
             cmd.add_argument("address")
             cmd.add_argument("--table",choices=("fib","cef_detail"))
+    path_cmd = cases.add_parser("path", help="corroborate one recorded RIB branch against selected FIB receipts")
+    path_cmd.add_argument("run", type=Path)
+    path_cmd.add_argument("device")
+    path_cmd.add_argument("address")
+    path_cmd.add_argument("--vrf", required=True, help="exact routing scope as saved")
+    path_cmd.add_argument("--select", action="append", required=True, metavar="DEVICE=TABLE",
+                          help="explicit per-device saved fib or cef_detail selection; repeat")
+    path_cmd.add_argument("--max-hops", type=int, default=16)
+    path_cmd.add_argument("--expected", help="separately retained snapshot SHA-256")
     from .junos_chassis import TABLES as CHASSIS_TABLES
     chassis = sub.add_parser("chassis", help="review Junos members, ports, device tables and numbered versions")
     tasks = chassis.add_subparsers(dest="operation", required=True)
@@ -330,6 +344,77 @@ def _parser():
     lab.add_argument("--out", type=Path, required=True)
     lab.add_argument("--refresh",action="store_true",help="refresh only the core and border in the follow-up")
     lab.add_argument("--site-limits",action="store_true",help="apply the sample account and site ceilings offline")
+    evidence_lab = sub.add_parser("evidence-lab", help="build or reopen the offline evidence walkthrough")
+    operation = evidence_lab.add_mutually_exclusive_group(required=True)
+    operation.add_argument("--out", type=Path, help="new directory for three bundled synthetic runs")
+    operation.add_argument("--verify", type=Path, help="reopen an existing walkthrough without writing")
+    evidence_lab.add_argument("--expected", help="separately retained review.json SHA-256 on reopen")
+    review = sub.add_parser("evidence-review", help="build or reopen a review of explicitly selected saved evidence")
+    review_ops = review.add_subparsers(dest="review_action", required=True)
+    create_review = review_ops.add_parser("create", help="build a private review from local inputs")
+    create_review.add_argument("snapshot", type=Path)
+    create_review.add_argument("questions", type=Path, help="bounded local JSON question file")
+    create_review.add_argument("--out", type=Path, required=True)
+    reopen_review = review_ops.add_parser("verify", help="replay the original inputs and check the saved artifacts")
+    reopen_review.add_argument("folder", type=Path, help="existing review directory")
+    reopen_review.add_argument("snapshot", type=Path, help="the original verified snapshot")
+    reopen_review.add_argument("--expected-review", help="separately retained review.json SHA-256")
+    for p in (create_review, reopen_review):
+        p.add_argument("--before", type=Path, help="separate saved baseline snapshot for comparison")
+        p.add_argument("--expected", help="separately retained selected snapshot SHA-256")
+        p.add_argument("--before-expected", help="separately retained baseline SHA-256")
+    migration = sub.add_parser("migration-worksheet", help="review declared port pairs against independent pinned saved fields")
+    migration.add_argument("source", type=Path, help="designated source snapshot folder")
+    migration.add_argument("target", type=Path, help="designated target snapshot folder")
+    migration.add_argument("plan", type=Path, help="explicit local JSON plan, not a change command")
+    migration.add_argument("--source-expected", required=True, help="independent source snapshot SHA-256")
+    migration.add_argument("--target-expected", required=True, help="independent target snapshot SHA-256")
+    migration.add_argument("--expected-plan", required=True, help="independent plan-file SHA-256")
+    migration.add_argument("--csv", type=Path, help="optional new private values-only .csv file")
+    migration.add_argument("--report", type=Path, help="optional new private local HTML worksheet; not with --csv")
+    mp = sub.add_parser("migration-project", help="transfer a pinned local migration worksheet, not an evidence review")
+    mp_ops = mp.add_subparsers(dest="migration_project_action", required=True)
+    mp_export = mp_ops.add_parser("export", help="regenerate and seal one exact local migration worksheet in a new ZIP")
+    mp_export.add_argument("source", type=Path)
+    mp_export.add_argument("target", type=Path)
+    mp_export.add_argument("plan", type=Path)
+    mp_export.add_argument("--source-expected", required=True, help="separately retained source snapshot SHA-256")
+    mp_export.add_argument("--target-expected", required=True, help="separately retained target snapshot SHA-256")
+    mp_export.add_argument("--expected-plan", required=True, help="separately retained exact reviewed plan file SHA-256")
+    mp_export.add_argument("--expected-receipt", help="optional previously retained canonical worksheet receipt SHA-256")
+    mp_export.add_argument("--out", type=Path, required=True, help="new private local worksheet .zip")
+    mp_reopen = mp_ops.add_parser("reopen", help="verify and regenerate a worksheet into a new project folder")
+    mp_reopen.add_argument("archive", type=Path)
+    mp_reopen.add_argument("--expected-archive", required=True, help="separately retained worksheet ZIP SHA-256")
+    mp_reopen.add_argument("--out", type=Path, required=True, help="new private local project folder")
+    mp_verify = mp_ops.add_parser("verify", help="verify a whole moved worksheet project without writing")
+    mp_verify.add_argument("folder", type=Path)
+    mp_verify.add_argument("--expected-index", required=True, help="separately retained worksheet-project.json SHA-256")
+    topology = sub.add_parser("evidence-topology", help="open only the reviewed topology receipt pairs in one pinned saved run")
+    topology.add_argument("review", type=Path, help="original saved review folder")
+    topology.add_argument("run", type=Path, help="original or fully relocated current snapshot folder")
+    topology.add_argument("--expected-review", required=True, help="independent SHA-256 of original review.json")
+    topology.add_argument("--expected", required=True, help="independent SHA-256 of current snapshot.json")
+    topology.add_argument("--before", type=Path, help="the original baseline if the review used one")
+    topology.add_argument("--before-expected", help="independent SHA-256 of that baseline snapshot.json")
+    topology.add_argument("--report", type=Path, help="new private local topology HTML file")
+    transfer = sub.add_parser("project-transfer", help="pack, reopen or verify one pinned local evidence project")
+    transfer_ops = transfer.add_subparsers(dest="transfer_action", required=True)
+    export_project = transfer_ops.add_parser("export", help="create a new local ZIP of one exact saved review and its inputs")
+    export_project.add_argument("review", type=Path)
+    export_project.add_argument("current", type=Path)
+    export_project.add_argument("--out", type=Path, required=True, help="new local .zip file")
+    export_project.add_argument("--expected-review", required=True, help="separately retained review.json SHA-256")
+    export_project.add_argument("--expected-current", required=True, help="separately retained current snapshot.json SHA-256")
+    export_project.add_argument("--baseline", type=Path, help="exact earlier snapshot folder used in the review")
+    export_project.add_argument("--expected-baseline", help="separately retained baseline snapshot.json SHA-256")
+    unpack_project = transfer_ops.add_parser("reopen", help="verify the ZIP and replay into a new local project folder")
+    unpack_project.add_argument("archive", type=Path)
+    unpack_project.add_argument("--expected-archive", required=True, help="separately retained ZIP SHA-256")
+    unpack_project.add_argument("--out", type=Path, required=True, help="new local project folder")
+    verify_project = transfer_ops.add_parser("verify", help="verify an existing or relocated whole project without writing")
+    verify_project.add_argument("folder", type=Path)
+    verify_project.add_argument("--expected-index", required=True, help="separately retained project.json SHA-256")
     routing = sub.add_parser("routing-demo", help="exercise two overlapping IPv4 routing scopes offline")
     routing.add_argument("--out", type=Path, required=True)
     routing.add_argument("--accounts",action="store_true",help="include example labels and login methods, still offline")
@@ -356,6 +441,10 @@ def _parser():
     identify_file.add_argument("--candidate",action="append",choices=VERSION_PROFILES,
                                help="limit offline matching to these reviewed profiles, repeat for each")
     identify_file.add_argument("--explain",action="store_true",help="show each parser decision")
+    identify_file.add_argument(
+        "--family-evidence", action="store_true",
+        help="explain the saved version reply and show an advisory OS family with evidence lines",
+    )
     selection=sub.add_parser("identification",help="replay version decisions and the chosen follow-ups")
     selection.add_argument("run",type=Path)
     selection.add_argument("--device",help="exact inventory name")
@@ -390,17 +479,205 @@ def _parser():
     facts = sub.add_parser("inventory", help="normalized device, part, address, interface and peer evidence")
     facts.add_argument("snapshot", type=Path)
     facts.add_argument("--table", choices=("devices", "components", "addresses", "interfaces", "peers", "identity_review"))
+    facts.add_argument("--evidence", action="store_true", help="bind one device's normalized facts to saved rows")
+    facts.add_argument("--device", help="exact inventory device for --evidence")
+    facts.add_argument("--offset", type=int, help="nonnegative row offset for --evidence")
+    facts.add_argument("--limit", type=int, help="one to 256 rows for --evidence")
+    facts.add_argument("--expected", help="separately retained snapshot SHA-256")
+    plan_review = sub.add_parser("why-plan", help="explain recorded feature selection and input coverage offline")
+    plan_review.add_argument("snapshot", type=Path)
+    plan_review.add_argument("device")
+    plan_review.add_argument("goal", choices=("endpoint", "ipv4-rib"))
+    plan_review.add_argument("--vrf", help="exact saved routing scope; only for ipv4-rib")
+    plan_review.add_argument("--expected", help="separately retained snapshot SHA-256")
+    plan_review.add_argument("--report", type=Path, help="new private HTML explanation; requires an independent snapshot SHA-256")
+    receipt = sub.add_parser("saved-command-receipt", help="bind one pinned saved reply to installed reader metadata")
+    receipt.add_argument("snapshot", type=Path, help="verified local Files snapshot folder")
+    receipt.add_argument("device", help="exact saved inventory device name")
+    receipt.add_argument("dataset", help="exact fixed catalog dataset key, not command text")
+    receipt.add_argument("--native-row", type=int, help="optional one-based native row for field names only")
+    receipt.add_argument("--expected", required=True, help="independently retained snapshot SHA-256")
+    receipt.add_argument("--report", type=Path, help="new local HTML outside the original snapshot")
+    receipt_demo = sub.add_parser("saved-command-demo", help="import fifteen stock fictional replies offline")
+    receipt_demo.add_argument("--out", type=Path, required=True, help="new local folder, not a device")
+    census = sub.add_parser("coverage-census", help="check every input in a bounded reviewed saved scope offline")
+    census.add_argument("snapshot", type=Path)
+    census.add_argument("requirements", type=Path, help="versioned local JSON file of explicit requirements")
+    census.add_argument("--expected", help="separately retained snapshot SHA-256")
+    census.add_argument("--expected-requirements", help="separately retained canonical reviewed requirements SHA-256")
+    compare_census = sub.add_parser("coverage-compare", help="compare one closed reviewed coverage set across two saved runs")
+    compare_census.add_argument("before", type=Path, help="exact earlier saved snapshot folder")
+    compare_census.add_argument("after", type=Path, help="exact comparison saved snapshot folder")
+    compare_census.add_argument("requirements", type=Path, help="version 1 local JSON of the same explicit requirements")
+    compare_census.add_argument("--before-expected", required=True, help="separately retained first snapshot SHA-256")
+    compare_census.add_argument("--after-expected", required=True, help="separately retained second snapshot SHA-256")
+    compare_census.add_argument("--expected-requirements", help="separately retained canonical requirements SHA-256")
+    compare_census.add_argument("--expected-requirements-file", help="separately retained exact input JSON file SHA-256")
+    compare_census.add_argument("--report", type=Path, help="new local HTML comparison outside both original snapshots")
+    matrix = sub.add_parser("capability-matrix", help="compare declared and observed input shapes in pinned local runs")
+    matrix.add_argument("manifest", type=Path, help="local versioned JSON file containing explicit snapshot pins")
+    matrix.add_argument("--expected-manifest", help="separately retained SHA-256 of the exact manifest bytes")
+    matrix.add_argument("--report", type=Path, help="new offline .html report outside input snapshot folders")
+    trunk = sub.add_parser("ios-trunk-evidence", help="read three exact VLAN lists from one pinned saved Catalyst trunk display")
+    trunk.add_argument("file", type=Path, help="one local captured display, not a device")
+    trunk.add_argument("port", help="literal local port label, e.g. Po12 or Gi1/0/7")
+    trunk.add_argument("vlan", type=int, help="selected VLAN from 1 to 4094")
+    trunk.add_argument("--expected", required=True, help="separately retained SHA-256 of exact display bytes")
+    v6 = sub.add_parser("ipv6-rib", help="explain local IPv6 prefixes in one explicitly saved IOS XE display")
+    v6.add_argument("file", type=Path)
+    v6.add_argument("destination", help="literal native IPv6 unicast address")
+    v6.add_argument("--scope", required=True, help="exact saved routing-table label")
+    v6.add_argument("--expected", help="separately retained SHA-256 of the exact saved reply bytes")
+    nd = sub.add_parser("ipv6-neighbor-evidence", help="inspect one exact address and interface in a saved IPv6 cache")
+    nd.add_argument("snapshot", type=Path)
+    nd.add_argument("device", help="exact selected inventory device")
+    nd.add_argument("address", help="literal native unicast IPv6 address")
+    nd.add_argument("--interface", required=True, help="exact saved interface label")
+    nd.add_argument("--expected", help="separately retained snapshot SHA-256")
+    sub.add_parser("evidence-desktop-check", help="exercise owned desktop evidence or explicitly report no usable local Tk display")
+    diagnostic = sub.add_parser("reachability-diagnostic", help="read separate exact saved network evidence without a reachability verdict")
+    diagnostic.add_argument("run", type=Path)
+    diagnostic.add_argument("request", type=Path, help="one explicit local diagnostic question")
+    diagnostic.add_argument("--expected", required=True, help="separately retained snapshot SHA-256")
+    diagnostic.add_argument("--expected-request", required=True, help="separately retained question file SHA-256")
+    diagnostic.add_argument("--acl-display", type=Path, help="optional independent reviewed saved ACL display")
+    diagnostic.add_argument("--expected-acl", help="separately retained independent ACL display SHA-256")
+    diagnostic.add_argument("--report", type=Path, help="optional new private local HTML report")
+    conditions = sub.add_parser("diagnostic-expectations", help="check exact recorded fields against a fixed pinned condition set")
+    conditions.add_argument("run", type=Path)
+    conditions.add_argument("request", type=Path)
+    conditions.add_argument("conditions", type=Path)
+    conditions.add_argument("--expected", required=True, help="separately retained snapshot SHA-256")
+    conditions.add_argument("--expected-request", required=True, help="separately retained diagnostic question SHA-256")
+    conditions.add_argument("--expected-conditions", required=True, help="separately retained condition file SHA-256")
+    conditions.add_argument("--acl-display", type=Path)
+    conditions.add_argument("--expected-acl")
+    conditions.add_argument("--report", type=Path, help="optional new private local condition report")
+    compare_conditions = sub.add_parser("diagnostic-expectations-compare",
+                                       help="compare one pinned set of saved conditions across two exact runs")
+    compare_conditions.add_argument("before", type=Path)
+    compare_conditions.add_argument("after", type=Path)
+    compare_conditions.add_argument("request", type=Path)
+    compare_conditions.add_argument("conditions", type=Path)
+    compare_conditions.add_argument("--before-expected", required=True, help="independent before snapshot SHA-256")
+    compare_conditions.add_argument("--after-expected", required=True, help="independent after snapshot SHA-256")
+    compare_conditions.add_argument("--expected-request", required=True, help="independent exact diagnostic question SHA-256")
+    compare_conditions.add_argument("--expected-conditions", required=True, help="independent exact condition file SHA-256")
+    compare_conditions.add_argument("--acl-display", type=Path, help="one optional separately pinned model input for both runs")
+    compare_conditions.add_argument("--expected-acl")
+    compare_conditions.add_argument("--report", type=Path, help="optional new private local comparison report")
+    port_delta = sub.add_parser("port-vlan-compare", help="compare one exact local port and VLAN's saved fields across pinned runs")
+    port_delta.add_argument("before", type=Path)
+    port_delta.add_argument("after", type=Path)
+    port_delta.add_argument("device")
+    port_delta.add_argument("port")
+    port_delta.add_argument("vlan", type=int)
+    port_delta.add_argument("--switchport", required=True)
+    port_delta.add_argument("--dataset", required=True)
+    port_delta.add_argument("--before-expected", required=True, help="independently retained before snapshot SHA-256")
+    port_delta.add_argument("--after-expected", required=True, help="independently retained after snapshot SHA-256")
+    cdp_ports = sub.add_parser("cdp-port-evidence", help="reconcile both exact saved IOS CDP ports with explicit management matches")
+    cdp_ports.add_argument("run", type=Path)
+    cdp_ports.add_argument("source")
+    cdp_ports.add_argument("target")
+    cdp_ports.add_argument("--expected", help="separately retained snapshot SHA-256")
+    lldp_ports = sub.add_parser("lldp-port-evidence", help="reconcile both original detailed LLDP port IDs for one selected saved edge")
+    lldp_ports.add_argument("run", type=Path)
+    lldp_ports.add_argument("source", help="one exact saved source device")
+    lldp_ports.add_argument("target", help="one exact saved target device")
+    lldp_ports.add_argument("--expected", help="separately retained snapshot SHA-256")
+    for name, prompt in (
+        ("stp-port-evidence", "show one exact saved STP row on a literal VLAN"),
+        ("port-vlan-evidence", "compare separate saved status, VLAN field and STP port receipts"),
+    ):
+        view = sub.add_parser(name, help=prompt)
+        view.add_argument("run", type=Path)
+        view.add_argument("device", help="exact saved inventory device")
+        view.add_argument("port", help="literal saved STP and status port name")
+        view.add_argument("vlan", type=int, help="exact saved VLAN")
+        view.add_argument("--dataset", required=True, help="exact stp or stp.N source (no fallback)")
+        view.add_argument("--expected", help="separately retained snapshot SHA-256")
+        if name == "port-vlan-evidence":
+            view.add_argument("--switchport", required=True, help="exact distinct saved switchport label")
+    port_status = sub.add_parser("port-status-evidence", help="show literal fields from one reconciled saved IOS/NX port row")
+    port_status.add_argument("run", type=Path)
+    port_status.add_argument("device", help="one exact saved inventory device")
+    port_status.add_argument("port", help="one literal saved row port label")
+    port_status.add_argument("--expected", help="separately retained snapshot SHA-256")
+    bundle_receipt = sub.add_parser("bundle-evidence", help="reconcile one saved IOS, NX-OS or EOS LACP logical bundle and printed members")
+    bundle_receipt.add_argument("snapshot", type=Path)
+    bundle_receipt.add_argument("device", help="exact saved inventory device")
+    bundle_receipt.add_argument("bundle", help="exact saved Po label")
+    bundle_receipt.add_argument("--expected", help="separately retained snapshot SHA-256")
+    bundle_receipt.add_argument("--switchport", help="optional exact saved Name field on the same logical bundle")
+    bundle_receipt.add_argument("--vlan", type=int, help="optional VLAN field review; requires --switchport")
+    switchport_receipt = sub.add_parser("switchport-evidence", help="bind one saved IOS or Nexus switchport VLAN field to its raw response")
+    switchport_receipt.add_argument("snapshot", type=Path)
+    switchport_receipt.add_argument("device", help="exact saved inventory device")
+    switchport_receipt.add_argument("port", help="full literal saved interface label")
+    switchport_receipt.add_argument("vlan", type=int, help="one VLAN ID from 1 to 4094")
+    switchport_receipt.add_argument("--expected", help="separately retained snapshot SHA-256")
+    switchport_receipt.add_argument("--endpoint", help="optional independently scoped saved Nexus IPv4 endpoint to compare")
+    switchport_receipt.add_argument("--arp-context", help="exact saved ARP context, required with --endpoint")
+    app = sub.add_parser("application-evidence", help="separate one declared service from archived forward and return RIB")
+    app.add_argument("snapshot", type=Path)
+    app.add_argument("bindings", type=Path, help="local declared service bindings for the exact saved snapshot/revision")
+    app.add_argument("question", type=Path, help="local versioned selection and exact source routing anchor")
+    app.add_argument("--expected", required=True, help="separately retained SHA-256 of the saved snapshot")
+    app.add_argument("--expected-bindings", required=True, help="separately retained SHA-256 of the declared bindings file")
+    app.add_argument("--expected-question", help="separately retained SHA-256 of the exact question bytes")
+    app.add_argument("--report", type=Path, help="new local HTML outside the input snapshot; protect its containing directory")
+    reference = sub.add_parser("acl-reference", help="audit one literal ACL name in a saved IOS interface response")
+    reference.add_argument("snapshot", type=Path)
+    reference.add_argument("device")
+    reference.add_argument("interface")
+    reference.add_argument("acl")
+    reference.add_argument("--direction", required=True, choices=("inbound", "outgoing"))
+    reference.add_argument("--expected", help="separately retained snapshot SHA-256")
+    acl_pair = sub.add_parser("acl-saved-evidence", help="separate a printed ACL reference from one reviewed local ACL model")
+    acl_pair.add_argument("snapshot", type=Path)
+    acl_pair.add_argument("declaration", type=Path, help="one versioned reviewed scope and packet question")
+    acl_pair.add_argument("display", type=Path, help="one saved named extended IPv4 ACL reply")
+    acl_pair.add_argument("--expected", required=True, help="separately retained snapshot SHA-256")
+    acl_pair.add_argument("--expected-declaration", required=True, help="separately retained declaration file SHA-256")
+    acl_pair.add_argument("--expected-display", required=True, help="separately retained saved ACL display SHA-256")
+    acl = sub.add_parser("acl-explain", help="model one reviewed saved IOS XE IPv4 ACL decision")
+    acl.add_argument("file", type=Path, help="one already saved named extended IPv4 ACL display")
+    acl.add_argument("question", type=Path, help="version 1 local JSON packet and ordered sequence review")
+    acl.add_argument("--expected", help="separately retained SHA-256 of the exact saved reply bytes")
+    acl.add_argument("--expected-question", help="separately retained SHA-256 of the exact question bytes")
+    chain = sub.add_parser("vlan-chain-evidence", help="compare bound VLAN fields on one selected reciprocal saved chain")
+    chain.add_argument("snapshot", type=Path)
+    chain.add_argument("source", help="exact saved start device")
+    chain.add_argument("target", help="exact saved terminal device")
+    chain.add_argument("vlan", type=int)
+    chain.add_argument("--max-hops", type=int, default=16, help="maximum selected saved hops, 1 to 16")
+    chain.add_argument("--expected", help="separately retained snapshot SHA-256")
     p = sub.add_parser("path", help="find a chain of observed neighbor port pairs")
     p.add_argument("snapshot", type=Path)
     p.add_argument("source")
     p.add_argument("target")
     p.add_argument("--one-sided", action="store_true", help="allow links reported from just one device")
+    p.add_argument("--evidence", action="store_true", help="qualify the selected chain against saved neighbor receipts")
+    p.add_argument("--expected", help="separately retained snapshot SHA-256")
     p = sub.add_parser("explain", help="follow captured IPv4 route candidates offline")
     p.add_argument("snapshot", type=Path)
     p.add_argument("source")
     p.add_argument("destination")
     p.add_argument("--vrf")
     p.add_argument("--max-hops", type=int, default=16)
+    p.add_argument("--evidence", action="store_true", help="bind candidate steps to saved response receipts")
+    p.add_argument("--expected", help="separately retained snapshot SHA-256")
+    p = sub.add_parser("route-pair", help="compare separately scoped forward and return RIB observations")
+    p.add_argument("snapshot", type=Path)
+    p.add_argument("source_device")
+    p.add_argument("source_ip")
+    p.add_argument("destination_device")
+    p.add_argument("destination_ip")
+    p.add_argument("--source-vrf", required=True, help="exact source routing label or @unnamed")
+    p.add_argument("--destination-vrf", required=True, help="exact destination routing label or @unnamed")
+    p.add_argument("--max-hops", type=int, default=16)
+    p.add_argument("--expected", help="separately retained snapshot SHA-256")
     for action, message in [
         ("plan", "validate inventory and print the collection plan offline"),
         ("collect", "collect from approved addresses using SSH or a verified HTTPS API"),
@@ -454,6 +731,12 @@ def _parser():
     p = sub.add_parser("locate", help="correlate ARP and MAC observations without assuming attachment")
     p.add_argument("snapshot", type=Path)
     p.add_argument("query")
+    p.add_argument("--scope-device", help="exact inventory device for a scoped IPv4 lookup")
+    p.add_argument("--scope-vlan", type=int, help="required VLAN ID for a scoped IPv4 lookup")
+    p.add_argument("--scope-vrf", help="exact printed ARP context for a saved NX-OS or EOS IPv4 lookup")
+    p.add_argument("--allow-eos-port-channel-labels", action="store_true",
+                   help="check a documented EOS logical Port-Channel/Po label pair, never physical members")
+    p.add_argument("--expected", help="separately retained snapshot SHA-256")
     return parser
 
 
@@ -733,12 +1016,29 @@ def _execute(args):
         from . import forwarding
         if args.operation=="demo":
             return _summary(args.out,build_forwarding_demo(args.out))
+        if args.operation == "path-demo":
+            return _summary(args.out, build_forwarding_path_demo(args.out))
         snapshot=verify(args.run,expected=args.expected)
         if args.operation=="coverage":
-            result=forwarding.summary(snapshot)
+            result=forwarding.summary(snapshot, review_continuation=True)
             _print(result)
             return 2 if result["incomplete"] else 0
-        result=forwarding.lookup(snapshot,args.device,args.address,args.table)
+        if args.operation == "path":
+            from .forwarding_path_review import explain_forwarding_path
+            selections = {}
+            for item in args.select:
+                name, equals, table = item.partition("=")
+                if not equals or not name or table not in {"fib", "cef_detail"} or name in selections:
+                    raise ValueError("select unique exact device names with DEVICE=fib or DEVICE=cef_detail")
+                selections[name] = table
+            result = explain_forwarding_path(
+                args.run, snapshot, args.device, args.address, vrf=args.vrf, selections=selections,
+                max_hops=args.max_hops,
+            )
+            _print({**result, **context(snapshot), "expected_digest_checked": args.expected is not None})
+            return 0 if result["status"] == "recorded_rib_fib_path" else 2
+        result=forwarding.lookup(snapshot,args.device,args.address,args.table,
+                                 review_continuation=True)
         _print(result)
         return 2 if result["review"] else 0
     if args.action=="chassis":
@@ -778,7 +1078,8 @@ def _execute(args):
         if args.operation=="route":
             answer=routeros.lookup(snapshot,args.device,args.address,args.context_row)
             _print(answer)
-            return 0 if answer["status"]=="matched" and answer["transaction"]=="selected" else 2
+            return 0 if (answer["status"]=="matched" and answer["transaction"]=="selected"
+                         and not answer.get("saved_authority")) else 2
         data=routeros.observations(snapshot)
         _print(data)
         return 2 if not data["devices"] or any(d["gaps"] or d["transaction"]!="selected" for d in data["devices"]) else 0
@@ -912,6 +1213,74 @@ def _execute(args):
         result = job_status(args.run)
         _print(result)
         return 0 if result["state"] == "verified" and not result.get("incomplete") else 2
+    if args.action == "evidence-lab":
+        from .evidence_lab import build_evidence_lab, verify_evidence_lab
+        if args.out is not None and args.expected is not None:
+            raise ValueError("--expected requires --verify")
+        info = (build_evidence_lab(args.out) if args.out is not None
+                else verify_evidence_lab(args.verify, expected=args.expected))
+        _print(info)
+        return 0
+    if args.action == "evidence-review":
+        from .evidence_review import build_saved_review, verify_saved_review
+        options = {"before": args.before, "expected_run": args.expected, "expected_before": args.before_expected}
+        if args.review_action == "create":
+            result = build_saved_review(args.snapshot, args.questions, args.out, **options)
+        else:
+            result = verify_saved_review(
+                args.folder, args.snapshot, expected_review=args.expected_review, **options,
+            )
+        _print(result)
+        return 2 if result["counts"]["needs_review"] else 0
+    if args.action == "migration-worksheet":
+        from .migration_worksheet_entry import compare_saved_migration_plan
+
+        result = compare_saved_migration_plan(
+            args.source,args.target,args.plan,source_expected=args.source_expected,target_expected=args.target_expected,
+            expected_plan=args.expected_plan,csv_file=args.csv,report=args.report,
+        )
+        _print(result)
+        return 0 if result["status"] == "reviewed_fields_recorded" else 2
+    if args.action == "migration-project":
+        from .migration_project import export_migration_project, reopen_migration_project, verify_migration_project
+
+        if args.migration_project_action == "export":
+            result = export_migration_project(
+                args.source, args.target, args.plan, args.out,
+                source_expected=args.source_expected, target_expected=args.target_expected,
+                expected_plan=args.expected_plan, expected_receipt=args.expected_receipt,
+            )
+        elif args.migration_project_action == "reopen":
+            result = reopen_migration_project(args.archive, args.out, expected_archive=args.expected_archive)
+        else:
+            result = verify_migration_project(args.folder, expected_index=args.expected_index)
+        _print(result)
+        # Transfer integrity is independent of worksheet disposition.
+        return 0
+    if args.action == "evidence-topology":
+        from .saved_topology_entry import build_saved_topology
+
+        result = build_saved_topology(args.review, args.run, expected_review=args.expected_review,
+                                      expected=args.expected, before=args.before, before_expected=args.before_expected,
+                                      report=args.report)
+        _print(result)
+        return 0 if result["status"] == "drawable_selected_edges" else 2
+    if args.action == "project-transfer":
+        from .project_transfer import build_project_transfer, reopen_project_transfer, verify_project_transfer
+
+        if args.transfer_action == "export":
+            result = build_project_transfer(
+                args.review, args.current, args.out, expected_review=args.expected_review,
+                expected_current=args.expected_current, baseline=args.baseline,
+                expected_baseline=args.expected_baseline,
+            )
+        elif args.transfer_action == "reopen":
+            result = reopen_project_transfer(args.archive, args.out, expected_archive=args.expected_archive)
+        else:
+            result = verify_project_transfer(args.folder, expected_index=args.expected_index)
+        _print(result)
+        # Transfer integrity and question qualification are different results.
+        return 0
     if args.action in {"lab", "workspace"}:
         if args.action == "lab":
             info = build_lab(args.out,refresh=args.refresh,site_limits=args.site_limits)
@@ -937,31 +1306,311 @@ def _execute(args):
         return 2 if (result["summary"].get("unknown") or result["source"] == "recovery"
                      or any(snap.get(k, {}).get("incomplete") for k in ("controller", "catalyst", "manager", "apic"))) else 0
     if args.action == "assurance":
+        from .assurance_assignment import review_assignment
         snap = verify(args.snapshot)
         result = assurance(snap)
+        assignment = review_assignment(snap, result["review"])
+        if assignment is not None:
+            result["current_assignment"] = assignment
         _print(result)
-        return 2 if (result["gaps"] or result["review"] or result["source"] == "recovery"
+        return 2 if (assignment is not None or result["gaps"] or result["review"] or result["source"] == "recovery"
                      or any(snap.get(k, {}).get("incomplete") for k in ("controller", "catalyst", "manager", "apic"))) else 0
     if args.action == "inventory":
-        snap = verify(args.snapshot)
+        if not args.evidence and any(v is not None for v in (args.device, args.offset, args.limit)):
+            raise ValueError("--device, --offset and --limit require --evidence")
+        if args.evidence:
+            from .fact_provenance import TABLES, explain_fact_rows
+            if args.device is None or args.table not in TABLES:
+                raise ValueError("--evidence requires a device and one of: " + ", ".join(TABLES))
+        snap = verify(args.snapshot, expected=args.expected)
+        if args.evidence:
+            result = explain_fact_rows(
+                snap, args.device, args.table, offset=0 if args.offset is None else args.offset,
+                limit=64 if args.limit is None else args.limit,
+            )
+            _print({**result, **context(snap), "expected_digest_checked": args.expected is not None})
+            return 0 if result["status"] == "qualified" else 2
         facts = inventory_facts(snap)
         _print({**(facts if not args.table else {"snapshot": snap["id"], args.table: facts[args.table]}),
                 **context(snap)})
         return 2 if connections(snap)["incomplete"] else 0
+    if args.action == "why-plan":
+        from .feature_plan_review import explain_saved_feature_plan
+
+        snapshot = args.snapshot
+        if args.report is not None:
+            from .saved_diagnostic import _pin
+            from .storage import local_folder
+
+            _pin(args.expected, "saved snapshot")
+            snapshot = local_folder(snapshot, strict=True)
+        snap = verify(snapshot, expected=args.expected)
+        result = explain_saved_feature_plan(snapshot, snap, args.device, args.goal, scope=args.vrf)
+        if args.report is not None:
+            from .feature_plan_report import render_feature_plan_report
+            from .storage import write_new_local_html
+
+            inputs = {**result, "snapshot_sha256": args.expected, "expected_digest_checked": True}
+            write_new_local_html(args.report, render_feature_plan_report(inputs), source_folders=(snapshot,),
+                                 limit=1 << 20, outside_message="choose a plan report outside the original snapshot")
+        _print({**result, **context(snap), "expected_digest_checked": args.expected is not None})
+        return 0 if result["status"] == "inputs_recorded" else 2
+    if args.action == "saved-command-receipt":
+        from .saved_command_receipt_entry import build_saved_command_receipt
+
+        result = build_saved_command_receipt(
+            args.snapshot, args.device, args.dataset, expected=args.expected,
+            native_row=args.native_row, report=args.report,
+        )
+        _print(result)
+        return 0 if result["status"] == "recorded_native_receipt" else 2
+    if args.action == "saved-command-demo":
+        from .saved_command_receipt_demo import build_saved_command_demo
+
+        return _summary(args.out, build_saved_command_demo(args.out))
+    if args.action == "coverage-census":
+        from .coverage_census import explain_coverage_census
+        from .inventory import decode_json
+        data = read_file(args.requirements, 64 << 10)
+        manifest = decode_json(data)
+        if (type(manifest) is not dict or manifest.keys() != {"schema", "requirements"}
+                or type(manifest["schema"]) is not int or manifest["schema"] != 1):
+            raise ValueError("use a version 1 coverage census requirements file")
+        snap = verify(args.snapshot, expected=args.expected)
+        result = explain_coverage_census(snap, manifest["requirements"])
+        if (args.expected_requirements is not None
+                and args.expected_requirements != result["requirements_sha256"]):
+            raise ValueError("reviewed coverage requirements digest mismatch")
+        _print({**result, "requirements_file_sha256": digest(data),
+                "expected_digest_checked": args.expected is not None,
+                "expected_requirements_checked": args.expected_requirements is not None})
+        return 0 if result["status"] == "recorded_scope_complete" else 2
+    if args.action == "coverage-compare":
+        from .coverage_comparison_input import compare_pinned_coverage
+        result = compare_pinned_coverage(args.before, args.after, args.requirements,
+                                         before_expected=args.before_expected, after_expected=args.after_expected,
+                                         expected_requirements=args.expected_requirements,
+                                         expected_requirements_file=args.expected_requirements_file, report=args.report)
+        _print(result)
+        return 0 if result["status"] == "recorded_availability_comparison" else 2
+    if args.action == "capability-matrix":
+        from .capability_input import compare_saved_capabilities
+        result = compare_saved_capabilities(args.manifest, expected_manifest=args.expected_manifest,
+                                            report=args.report)
+        _print(result)
+        return 0 if result["status"] == "recorded_matrix" else 2
+    if args.action == "ios-trunk-evidence":
+        from .ios_trunk_display import ios_trunk_selector, read_ios_trunk_display
+        from .saved_diagnostic import _pin, _read_pinned
+
+        port, vlan = ios_trunk_selector(args.port, args.vlan)
+        pin = _pin(args.expected, "saved IOS trunk display")
+        body = _read_pinned(args.file, 16 << 20, pin, "saved IOS trunk display")
+        result = read_ios_trunk_display(body, port=port, vlan=vlan)
+        _print({"schema": 1, "kind": "saved_ios_trunk_display",
+                "selection": {"port": port, "vlan": vlan},
+                "source": {"sha256": pin, "bytes": len(body)}, **result,
+                "statement_scope": "Three independently printed lists in this exact saved display. "
+                                   "No on-device observation, physical member, live STP behavior, "
+                                   "reason for omission, delivery or topology is established."})
+        return 0 if result["status"] == "qualified" else 2
+    if args.action == "ipv6-rib":
+        from .ipv6_rib_evidence import lookup_ios_xe_ipv6_rib
+        body = read_file(args.file, MAX_BODY)
+        if args.expected is not None and digest(body) != args.expected:
+            raise ValueError("saved IPv6 reply digest mismatch")
+        result = lookup_ios_xe_ipv6_rib(body, args.destination, scope=args.scope)
+        _print({**result, "expected_digest_checked": args.expected is not None})
+        return 0 if result["status"] == "recorded_ipv6_route" else 2
+    if args.action == "ipv6-neighbor-evidence":
+        from .ipv6_neighbor_review import explain_saved_ipv6_neighbor
+        snap = verify(args.snapshot, expected=args.expected)
+        result = explain_saved_ipv6_neighbor(args.snapshot, snap, args.device, args.address,
+                                             interface=args.interface)
+        _print({**result, "expected_digest_checked": args.expected is not None})
+        return 0 if result["status"] == "recorded_neighbor_observation" else 2
+    if args.action == "evidence-desktop-check":
+        from .evidence_desktop_probe import run_probe
+
+        result = run_probe()
+        _print(result)
+        return 0 if result["status"] == "passed" else 1
+    if args.action == "reachability-diagnostic":
+        from .saved_diagnostic import build_saved_diagnostic
+
+        result = build_saved_diagnostic(args.run, args.request, expected=args.expected,
+                                        expected_request=args.expected_request, acl_display=args.acl_display,
+                                        expected_acl=args.expected_acl)
+        if args.report is not None:
+            from .diagnostic_report import render_diagnostic_report
+            from .storage import write_new_local_html
+
+            write_new_local_html(args.report, render_diagnostic_report(result), source_folders=(args.run,),
+                                 limit=2 << 20, outside_message="choose a diagnostic report outside the original run")
+        _print(result)
+        # A diagnostic can be verified even when some observations are held.
+        return 0
+    if args.action == "diagnostic-expectations":
+        from .diagnostic_conditions_entry import check_saved_diagnostic_conditions
+
+        result = check_saved_diagnostic_conditions(
+            args.run, args.request, args.conditions, expected=args.expected, expected_request=args.expected_request,
+            expected_conditions=args.expected_conditions, acl_display=args.acl_display, expected_acl=args.expected_acl,
+        )
+        if args.report is not None:
+            from .diagnostic_conditions_report import render_diagnostic_conditions
+            from .storage import write_new_local_html
+
+            write_new_local_html(args.report, render_diagnostic_conditions(result), source_folders=(args.run,),
+                                 limit=1 << 20, outside_message="choose a condition report outside the original run")
+        _print(result)
+        return 0 if result["status"] == "recorded_conditions_met" else 2
+    if args.action == "diagnostic-expectations-compare":
+        from .diagnostic_conditions_entry import compare_saved_diagnostic_conditions
+
+        result = compare_saved_diagnostic_conditions(
+            args.before, args.after, args.request, args.conditions, before_expected=args.before_expected,
+            after_expected=args.after_expected, expected_request=args.expected_request,
+            expected_conditions=args.expected_conditions, acl_display=args.acl_display, expected_acl=args.expected_acl,
+        )
+        if args.report is not None:
+            from .diagnostic_comparison_report import render_diagnostic_comparison
+            from .storage import write_new_local_html
+
+            write_new_local_html(args.report, render_diagnostic_comparison(result), source_folders=(args.before, args.after),
+                                 limit=2 << 20, outside_message="choose a comparison report outside both original runs")
+        _print(result)
+        return 0 if result["status"] == "recorded_condition_comparison" else 2
+    if args.action == "port-vlan-compare":
+        from .port_vlan_comparison import compare_saved_port_vlan
+        before = verify(args.before, expected=args.before_expected)
+        after = verify(args.after, expected=args.after_expected)
+        result = compare_saved_port_vlan(args.before, before, args.after, after, device=args.device,
+                                         port=args.port, switchport=args.switchport, vlan=args.vlan,
+                                         dataset=args.dataset)
+        _print({**result, "before_expected_checked": True, "after_expected_checked": True})
+        return 0 if result["status"] == "recorded_field_comparison" else 2
+    if args.action == "cdp-port-evidence":
+        from .ios_cdp_port_review import explain_saved_ios_cdp_pair
+        saved = verify(args.run, expected=args.expected)
+        result = explain_saved_ios_cdp_pair(args.run, saved, args.source, args.target)
+        _print({**result, "expected_digest_checked": args.expected is not None})
+        return 0 if result["status"] == "recorded_reciprocal_ios_cdp_detail" else 2
+    if args.action == "lldp-port-evidence":
+        from .lldp_port_review import explain_saved_lldp_pair
+        saved = verify(args.run, expected=args.expected)
+        result = explain_saved_lldp_pair(args.run, saved, args.source, args.target)
+        _print({**result, "expected_digest_checked": args.expected is not None})
+        return 0 if result["status"] == "recorded_reciprocal_lldp_detail" else 2
+    if args.action in {"stp-port-evidence", "port-vlan-evidence"}:
+        from .stp_port_review import explain_saved_stp_port
+
+        saved = verify(args.run, expected=args.expected)
+        if args.action == "stp-port-evidence":
+            result = explain_saved_stp_port(args.run, saved, args.device, args.port, args.vlan,
+                                            dataset=args.dataset)
+            positive = "recorded_stp_port_fields"
+        else:
+            from .port_vlan_review import explain_saved_port_vlan
+            result = explain_saved_port_vlan(args.run, saved, args.device, args.port, args.switchport,
+                                             args.vlan, dataset=args.dataset)
+            positive = "recorded_local_port_vlan_fields"
+        _print({**result, "expected_digest_checked": args.expected is not None})
+        return 0 if result["status"] == positive else 2
+    if args.action == "port-status-evidence":
+        from .port_status_review import explain_saved_port_status
+        saved = verify(args.run, expected=args.expected)
+        result = explain_saved_port_status(args.run, saved, args.device, args.port)
+        _print({**result, "expected_digest_checked": args.expected is not None})
+        return 0 if result["status"] == "recorded_port_status" else 2
+    if args.action == "bundle-evidence":
+        from .bundle_review import explain_saved_bundle
+        snap = verify(args.snapshot, expected=args.expected)
+        result = explain_saved_bundle(args.snapshot, snap, args.device, args.bundle,
+                                      switchport=args.switchport, vlan=args.vlan)
+        _print({**result, "expected_digest_checked": args.expected is not None})
+        return 0 if result["status"] in {"recorded_bundle_members", "recorded_bundle_and_saved_vlan_field"} else 2
+    if args.action == "switchport-evidence":
+        from .switchport_review import explain_saved_switchport
+        snap = verify(args.snapshot, expected=args.expected)
+        result = explain_saved_switchport(args.snapshot, snap, args.device, args.port, args.vlan,
+                                          endpoint=args.endpoint, arp_context=args.arp_context)
+        _print({**result, "expected_digest_checked": args.expected is not None})
+        return 0 if result["status"] == "recorded_switchport_membership" else 2
+    if args.action == "application-evidence":
+        from .application_input import explain_saved_application
+        result = explain_saved_application(args.snapshot, args.bindings, args.question,
+                                           expected=args.expected, expected_bindings=args.expected_bindings,
+                                           expected_question=args.expected_question, report=args.report)
+        _print(result)
+        return 0 if result["status"] == "recorded_service_rib_pair" else 2
+    if args.action == "acl-reference":
+        from .ios_acl_review import explain_saved_acl_reference
+        snap = verify(args.snapshot, expected=args.expected)
+        result = explain_saved_acl_reference(args.snapshot, snap, args.device, args.interface, args.direction, args.acl)
+        _print({**result, "expected_digest_checked": args.expected is not None})
+        return 0 if result["status"] == "recorded_reference" else 2
+    if args.action == "acl-saved-evidence":
+        from .ios_acl_review import explain_reviewed_acl_pair
+        result = explain_reviewed_acl_pair(args.snapshot, args.declaration, args.display, expected=args.expected,
+                                           expected_declaration=args.expected_declaration,
+                                           expected_display=args.expected_display)
+        _print(result)
+        return 0 if result["status"] == "reviewed_reference_and_model" else 2
+    if args.action == "acl-explain":
+        from .acl_input import explain_saved_acl
+        result = explain_saved_acl(args.file, args.question, expected=args.expected,
+                                   expected_question=args.expected_question)
+        _print(result)
+        return 0 if result["status"] in {"modeled_permit", "modeled_deny"} else 2
+    if args.action == "vlan-chain-evidence":
+        from .vlan_chain_evidence import explain_saved_vlan_chain
+        snap = verify(args.snapshot, expected=args.expected)
+        result = explain_saved_vlan_chain(args.snapshot, snap, args.source, args.target,
+                                          args.vlan, max_hops=args.max_hops)
+        _print({**result, "expected_digest_checked": args.expected is not None})
+        return 0 if result["status"] == "recorded_vlan_field_chain" else 2
     if args.action == "path":
-        snap=verify(args.snapshot)
+        snap = verify(args.snapshot, expected=args.expected)
+        if args.evidence:
+            from .neighbor_evidence import explain_neighbor_evidence
+            result = explain_neighbor_evidence(snap, args.source, args.target, one_sided=args.one_sided)
+            _print({**result, **context(snap), "expected_digest_checked": args.expected is not None})
+            return 0 if result["status"] == "recorded_adjacency" else 2
         result = adjacency(snap, args.source, args.target, one_sided=args.one_sided)
         _print({**result,**context(snap)})
         return 0 if result["status"] == "reciprocal_chain" and not previous(snap) else 2
+    if args.action == "route-pair":
+        from .route_pair_evidence import explain_route_pair
+        snap = verify(args.snapshot, expected=args.expected)
+        result = explain_route_pair(
+            snap, args.source_device, args.source_ip, args.destination_device, args.destination_ip,
+            source_vrf=args.source_vrf, destination_vrf=args.destination_vrf, max_hops=args.max_hops,
+        )
+        _print({**result, **context(snap), "expected_digest_checked": args.expected is not None})
+        return 0 if result["status"] == "recorded_rib_pair" else 2
     if args.action == "explain":
-        snap=verify(args.snapshot)
+        snap = verify(args.snapshot, expected=args.expected)
+        if args.evidence:
+            result = explain_route_evidence(
+                snap, args.source, args.destination, args.vrf, max_hops=args.max_hops
+            )
+            _print({**result, **context(snap), "expected_digest_checked": args.expected is not None})
+            return 0 if result["status"] == "candidate" else 2
+        from .legacy_route_assignment import earlier_selected_roles
         result = route_candidates(snap, args.source, args.destination, args.vrf, max_hops=args.max_hops)
-        _print({**result,**context(snap)})
         uncertain = any(b["stop"] not in {"connected_route", "local_route"} for b in result["branches"])
-        return 2 if result["truncated"] or uncertain or not result["branches"] or previous(snap) else 0
+        already_held = result["truncated"] or uncertain or not result["branches"] or bool(previous(snap))
+        age = None if already_held else earlier_selected_roles(snap, result)
+        _print({**result, **context(snap), **({"saved_authority": age} if age else {})})
+        return 2 if already_held or age is not None else 0
     if args.action == "identify":
         body=read_file(args.file,MAX_BODY)
         candidates=tuple(args.candidate or DETECTABLE)
+        if args.family_evidence:
+            item, evidence = classify_with_family_evidence(body, candidates)
+            _print({"sha256": digest(body), **item, "family_evidence": evidence})
+            return 0 if evidence["state"] == "observed" else 2
         if args.explain:
             item=classify(body,candidates)
             _print({"sha256":digest(body),**item})
@@ -1028,7 +1677,25 @@ def _execute(args):
         return 2 if result["coverage_gaps"] else 0
     if args.action == "locate":
         from .endpoint import locate
-        snap=verify(args.snapshot)
+        if (args.scope_device is None) != (args.scope_vlan is None):
+            raise ValueError("supply both --scope-device and --scope-vlan")
+        if args.scope_vrf is not None and args.scope_device is None:
+            raise ValueError("--scope-vrf requires --scope-device and --scope-vlan")
+        if args.allow_eos_port_channel_labels and args.scope_vrf is None:
+            raise ValueError("--allow-eos-port-channel-labels requires an exact --scope-vrf")
+        snap = verify(args.snapshot, expected=args.expected)
+        if args.scope_vrf is not None:
+            from .vendor_endpoint_review import explain_saved_vendor_endpoint
+            result = explain_saved_vendor_endpoint(args.snapshot, snap, args.scope_device,
+                                                    args.query, args.scope_vlan, vrf=args.scope_vrf,
+                                                    allow_port_channel_labels=args.allow_eos_port_channel_labels)
+            _print({**result, "expected_digest_checked": args.expected is not None})
+            return 0 if result["status"] == "scoped_candidate" else 2
+        if args.scope_device is not None:
+            from .endpoint_evidence import explain_scoped_endpoint
+            result = explain_scoped_endpoint(args.snapshot, snap, args.scope_device, args.query, args.scope_vlan)
+            _print({**result, **context(snap), "expected_digest_checked": args.expected is not None})
+            return 0 if result["status"] == "scoped_candidate" else 2
         result = locate(snap, args.query)
         _print({**result,**context(snap)})
         return 0 if result["status"] == "matched" and not previous(snap) else 2
@@ -1164,7 +1831,14 @@ def _execute(args):
         if args.activity:
             return
         count = sum(r["status"] == "ok" for r in record["results"])
-        state="retained" if i in retained else record["status"]
+        session = record["session"]
+        if i in retained:
+            state = "retained"
+        elif (record["depth"] is None and session["stage"] == "skipped"
+              and session["error"] == "not_observed" and session["attempted"] is False):
+            state = "not scheduled"
+        else:
+            state = record["status"]
         print(f"Device {i + 1}  {state}  {count}/{len(record['results'])}", file=sys.stderr)
 
     run(devices, source, args.out, workers=args.workers, limits=limits, limit=args.max_bytes, progress=progress,

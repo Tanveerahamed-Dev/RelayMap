@@ -1,0 +1,16 @@
+{
+  "devices": [
+    {
+      "name": "lab-leaf",
+      "host": "192.0.2.59",
+      "platform": "cisco_nxos",
+      "datasets": [
+        "version",
+        "ports",
+        "switchports",
+        "vlans",
+        "stp.10"
+      ]
+    }
+  ]
+}

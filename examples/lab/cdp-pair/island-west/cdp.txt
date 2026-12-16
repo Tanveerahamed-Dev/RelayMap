@@ -1,0 +1,13 @@
+Device ID: island-east
+Entry address(es):
+  IP address: 192.0.2.60
+Platform: cisco,  Capabilities: Switch
+Interface: GigabitEthernet1/0/7,  Port ID (outgoing port): GigabitEthernet0/4
+Holdtime : 92 sec
+
+Version :
+Simulated software
+
+advertisement version: 2
+Management address(es):
+  IP address: 192.0.2.46

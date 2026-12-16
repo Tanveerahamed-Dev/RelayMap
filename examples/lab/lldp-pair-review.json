@@ -1,0 +1,7 @@
+{
+  "schema": 1,
+  "questions": [
+    {"id": "one-detailed-edge", "kind": "lldp_pair", "source": "floor-02", "target": "core-01"},
+    {"id": "two-hop-held", "kind": "lldp_pair", "source": "floor-01", "target": "floor-02"}
+  ]
+}

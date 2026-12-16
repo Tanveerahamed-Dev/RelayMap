@@ -1,0 +1,53 @@
+{
+  "devices": [
+    {
+      "name": "core-01",
+      "host": "192.0.2.1",
+      "platform": "cisco_nxos",
+      "datasets": [
+        "lldp",
+        "interfaces"
+      ]
+    },
+    {
+      "name": "floor-01",
+      "host": "192.0.2.11",
+      "platform": "cisco_ios",
+      "datasets": [
+        "lldp"
+      ]
+    },
+    {
+      "name": "floor-02",
+      "host": "192.0.2.12",
+      "platform": "cisco_ios",
+      "datasets": [
+        "lldp"
+      ]
+    },
+    {
+      "name": "floor-03",
+      "host": "192.0.2.13",
+      "platform": "cisco_ios",
+      "datasets": [
+        "lldp"
+      ]
+    },
+    {
+      "name": "island-west",
+      "host": "192.0.2.45",
+      "platform": "cisco_ios",
+      "datasets": [
+        "cdp"
+      ]
+    },
+    {
+      "name": "island-east",
+      "host": "192.0.2.46",
+      "platform": "cisco_ios",
+      "datasets": [
+        "cdp"
+      ]
+    }
+  ]
+}

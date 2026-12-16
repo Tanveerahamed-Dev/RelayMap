@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "acl": "REVIEW-LAB",
+  "flow": {
+    "source": "192.0.2.10",
+    "destination": "198.51.100.20",
+    "protocol": "tcp",
+    "source_port": 55000,
+    "destination_port": 443
+  },
+  "expected_sequences": [10, 20, 30]
+}

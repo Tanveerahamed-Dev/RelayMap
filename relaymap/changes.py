@@ -13,10 +13,14 @@ from . import (
     xr_tables,
 )
 from .accounts import assignment
-from .analysis import _state, comparison_boundary
+from .analysis import _continued_origins, _continued_pair, _state, comparison_boundary
 from .facts import identity
 from .meraki_shared import shared_pairs
 from .refresh import context, retained_names
+
+_CONTINUED_AFTER = "continued_after_evidence"
+_CONTINUED_BASELINE = "continued_baseline_evidence"
+CONTINUED_COMPARISON_CAVEATS = frozenset({_CONTINUED_AFTER, _CONTINUED_BASELINE})
 
 # Only the time fields listed here can be classified as timer-only drift.
 # The standard compare command still shows the exact, unmodified record deltas.
@@ -94,6 +98,7 @@ def changes(before, after):
     summary = Counter()
     inventory, comparisons = [], []
     retained=retained_names(after)
+    continued_before, continued_after = _continued_origins(before), _continued_origins(after)
     limited=any(s.get("controller",{}).get("incomplete") for s in (before,after))
     if any(s.get(key, {}).get("incomplete") for s in (before, after) for key in ("manager", "catalyst", "apic")):
         limited=True
@@ -123,6 +128,7 @@ def changes(before, after):
         if first["name"] != second["name"]:
             inventory.append({"kind": "inventory_label_changed", **pair})
         tables_a, tables_b = ({row["dataset"]: row for row in d["results"]} for d in (first, second))
+        carried = _continued_pair(continued_before, continued_after, first, second)
         for key in sorted(tables_a.keys() | tables_b.keys()):
             left, right = tables_a.get(key), tables_b.get(key)
             prior, current = _state(left), _state(right)
@@ -133,6 +139,8 @@ def changes(before, after):
             filtered=selection.dataset(first,second,key,left,right)
             if second["name"] in retained:
                 result["kind"]="not_refreshed"
+            elif carried:
+                result.update(kind="continued_evidence", continuation=carried)
             elif filtered:
                 result["kind"]=filtered
             elif prior != "ok" or current != "ok":
@@ -195,6 +203,10 @@ def changes(before, after):
         caveats.append("retained_evidence")
     if retained_names(before):
         caveats.append("mixed_baseline")
+    if continued_before:
+        caveats.append(_CONTINUED_BASELINE)
+    if continued_after:
+        caveats.append(_CONTINUED_AFTER)
     if any(item["kind"]=="account_assignment_changed" for item in inventory):
         caveats.append("account_assignment_changed")
     if limited:

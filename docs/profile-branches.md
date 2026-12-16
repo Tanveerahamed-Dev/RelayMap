@@ -16,7 +16,6 @@ Invoke-Item -LiteralPath .\runs\profiles\report.html
 
 The first two commands return 2 because one simulated device has conflicting evidence. The third returns 0 for the selected NX-OS profile. The last command to examine a single transcript returns 2 without opening a connection.
 
-![A parsed NX-OS section is withheld when another version heading appears in the same response](conflicting-headings.png)
 
 ## Plan device-specific follow-ups
 

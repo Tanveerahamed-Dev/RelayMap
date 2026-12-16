@@ -1,0 +1,16 @@
+Flags
+-------------------------- ----------------------------- -------------------------
+   a - LACP Active     p - LACP Passive     * - static fallback
+   F - Fallback enabled     f - Fallback configured     ^ - individual fallback
+   U - In Use     D - Down
+   + - In-Sync     - - Out-of-Sync     i - incompatible with agg
+   P - bundled in Po     s - suspended     G - Aggregable
+   I - Individual     S - ShortTimeout     w - wait for agg
+
+Number of channels in use: 1
+Number of aggregators: 1
+
+   Port-Channel       Protocol     Ports
+------------------ --------------- --------------------------------
+   Po19(D)            LACP(aF*)    Et31(D) Et32(D)
+   Po21(U)            LACP(a)      Et13/1(PG+) Et14/1(PG+)

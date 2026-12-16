@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "diagnostic_request_sha256": "f8d138b9979465de1ae573a8585e34d37aafc0ecaf152ea94e561ef4dd82f306",
+  "conditions": [
+    {
+      "id": "recorded-forward-rib",
+      "field": "forward_rib",
+      "expected": "recorded"
+    },
+    {
+      "id": "recorded-forward-fib",
+      "field": "forward_fib",
+      "expected": "recorded"
+    },
+    {
+      "id": "linked-forward-rib-fib",
+      "field": "forward_rib_fib",
+      "expected": "matched_recorded_observations"
+    },
+    {
+      "id": "recorded-return-rib",
+      "field": "return_rib",
+      "expected": "recorded"
+    },
+    {
+      "id": "recorded-return-fib",
+      "field": "return_fib",
+      "expected": "recorded"
+    },
+    {
+      "id": "linked-return-rib-fib",
+      "field": "return_rib_fib",
+      "expected": "matched_recorded_observations"
+    }
+  ]
+}

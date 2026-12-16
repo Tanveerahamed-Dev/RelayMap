@@ -2,7 +2,6 @@
 
 Choose **IP interface demo → Run example** in Windows. In the report, open **IPv4 interfaces**. Select **gateway · Vlan21** and inspect both source rows. The two simulated displays give different routing instances, IPv4 addresses and protocol states for the same label. Their disagreement needs review even though every selected response parsed.
 
-![A Cisco interface comparison with mismatched addresses, protocol state and VRF on Vlan21](ip-interfaces.png)
 
 ## Inspect the other cases
 

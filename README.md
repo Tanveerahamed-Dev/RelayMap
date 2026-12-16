@@ -1,5 +1,9 @@
 # RelayMap
 
+> **Public pilot, not a release.** Try the [offline evidence lab](docs/evidence-lab.md)
+> first. It uses a fictional network and needs no device credentials. See
+> [pilot scope and limitations](SOURCE-PROVENANCE.md) before using real data.
+
 Collect read-only network evidence from devices and controllers. Review the exact operations before connecting, follow collection progress, then open a local report and trace findings to the saved responses.
 
 [Start a collection](docs/operator.md) · [Command and field sources](docs/command-sources.md) · [Device profiles](#choose-a-collection-profile) · [Windows build](windows/README.md) · [All examples](#examples-by-workflow)
@@ -23,7 +27,6 @@ Invoke-Item -LiteralPath .\runs\archives\comparison\report.html
 
 The example returns 2 for the deliberate gaps. **Withheld** opens a blank port response. **Changes** keeps both attempts at a VLAN request. **Topology** traces a new reciprocal observation to the recorded neighbor rows. Of 20 approved table positions, the example restores 17 for a local files job and prepares the remaining three for separate review.
 
-![Offline example with a reciprocal link comparison and a breakdown of matched, withheld and unclassified requests](docs/archive-example.png)
 
 **Replaying older evidence.** Keep each review with its original application and input files. Archive receipts cover generated output down to individual bytes. Rebuild in a new directory to compare versions. Current parsing and eligibility checks can also change the interpretation of a historical snapshot.
 
@@ -45,7 +48,6 @@ Invoke-Item -LiteralPath .\runs\gaps\withheld\report.html
 
 This local example returns 2 because the second scenario deliberately leaves both gaps unresolved. The program can also generate a smaller job from your own checked snapshot. It never starts a live follow-up automatically.
 
-![The verified follow-up shows the earlier neighbor rows and two new observations, then compares the three selected tables.](docs/gap-followup.png)
 
 ## Try a mixed collection offline
 
@@ -58,7 +60,6 @@ Invoke-Item -LiteralPath .\runs\repeat\selected\report.html
 
 The example takes a Junos chassis inventory, a Cisco ACI export and Cisco forwarding responses. Two device inputs are initially missing. Once the files arrive, only the selected device jobs run again. Select **Forwarding** to see which table became available and which reply is still incomplete. The example intentionally returns **exit code 2**. It needs no appliance, credentials or production data.
 
-![Two selected jobs gained one accepted table each. One earlier source is outside the current inventory.](docs/repeated-sources.png)
 
 [Repeat selected sources](docs/repeat.md) · [Build a mixed batch](docs/batch.md) · [Follow collection activity](docs/activity.md) · [Open the four-source example](examples/batch/demo.batch.json) · [Recover an interrupted collection](docs/recovery.md)
 
@@ -83,7 +84,6 @@ Invoke-Item -LiteralPath .\runs\campus\report.html
 
 The [simulated campus](examples/demo/README.md) deliberately returns **exit code 2**. It supplies 19 of 20 requested responses. Open **Collection gaps** to see the missing ARP file, **Topology** to inspect three pairs of LLDP reports, or **Search data** to trace a value back to a parsed row. The report works offline.
 
-![Simulated campus showing three pairs of LLDP observations and one incomplete switch](docs/campus.png)
 
 ```powershell
 uv run --locked relaymap replay runs/campus
@@ -207,6 +207,7 @@ Review the [base command references](docs/catalog.md), [extended commands and de
 | Import Dashboard pages | `meraki import SCOPE_JSON RESPONSES --out NEW` |
 | Inspect Dashboard receipt history | `meraki evidence RUN --table requests` |
 | Classify a saved version response offline | `identify FILE [--candidate PROFILE] [--explain]` |
+| Explain which OS family a saved version reply supports | `identify FILE --family-evidence` |
 | Inspect version decisions and follow-ups | `identification RUN [--device NAME] [--expected DIGEST]` |
 | Inspect recorded progress without connecting | `status RUN` |
 | Review [discovery evidence](docs/discovery.md) | `discovery RUN` |
@@ -242,7 +243,7 @@ The raw response files, parsed values and generated HTML can contain sensitive n
 
 Device reports use a local plan, per-device journals, raw response bodies and SHA-256 digests. Dashboard and APIC runs retain selected native fields, request records and separate input and projection hashes. Replay checks the applicable version and parsing contract. Older snapshots verify only when their replay and stored report still match exactly. Controller responses may include additional devices and unprojected fields. Retain the reported snapshot digest separately when custody matters. Adjacent checksums alone cannot establish authenticity. Recovered journals lack a verified original seal.
 
-Comparison preserves duplicate rows and flags changed identity bindings and missing evidence separately. Volatile values such as ages and uptimes can appear as changes. A longest-prefix result describes captured routing information. It cannot prove packet delivery. A neighbor report describes one direction of observation.
+Comparison preserves duplicate rows and flags changed identity bindings and missing evidence separately. For the same reviewed endpoint, `compare` and `changes` withhold table differences when both snapshots report nonempty but different chassis serial sets. A missing serial does not establish a replacement or confirm hardware continuity. Volatile values such as ages and uptimes can appear as changes. A longest-prefix result describes captured routing information. It cannot prove packet delivery. A neighbor report describes one direction of observation.
 
 [Implementation and validation](docs/collection.md) · [Command sources](docs/catalog.md) · [Third-party notices](third_party/ntc-templates/NOTICE)
 
@@ -335,7 +336,6 @@ Invoke-Item -LiteralPath .\runs\ssh\idle\report.html
 
 Both loopback cases deliberately stop after two complete responses. The review returns 2. Open **SSH responses**, select **Version** and compare the buffered bytes with the captured body.
 
-![Loopback SSH read measurements, resumed output and one withheld selection](docs/ssh-responses.png)
 
 ### Review separate sites
 
@@ -349,7 +349,6 @@ Invoke-Item -LiteralPath .\runs\sites\report.html
 
 The first command returns 2 for the deliberate gaps. The second returns 0 after reconstructing the example from its original inputs. See the [site workflow](docs/sites.md) for real inventories and existing controller snapshots.
 
-![Returned and missing site results, device totals and repeated login addresses](docs/sites.png)
 
 ### Explore RouterOS
 
@@ -363,7 +362,6 @@ Invoke-Item -LiteralPath .\runs\quay\report.html
 
 The [simulation](examples/routeros/README.md) returns 2 because one listed device lacks an approved discovery trigger. The scoped query returns one recorded blackhole route. The [guide](docs/routeros.md) describes the supported output formats and interface correction.
 
-![A RouterOS marked route and longest matching active prefix](docs/routeros.png)
 
 ### Check discovery decisions
 
@@ -377,7 +375,6 @@ Invoke-Item -LiteralPath .\runs\starts\after\report.html
 
 Both commands return 2 in this simulation. The [guide](docs/history-seeds.md) explains which profiles qualify and how to select an earlier run without changing the inventory.
 
-![Discovery rounds with one confirmed history seed, one refused serial change and three devices that were never scheduled](docs/discovery-rounds.png)
 
 ### Compare with IP Fabric
 
@@ -391,7 +388,6 @@ Invoke-Item -LiteralPath .\runs\reference\report.html
 
 The demo returns 2 for review. A successful verification returns 0. The [comparison guide](docs/reference.md) explains the supported local files, their sources and the distinction between agreement and completeness.
 
-![Six simulated IP Fabric inventory rows compared with the current collection](docs/reference.png)
 
 ### Review a Manager export
 
@@ -405,7 +401,6 @@ Invoke-Item -LiteralPath .\runs\manager\report.html
 
 The [example](examples/manager/README.md) contains two empty groups and returns 2 to preserve that uncertainty. The [guide](docs/manager.md) explains the five GET paths, inventory scope, digest checks and historical data limits.
 
-![Directional BFD evidence, endpoint comparison and receipt links](docs/manager.png)
 
 ### Explore SD-WAN evidence
 
@@ -419,7 +414,6 @@ Invoke-Item -LiteralPath .\runs\vedge\report.html
 
 The [example](examples/vedge/README.md) contains one deliberately unobserved device. The overall demo returns 2. The filtered VPN 10 query returns 0.
 
-![SD-WAN control records, site conflict and per-peer route counts](docs/vedge.png)
 
 ### Review collection scope
 
@@ -433,7 +427,6 @@ Invoke-Item -LiteralPath .\runs\scope\report.html
 
 Scope files and snapshots include the original inventory. Keep them private. The [guide](docs/collection-scope.md) explains how to verify a saved plan and use the [example filters](examples/lab/filters.json).
 
-![Six device decisions with two exclusions and three reduced selections](docs/collection-scope.png)
 
 ### Collect only the VLANs you select
 
@@ -445,7 +438,6 @@ uv run --locked relaymap vlan-queries runs/per-vlan --vlan 10
 Invoke-Item -LiteralPath .\runs\per-vlan\report.html
 ```
 
-![Four permitted queries and two withheld queries on the same device lists](docs/vlan-queries.png)
 
 ### Trace two VLANs across the same switches
 
@@ -459,7 +451,6 @@ Invoke-Item -LiteralPath .\runs\switching\report.html
 
 The [five-switch simulation](examples/switching/README.md) has a deliberate native VLAN mismatch. Chain results describe recorded conditions only. No packet is sent.
 
-![VLAN 10 with two supported links and a blocked direct link](docs/vlan-paths.png)
 
 ### Inspect automatic profile decisions
 
@@ -473,7 +464,6 @@ Invoke-Item -LiteralPath .\runs\profiles\report.html
 
 Both commands return 2 for the deliberate conflict. The [simulation](examples/identification/README.md) uses eight permitted branches and nine inventory entries. To review the exact commands without collecting, run `uv run --locked relaymap plan examples/identification/inventory.json`.
 
-![Eight selected profiles and one deliberately withheld decision](docs/identification.png)
 
 ### Explore a Dashboard network
 
@@ -485,7 +475,6 @@ uv run --locked relaymap meraki evidence runs/harbor --table static_routes
 Invoke-Item -LiteralPath .\runs\harbor\report.html
 ```
 
-![Switch, stack and appliance routing observations](docs/dashboard-network.png)
 
 ### Control collection load
 
@@ -500,7 +489,6 @@ Invoke-Item -LiteralPath .\runs\limited\report.html
 
 The first command returns code 3 for an intentional rule failure. The [example](examples/lab/session-limits.json) uses only local files. Each bar covers a reservation through the device journal write. Overlap cannot establish simultaneous logins. The [guide](docs/session-limits.md) covers planning, live use, recovery and timing limits.
 
-![Session timeline for a six-device simulation with two site caps](docs/schedule.png)
 
 ### Explore wireless and wired evidence
 
@@ -514,7 +502,6 @@ Invoke-Item -LiteralPath .\runs\wireless\report.html
 
 The [simulated campus](examples/wireless/README.md) covers 24 responses, 55 parsed records and four wireless review items. A successful collection can still reveal inconsistent evidence.
 
-![Four AP summary rows and their image and switch evidence](docs/wireless.png)
 
 ### Explore five collection runs
 
@@ -526,7 +513,6 @@ uv run --locked relaymap history trace runs/history floor-01
 Invoke-Item -LiteralPath .\runs\history\report.html
 ```
 
-![Five verified local snapshots in the discovery timeline](docs/history.png)
 
 ### Try a selective refresh
 
@@ -554,7 +540,6 @@ The [offline demo](examples/routing/README.md) returns **exit code 2** for the m
 
 To see planned accounts without providing any credentials, select **Include example account groups** in the launcher, or run `uv run --locked relaymap routing-demo --accounts --out runs/groups`. The [account exercise](examples/accounts/README.md) retains separate counts for assigned devices, connection attempts and accepted logins.
 
-![Routing evidence for the selected BLUE VRF](docs/routing.png)
 
 ### Try the Dashboard collector
 
@@ -570,6 +555,22 @@ Both collector commands return **exit code 2**. The [simulated responses](exampl
 
 ### Start with the change lab
 
+See the [evidence architecture and actual code path](docs/evidence-architecture.md) for how a saved input becomes a sealed review.
+
+For a local, step-by-step evidence review, run `relaymap evidence-lab --out runs/evidence-lab` and open **index.html**. It replays the synthetic Before, After and Selective snapshots, and lets you inspect the exact witness behind each result. See the [offline evidence lab](docs/evidence-lab.md). For your own saved snapshots, use [evidence review](docs/evidence-review.md) to ask bounded questions and reopen the exact report later. Use [saved IPv4 ACL evidence](docs/ipv4-acl-evidence.md) to model one reviewed packet against one pinned saved ACL. It does not establish device enforcement. For IPv6, see the separate [saved RIB](docs/ipv6-rib.md) and [neighbor-cache](docs/ipv6-neighbor-evidence.md) readers. The [five-minute acceptance card](docs/operator-acceptance.md) separates the saved example workflow from native Windows checks.
+
+To trace one saved response to the independent installed catalog and an optional native row, start with the [saved command receipt workshop](docs/saved-command-receipt.md). The [saved discovery call chain](docs/saved-discovery-call-chain.md) explains an exact profile decision and a gated named-routing example. Both operate on local saved inputs.
+
+Move one exact review and its saved run(s) with the [offline project transfer](docs/project-transfer.md). Inspect separate forward/return, FIB, LLDP, port and optional ACL observations in the [saved IPv4 diagnostic](docs/reachability-diagnostic.md).
+
+For a selected pair, [open the pinned topology evidence](docs/saved-topology-evidence.md)
+and follow both saved LLDP or IOS CDP detail receipts. Inspect the [three
+separate Catalyst trunk fields](docs/ios-trunk-evidence.md) for one explicit
+VLAN. Build a [saved migration worksheet](docs/saved-migration-worksheet.md)
+from explicitly planned source and target labels, with a values-only CSV
+or private HTML output. None of these views establishes physical wiring,
+live traffic or permission to perform a change.
+
 Open `RelayMap.exe` and choose **Change lab**. The launcher verifies two offline snapshots of six simulated devices and opens a local workspace in your browser. Compare the BGP state, locate a changed MAC entry, and trace why a captured route is no longer available. The follow-up deliberately omits two captures. Both are shown as missing evidence.
 
 With Python 3.12 or later and [uv](https://docs.astral.sh/uv/), run the same exercise from this checkout. Initial dependency installation needs internet access.
@@ -582,6 +583,5 @@ Invoke-Item -LiteralPath .\runs\change-lab\report.html
 
 A deliberate failed rule makes this lab return **exit code 3**. The [expected results](examples/lab/README.md) explain each difference.
 
-![Six devices and their current collection coverage](docs/workspace.png)
 
 [Operator guide](docs/operator.md) · [Analysis and limitations](docs/analysis.md) · [Build for Windows](windows/README.md)

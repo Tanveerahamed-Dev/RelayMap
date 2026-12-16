@@ -153,6 +153,17 @@ def lookup(snapshot, device, address, context_row=None):
                 matches.append(record)
     if not matches:
         return {**result, "reason": "no_active_prefix_match"}
+    # The transaction describes the original reviewed plan, not whether
+    # a recovered reply was acquired for a new saved run. Bind the actual
+    # native router context above before adding this source-level hold.
+    if (snapshot.get("schema") == 3 and snapshot["source"] == "recovery"
+            and snapshot.get("original_source") == "files"
+            and not snapshot.get("refresh") and not snapshot.get("continuation")):
+        result["saved_authority"] = {
+            "status": "historical_only", "basis": "recovered_only",
+            "source_mode": "recovery", "original_source": "files",
+            "recovered_from": snapshot["recovered_from"],
+        }
     return {**result, "matches": matches, "status": "matched", "prefix_length": longest}
 
 

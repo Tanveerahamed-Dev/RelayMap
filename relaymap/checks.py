@@ -150,10 +150,43 @@ def _evaluate(device, rule):
             "reason": "no_matching_rows" if not counts else "noncomparable_values" if counts["unknown"] else None}
 
 
+def _held_earlier(snapshot, index, device, rule):
+    """A valid saved capture can remain earlier without answering a current rule."""
+    continuation = snapshot.get("continuation", {})
+    record = continuation.get("retained", {}).get(str(index))
+    recovered = (
+        snapshot.get("schema") == 3 and snapshot["source"] == "recovery"
+        and snapshot.get("original_source") == "files"
+        and not snapshot.get("provider") and not snapshot.get("controller")
+    )
+    if record is None and not recovered:
+        return None
+    selected = next(((position, table) for position, table in enumerate(device["results"], 1)
+                     if table["dataset"] == rule["dataset"]), None)
+    # Missing, skipped and failed results already retain better specific
+    # reasons. Do not replace those reasons with a historical positive.
+    if selected is None or selected[1]["status"] != "ok":
+        return None
+    position, table = selected
+    if record is not None:
+        kind = "continued"
+        origin = {"snapshot": continuation["parent_id"], "snapshot_sha256": continuation["parent_sha256"],
+                  "device_record_sha256": record}
+    else:
+        kind = "recovered"
+        origin = {"snapshot": snapshot["id"], "recovered_from": snapshot["recovered_from"],
+                  "original_source": snapshot["original_source"]}
+    return {"state": "unknown", "reason": kind + "_evidence",
+            "receipt": {"basis": kind, "snapshot": snapshot["id"], "device_number": index + 1,
+                        "result_number": position, "dataset": rule["dataset"], "raw_sha256": table["sha256"],
+                        "origin": origin}}
+
+
 def evaluate(snapshot, document):
     """Evaluate only the declared local columns. Unknown coverage cannot pass."""
     review = []
     by_name = {d["name"]: d for d in snapshot["devices"]}
+    indices = {d["name"]: index for index, d in enumerate(snapshot["devices"])}
     retained=retained_names(snapshot)
     for rule in validate_rules(document):
         targets = rule.get("devices") or [n for n, d in by_name.items() if d["platform"] == rule["platform"]]
@@ -165,7 +198,8 @@ def evaluate(snapshot, document):
             elif name in retained:
                 review.append({**item,"state":"unknown","reason":"not_refreshed"})
             else:
-                review.append({**item, **_evaluate(device, rule)})
+                held = _held_earlier(snapshot, indices[name], device, rule)
+                review.append({**item, **(held if held is not None else _evaluate(device, rule))})
     return {"snapshot": snapshot["id"], "source": snapshot["source"], "checks": document["checks"],**context(snapshot),
             "summary": dict(Counter(r["state"] for r in review)), "evaluations": review}
 

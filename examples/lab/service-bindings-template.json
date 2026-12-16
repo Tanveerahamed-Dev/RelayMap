@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "snapshot": "REPLACE_WITH_EXACT_SAVED_RUN_ID",
+  "revision": "practice-r1",
+  "bindings": [
+    {"workload":"training-portal","service":"orders","protocol":"tcp","port":443,
+     "device":"service-east","address":"203.0.113.42","vrf":"@unnamed"},
+    {"workload":"training-reports","service":"metrics","protocol":"tcp","port":8443,
+     "device":"service-east","address":"203.0.113.42","vrf":"@unnamed"},
+    {"workload":"training-shadow","service":"metrics","protocol":"tcp","port":8443,
+     "device":"service-east","address":"203.0.113.42","vrf":"LAB"}
+  ]
+}

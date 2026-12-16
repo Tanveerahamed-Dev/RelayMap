@@ -1,0 +1,34 @@
+{
+  "devices": [
+    {
+      "name": "fabric-a",
+      "host": "192.0.2.90",
+      "platform": "cisco_nxos",
+      "datasets": [
+        "fib",
+        "routes",
+        "interfaces"
+      ]
+    },
+    {
+      "name": "fabric-b",
+      "host": "192.0.2.91",
+      "platform": "cisco_nxos",
+      "datasets": [
+        "fib",
+        "interfaces",
+        "routes"
+      ]
+    },
+    {
+      "name": "fabric-c",
+      "host": "192.0.2.92",
+      "platform": "cisco_nxos",
+      "datasets": [
+        "routes",
+        "fib",
+        "interfaces"
+      ]
+    }
+  ]
+}

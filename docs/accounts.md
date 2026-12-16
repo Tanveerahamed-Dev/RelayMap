@@ -4,7 +4,6 @@ A RelayMap account is a **non-secret label** that binds a set of explicit device
 
 Try **Routing demo** with **Include example account groups** selected. The [example inventory](../examples/accounts/inventory.json) uses three labels across four simulated devices. No username, key or network access is needed.
 
-![Offline account groups and the separate counts for attempts, accepted logins and data gaps](accounts.png)
 
 ## Build the inventory
 

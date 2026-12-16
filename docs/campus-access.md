@@ -2,7 +2,6 @@
 
 Choose **Cisco access demo** in the Windows launcher. Open **Cisco access** in the report and choose **AP-Studio**. Select **Review 7 source rows** to inspect the controller summary, AP neighbor record, switch name, port status, disabled-port entry, DHCP binding and learned address.
 
-![The simulated AP-Studio is reported on a port that is both connected and listed as disabled.](campus-access.png)
 
 ## What the example shows
 

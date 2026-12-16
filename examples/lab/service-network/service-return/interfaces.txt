@@ -1,0 +1,2 @@
+Interface                  IP-Address      OK? Method Status                Protocol
+GigabitEthernet0/0        192.0.2.63       YES manual up                    up

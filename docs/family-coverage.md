@@ -2,7 +2,6 @@
 
 Open **Command sources → Open source browser → Family coverage**. Choose **cisco@ios-xe**, enter row **6** and select **Find**. Thirteen published rows in that family use the same command. **Inspect ip_interfaces** opens the actual RelayMap selection, parser fields, references and sample outcomes.
 
-![The family report shows thirteen positions for one IOS XE request and links to the selected dataset.](family-coverage.png)
 
 ## What the numbers mean
 

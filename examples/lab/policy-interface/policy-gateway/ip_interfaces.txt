@@ -1,0 +1,6 @@
+GigabitEthernet0/0 is up, line protocol is up
+  Internet address is 198.51.100.1/24
+  MTU is 1500 bytes
+  Outgoing access list is not set
+  Inbound Common access list is not set
+  Inbound  access list is REVIEW-LAB

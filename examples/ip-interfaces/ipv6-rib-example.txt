@@ -1,0 +1,11 @@
+IPv6 Routing Table - default - 4 entries
+Codes: C - Connected, L - Local, S - Static, R - RIP, B - BGP
+       I1 - ISIS L1, I2 - ISIS L2, IA - ISIS interarea
+C   2001:DB8:100::/64 [0/0]
+     via Ethernet0/0, directly connected
+L   2001:DB8:100::1/128 [0/0]
+     via Ethernet0/0, receive
+S   2001:DB8:200::/64 [1/0]
+     via FE80::2, Ethernet0/1
+S   ::/0 [1/0]
+     via 2001:DB8:300::1

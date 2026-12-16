@@ -1,0 +1,8 @@
+IP routing table name is RED (0x2)
+IP routing table maximum-paths is 32
+Route Source    Networks    Subnets     Replicates  Overhead    Memory (bytes)
+connected       0           3           0           288         936
+bgp 64512       1           80000       0           7680096     24960312
+  External: 0 Internal: 80001 Local: 0
+internal        0                                               0
+Total           1           80003       0           7680384     24961248

@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "questions": [
+    {"id": "vlan10-fields", "kind": "port_vlan", "device": "leaf-02", "port": "Eth1/2", "switchport": "Ethernet1/2", "vlan": 10, "dataset": "stp.10"},
+    {"id": "vlan20-fields", "kind": "port_vlan", "device": "leaf-02", "port": "Eth1/2", "switchport": "Ethernet1/2", "vlan": 20, "dataset": "stp.20"},
+    {"id": "vlan30-held", "kind": "port_vlan", "device": "leaf-02", "port": "Eth1/2", "switchport": "Ethernet1/2", "vlan": 30, "dataset": "stp.30"}
+  ]
+}

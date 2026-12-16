@@ -2,7 +2,6 @@
 
 Open **Forwarding demo → Run example** in Windows. Choose **distribution**, enter `198.51.100.5` in **Destination IPv4**, then choose **Compare**. Routing and forwarding each have two paths. Open the row links on either side. The two routing rows correspond to separate next hops in one forwarding row. Inspect both module records for each interface.
 
-![A simulated Nexus lookup shows different next hops and differing module rewrites for one prefix](forwarding.png)
 
 The report shows observations from the routing information base (RIB) and forwarding information base (FIB). The lookup uses local evidence only. It sends no packets and never contacts a returned next hop.
 
@@ -33,6 +32,87 @@ Invoke-Item -LiteralPath .\runs\forwarding\report.html
 ```
 
 The demo, coverage and the last two lookups return 2 to call attention to gaps or differences. The first distribution lookup returns 0 for agreement on that destination. Its result does not certify any other prefix or device. An invalid input, changed digest or ambiguous forwarding-table choice returns 1. Supply `--table` when both available reader types were selected, even if a reply failed.
+
+### Review a completed continuation
+
+Use the pinned `forwarding coverage` or `forwarding lookup` command above
+when inspecting a continued run. A copied device is `continued`. Its
+recorded recovery snapshot ID, digest and copied device-record digest
+remain separate from the selected RIB, FIB and adjacency reply digests.
+Coverage returns 2 when a selected forwarding table is earlier, even if
+its saved reply parsed. Lookup keeps the earlier match or difference for
+inspection and returns 2 with `earlier_or_recovered`. Those values do not
+establish new observations. Current means assigned to this saved run,
+not observed on a live device. Refresh-retained and recovery-only bases
+are also earlier, as before.
+
+The sealed snapshot's historical HTML is not rewritten, so it can retain
+its prior local comparison label. Do not use that label to judge origin.
+Use the pinned CLI review for this check. The separate `forwarding path`
+command still checks all participating receipts and their origins.
+
+## Corroborate a saved directional route
+
+Use `forwarding path` when you already have a unique, saved IPv4 RIB
+candidate and an explicit local FIB selection for each participating device.
+This is different from the single-device comparison above.
+
+~~~powershell
+uv run --locked relaymap forwarding path runs/forwarding distribution 198.51.100.5 --vrf default --select distribution=fib --expected SHA256
+~~~
+
+This example can hold because the local table has competing paths and there
+is not one qualified direction to corroborate. A local match is valuable,
+but it does not validate every hop. To request a separate saved FIB table,
+repeat `--select exact-device-name=fib` for that device. Nothing is sent to it.
+
+**Recorded RIB/FIB path** (exit 0) means one recorded directional RIB branch
+whose individual local FIB results align. The supported positive shape uses
+Nexus RIB label `default` and FIB label `default/base`. Each hop uses the
+**original destination**, not its next-hop address. The receipt independently
+checks native RIB/FIB row indices, prefix, next-hop or terminal action,
+interface, digest and recorded origin. The FIB row number need not match
+the RIB row number. The strict Nexus RIB audit also reconciles all printed
+sections, declared unicast best-path counts and row order in the saved
+response. The FIB audit separately reconciles all printed paths,
+continuations and markers, and refuses an unterminated or unrecognized
+display. The resulting receipts locate each selected route and FIB path by
+exact line. Accepting a complete-looking local file still does not prove
+that the device emitted every line.
+A malformed or unknown raw layout cannot qualify even when the basic
+parser extracted the expected rows. At an intermediate device the review
+also reconciles expected owner rows against selected current Nexus brief or
+detailed interface bodies. A hidden duplicate primary or unknown address
+layout cannot be ignored. The audit is limited to 64 such saved tables and
+32 MiB. It does not search other devices or prove address uniqueness beyond
+the audited saved evidence.
+
+**Inconclusive** (exit 2) includes earlier observations, unlabelled IOS CEF,
+missing selections, different prefix/action/next hop/interface, ambiguous
+alternatives, unlabelled or inconsistent adjacency observations, unsupported
+routing contexts, contradictory native next-hop interface details or unverified terminal tokens. A more specific reported
+Drop or Null0 is a difference to review, not an observed packet loss result.
+Exit 1 means there is an argument or integrity error.
+
+No view establishes the active ASIC, physical adjacency, equivalent routing
+domains, policy, NAT, return path or actual delivery. To repeat this question
+with other exact assumptions, use `fib_path` in a local
+[saved review](evidence-review.md).
+
+### Try a qualified synthetic pair
+
+~~~powershell
+$fixture = uv run --locked relaymap forwarding path-demo --out "runs/Nexus fixture" | ConvertFrom-Json
+uv run --locked relaymap forwarding path "runs/Nexus fixture" fabric-a 198.51.100.74 --vrf default --select fabric-a=fib --select fabric-b=fib --expected $fixture.sha256
+~~~
+
+The two-device fixture is fictional. The source's recorded route and local
+FIB match the **destination** /24. The first FIB also contains a deliberately
+different /32 for the next-hop address. Do not substitute that address
+for the original destination. At the second device the selected /24 is
+direct in the RIB and has the matching attached FIB action. Inspect the row
+pairs: RIB row 2/FIB row 1, then RIB row 1/FIB row 2. The report gives no
+adjacency, ASIC, return path or packet-delivery conclusion.
 
 ## Exact operations and source evidence
 

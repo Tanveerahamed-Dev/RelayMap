@@ -1,0 +1,4 @@
+IP ARP Table for context default
+Total number of entries: 1
+Address Age MAC Address Interface
+198.51.100.82 00:01:40 0200.00fe.0082 Vlan381

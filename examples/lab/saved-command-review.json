@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "questions": [
+    {"id": "arp-row-2", "kind": "command_receipt", "device": "floor-01", "dataset": "arp", "native_row": 2},
+    {"id": "nx-mac-table", "kind": "command_receipt", "device": "core-01", "dataset": "mac"},
+    {"id": "ios-routes-not-selected", "kind": "command_receipt", "device": "floor-01", "dataset": "routes"}
+  ]
+}

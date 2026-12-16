@@ -1,0 +1,25 @@
+{
+  "devices": [
+    {
+      "name": "fabric-a",
+      "host": "192.0.2.90",
+      "platform": "cisco_nxos",
+      "seed": true,
+      "datasets": [
+        "routes",
+        "fib"
+      ]
+    },
+    {
+      "name": "fabric-b",
+      "host": "192.0.2.91",
+      "platform": "cisco_nxos",
+      "seed": true,
+      "datasets": [
+        "interfaces",
+        "routes",
+        "fib"
+      ]
+    }
+  ]
+}

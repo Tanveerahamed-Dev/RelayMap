@@ -1,0 +1,5 @@
+{
+  "devices": [
+    {"name":"policy-gateway", "host":"192.0.2.81", "platform":"cisco_ios", "datasets":["ip_interfaces"]}
+  ]
+}

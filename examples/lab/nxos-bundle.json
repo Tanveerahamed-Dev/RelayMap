@@ -1,0 +1,5 @@
+{
+  "devices": [
+    {"name":"nexus-bundle", "host":"192.0.2.99", "platform":"cisco_nxos", "datasets":["bundles","switchports"]}
+  ]
+}

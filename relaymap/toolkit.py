@@ -48,7 +48,7 @@ def _metadata(path, optional=False):
 
 
 def _filename(command):
-    # Writer format at COLLECT_PARSE_V3_23_0.py L1336. Absolute metadata paths
+    # Convert the indexed command to its expected filename. Absolute metadata paths
     # are never resolved. Only a filename derived from our local catalog is opened.
     _require(isinstance(command, str) and
              re.fullmatch(r"show [a-zA-Z0-9][a-zA-Z0-9 _|^/-]{0,190}", command))

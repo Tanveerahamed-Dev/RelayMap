@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "diagnostic_request_sha256": "a3379d54ed9a2977219d6795a10250734c458c9168bb1bb476c9af18f40f1a69",
+  "conditions": [
+    {
+      "id": "recorded-port-status",
+      "field": "port_status",
+      "expected": "connected"
+    },
+    {
+      "id": "selected-vlan-field",
+      "field": "vlan_membership",
+      "expected": "listed"
+    },
+    {
+      "id": "expected-stp-token",
+      "field": "stp_state",
+      "expected": "FWD"
+    },
+    {
+      "id": "separate-forward-rib",
+      "field": "forward_rib",
+      "expected": "recorded"
+    }
+  ]
+}

@@ -4,10 +4,12 @@ import ipaddress
 import json
 import re
 from collections import Counter
+from typing import NamedTuple
 
 from . import collection_scope, forwarding, ios_cdp, ios_health, ios_ip, xr_tables
 from .accounts import assignment
 from .endpoint import _mac
+from .facts import identity
 from .meraki_shared import shared_pairs, shared_tables
 from .refresh import context, retained_names
 from .routing import prefix, select_route_table
@@ -48,6 +50,27 @@ def comparison_boundary(before, after):
     return None
 
 
+def _continued_origins(snapshot):
+    """Map copied completed device transactions to their recorded recovery."""
+    chain = snapshot.get("continuation", {})
+    return {
+        snapshot["devices"][int(index)]["name"]: {
+            "snapshot": chain["parent_id"], "sha256": chain["parent_sha256"]
+        }
+        for index in chain.get("retained", {})
+    }
+
+
+def _continued_pair(before_origins, after_origins, first, second):
+    """One side never supplies provenance for the other, even after a rename."""
+    pair = {}
+    if first["name"] in before_origins:
+        pair["before"] = before_origins[first["name"]]
+    if second["name"] in after_origins:
+        pair["after"] = after_origins[second["name"]]
+    return pair
+
+
 def compare(before, after):
     """Compare multisets, retaining duplicates. A changed device binding breaks identity."""
     if boundary := comparison_boundary(before, after):
@@ -58,6 +81,7 @@ def compare(before, after):
     changes, gaps, same = [], [], 0
     selection=collection_scope.Difference(before,after)
     retained=retained_names(after)
+    continued_before, continued_after = _continued_origins(before), _continued_origins(after)
     limited = any(s.get("controller", {}).get("incomplete") for s in (before, after))
     if any(s.get(key, {}).get("incomplete") for s in (before, after) for key in ("manager", "catalyst", "apic")):
         limited=True
@@ -78,20 +102,32 @@ def compare(before, after):
         if left.get("transport")=="manager":
             bindings=("host","platform","manager_origin","manager_identity")
         if left.get("transport") in ("catalyst", "apic"):
-            from .facts import identity
             bindings = (left["transport"] + "_origin", "name", "platform")
-            serials = [set(identity(item)["serials"]) for item in (left, right)]
-            if all(serials) and serials[0] != serials[1]:
-                gaps.append({"device": name, "reason": "serial_set_changed"})
-                continue
         if any(left.get(k) != right.get(k) for k in bindings) or left.get("transport","ssh")!=right.get("transport","ssh"):
             gaps.append({"device": name, "reason": "binding_changed"})
             continue
         if assignment(left)!=assignment(right):
             gaps.append({"device":name,"reason":"account_assignment_changed"})
             continue
+        # An unchanged address and label do not establish device continuity.
+        # Match the evidence rule in changes(); a missing serial is not a conflict.
+        serials = [set(identity(item)["serials"]) for item in (left, right)]
+        if all(serials) and serials[0] != serials[1]:
+            gaps.append({"device": name, "reason": "serial_set_changed"})
+            continue
         first, second = [{r["dataset"]: r for r in d["results"]} for d in (left, right)]
-        for key in sorted(first.keys() | second.keys()):
+        carried = _continued_pair(continued_before, continued_after, left, right)
+        keys = sorted(first.keys() | second.keys())
+        if carried:
+            gaps.append({
+                "device": name, "reason": "continued_evidence", "continuation": carried,
+                "datasets": [{
+                    "dataset": key, "before_sha256": first.get(key, {}).get("sha256"),
+                    "after_sha256": second.get(key, {}).get("sha256"),
+                } for key in keys],
+            })
+            continue
+        for key in keys:
             a, b = first.get(key), second.get(key)
             item = {"device": name, "dataset": key}
             if _state(a) != "ok" or _state(b) != "ok":
@@ -126,8 +162,20 @@ def compare(before, after):
             "changed": changes, "not_comparable": gaps}
 
 
+class _RouteWinners(NamedTuple):
+    device: dict
+    table: dict
+    refs: list[tuple[int, dict]]
+
+
 def lookup(snapshot, device_name, address, vrf=None):
     """Return every longest matching captured IPv4 route. Do not infer forwarding."""
+    result, _ = _lookup_indexed(snapshot, device_name, address, vrf, keep_refs=False)
+    return result
+
+
+def _lookup_indexed(snapshot, device_name, address, vrf=None, *, keep_refs=True):
+    """Keep one-based winning rows from this exact lookup, not a reusable cache."""
     try:
         target = ipaddress.IPv4Address(address)
     except ValueError:
@@ -140,18 +188,18 @@ def lookup(snapshot, device_name, address, vrf=None):
     if device_name in retained_names(snapshot):
         result["basis"]="retained"
     if failure:
-        return {**result, "status":"unknown", **failure}
+        return {**result, "status":"unknown", **failure}, None
     if routes:
         result["dataset"]=routes["dataset"]
     if _state(routes) != "ok":
-        return {**result, "status": "unknown", "reason": _state(routes)}
+        return {**result, "status": "unknown", "reason": _state(routes)}, None
     scopes = {row.get("vrf") for row in routes["rows"]}
     if vrf is None and len(scopes) != 1:
-        return {**result, "status": "unknown", "reason": "select_vrf", "choices": sorted(scopes)}
+        return {**result, "status": "unknown", "reason": "select_vrf", "choices": sorted(scopes)}, None
     scope = vrf if vrf is not None else next(iter(scopes))
     result.update(vrf=scope, sha256=routes["sha256"])
     if scope not in scopes:
-        return {**result, "status": "unknown", "reason": "vrf_not_captured"}
+        return {**result, "status": "unknown", "reason": "vrf_not_captured"}, None
     best, matches, held = -1, [], []
     backups = set(routes.get("backup_rows", ()))
     for index, row in enumerate(routes["rows"], 1):
@@ -164,14 +212,18 @@ def lookup(snapshot, device_name, address, vrf=None):
             if index in backups:
                 held.append(index)
             else:
-                matches.append(row)
+                matches.append((index, row) if keep_refs else row)
     if held:
         result["backup_rows"] = held
         if not matches:
             return {**result, "status": "unknown", "reason": "backup_only",
-                    "prefix_length": best, "rows": []}
-    return {**result, "status": "matched" if matches else "no_captured_match",
-            "prefix_length": best if matches else None, "rows": matches}
+                    "prefix_length": best, "rows": []}, None
+    result.update(status="matched" if matches else "no_captured_match",
+                  prefix_length=best if matches else None)
+    if keep_refs:
+        return result, _RouteWinners(device, routes, matches)
+    result["rows"] = matches
+    return result, None
 
 
 def _matches(term):
