@@ -83,3 +83,49 @@ private file and directory modes; on Windows use a folder with a suitable
 access policy. This feature does not attest native Windows behavior, withstand
 malicious concurrent changes to a local filesystem, or certify crash-proof
 storage across power loss.
+
+## Explain a held source row after reopening
+
+When the worksheet reports multiple matching source FDB rows, inspect
+the reviewed row in the reopened folder. Use the **same independent
+project index SHA-256** used to verify the project, not the archive or
+worksheet SHA-256. Use the exact plan row ID.
+
+~~~powershell
+relaymap migration-project explain-held "runs/Reopened migration" --expected-index $indexHash --row CABLE-LAB-01
+~~~
+
+If the exact saved source is a current Nexus Files result, the tool can
+show the ARP reference and the matching dynamic FDB references for
+that device and VLAN. Each locator names the raw digest, result and
+row ordinals, and the physical line. A repeated label is not a second
+port. An FDB row in a different VLAN does not corroborate this selection.
+The declared L2 scope label is not a verified site identity. An ARP
+context is shown only when it is bound to the saved reply. The raw FDB
+audit count is not a count of qualified locators. It can include gateway
+rows for the same MAC in another VLAN and non-dynamic rows in the selected
+VLAN. An ordinary row in another VLAN does not add to this count. Above
+eight raw audit matches, the explanation reports the count without
+locators. At eight or fewer matches, a gateway, non-dynamic or unbound
+matched row withholds the entire locator set, not just that row. The
+existing 256-match audit bound is unchanged. If the worksheet
+reports `mac_witness_limit`, this explanation does not report a count.
+Other holds and unsupported replies still need review.
+
+Use **--report** for one new local HTML file, or **--csv** for one new
+values-only file. Put it outside the existing project folder.
+The explanation omits the dedicated endpoint IP address and MAC address
+fields. It can show saved labels and locators, receipt digests and
+capture timestamps. Saved labels are not anonymized. Keep generated
+JSON, CSV and HTML files private. The explanation uses
+schema 1 and does not rewrite the old worksheet or project index. A
+moved intact project produces the same explanation with the same pins.
+The command is the interface; internal Python helpers are not a
+supported integration API.
+
+Exit **2** means the worksheet row still needs review, even if the
+explanation shows exact saved evidence. Exit **0** means the reviewed
+fields of that row are recorded. Exit **1** is an input or integrity
+failure, not an empty review. A usage error emits no result JSON.
+Do not interpret it as a reviewed hold. No result verifies an
+attachment, a target port, current service, or permission to move an endpoint.

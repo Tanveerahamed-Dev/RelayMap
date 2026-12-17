@@ -390,6 +390,13 @@ def _parser():
     mp_verify = mp_ops.add_parser("verify", help="verify a whole moved worksheet project without writing")
     mp_verify.add_argument("folder", type=Path)
     mp_verify.add_argument("--expected-index", required=True, help="separately retained worksheet-project.json SHA-256")
+    mp_held = mp_ops.add_parser("explain-held", help="explain one saved source FDB hold without changing a worksheet")
+    mp_held.add_argument("folder", type=Path, help="existing reopened worksheet project")
+    mp_held.add_argument("--expected-index", required=True, help="separately retained worksheet-project.json SHA-256")
+    mp_held.add_argument("--row", required=True, help="exact reviewed worksheet row ID")
+    held_output = mp_held.add_mutually_exclusive_group()
+    held_output.add_argument("--csv", type=Path, help="new private values-only evidence CSV outside the project")
+    held_output.add_argument("--report", type=Path, help="new private local evidence HTML outside the project")
     topology = sub.add_parser("evidence-topology", help="open only the reviewed topology receipt pairs in one pinned saved run")
     topology.add_argument("review", type=Path, help="original saved review folder")
     topology.add_argument("run", type=Path, help="original or fully relocated current snapshot folder")
@@ -1252,6 +1259,13 @@ def _execute(args):
             )
         elif args.migration_project_action == "reopen":
             result = reopen_migration_project(args.archive, args.out, expected_archive=args.expected_archive)
+        elif args.migration_project_action == "explain-held":
+            from .migration_held_row import explain_migration_held_row
+
+            result = explain_migration_held_row(args.folder, args.row, expected_index=args.expected_index,
+                                               csv_file=args.csv, report=args.report)
+            _print(result)
+            return 2 if result["worksheet_row_status"] == "needs_review" else 0
         else:
             result = verify_migration_project(args.folder, expected_index=args.expected_index)
         _print(result)
