@@ -116,6 +116,43 @@ class ProjectTransferTests(TestCase):
         self.assertEqual(self.export(wrong_dest)[0], 1)
         self.assertFalse(wrong_dest.exists())
 
+    def test_reopen_also_accepts_an_independent_creation_index_before_extracting(self):
+        rc, original, err = self.export()
+        self.assertEqual((rc, err), (0, ""))
+        changed_request = read_json(LAB/"evidence-review.json")
+        office = next(row for row in changed_request["questions"] if row["id"] == "saved-office-route")
+        self.assertEqual(office["destination"], "198.51.100.55")
+        office["destination"] = "198.51.100.56"
+        request, review = self.temp/"different question.json", self.temp/"different saved review"
+        request.write_bytes(encode(changed_request))
+        alternate = build_saved_review(self.after, request, review, before=self.before,
+                                       expected_run=self.now, expected_before=self.prior)
+        alternate_zip = self.temp/"same counts different project.zip"
+        rc, exported, err = self.export(alternate_zip, review=review, expected_review=alternate["review_sha256"])
+        self.assertEqual((rc, err), (0, ""))
+        self.assertEqual(original["counts"], exported["counts"])
+        self.assertNotEqual(original["index_sha256"], exported["index_sha256"])
+        self.assertEqual({k: v for k, v in original["anchors"].items() if k != "review"},
+                         {k: v for k, v in exported["anchors"].items() if k != "review"})
+        wrong, correct = self.temp/"no project expected", self.temp/"exact project expected"
+        op = ("project-transfer", "reopen", alternate_zip, "--expected-archive", exported["archive_sha256"])
+        with patch.object(transfer, "_extract", side_effect=AssertionError("wrong project must not extract")):
+            rc, result, problem = cli(*op, "--out", wrong, "--expected-index", original["index_sha256"])
+        self.assertEqual((rc, result), (1, None))
+        self.assertIn("archived project index differs from its expected SHA-256", problem)
+        self.assertFalse(wrong.exists())
+        with patch.object(transfer, "_opened_archive", side_effect=AssertionError("bad syntax must not read ZIP")):
+            for args in (("--expected-index", "bad"),
+                         ("--expected-index", original["index_sha256"], "--expected-index", exported["index_sha256"])):
+                with self.subTest(args=args):
+                    rc, result, _ = cli(*op, "--out", wrong, *args)
+                    self.assertEqual((rc, result), (1, None))
+        self.assertFalse(wrong.exists())
+        rc, result, err = cli(*op, "--out", correct, "--expected-index", exported["index_sha256"])
+        self.assertEqual((rc, err, result["index_sha256"], result["counts"]),
+                         (0, "", exported["index_sha256"], exported["counts"]))
+        self.assertEqual(cli("project-transfer", "verify", correct, "--expected-index", exported["index_sha256"])[0], 0)
+
     def test_detached_verification_refuses_any_extra_missing_or_changed_input(self):
         code, info, err = self.export()
         self.assertEqual(code, 0, err)

@@ -54,10 +54,12 @@ class TransferModelTests(unittest.TestCase):
         self.assertEqual(mode.archive, root / "Private project.zip")
         self.assertEqual(mode.baseline_sha, "c" * 64)
         self.assertIsNone(mode.archive_sha)
+        self.assertIsNone(mode.index_sha)
         mode = panel._make_action(panel._OPEN, reopening(root) | {
-            "archive_sha": "D" * 64, "current": "https://unused.invalid",
+            "archive_sha": "D" * 64, "index_sha": "E" * 64, "current": "https://unused.invalid",
         })
         self.assertEqual((mode.output, mode.archive_sha), (root / "New project", "d" * 64))
+        self.assertEqual(mode.index_sha, "e" * 64)
         self.assertIsNone(mode.review)
         self.assertIsNone(mode.current)
 
@@ -75,6 +77,7 @@ class TransferModelTests(unittest.TestCase):
             (panel._OPEN, {"output_name": "NUL"}),
             (panel._OPEN, {"output_parent": "somewhere/../elsewhere"}),
             (panel._OPEN, {"archive_sha": "a" * 63}),
+            (panel._OPEN, {"index_sha": "a" * 63}),
         ):
             values = packing(root) if mode == panel._PACK else reopening(root)
             with self.subTest(mode=mode, change=change), self.assertRaises(ValueError):
@@ -98,12 +101,26 @@ class TransferModelTests(unittest.TestCase):
             create.review, create.current, create.archive, expected_review="a" * 64, expected_current="b" * 64,
             baseline=create.baseline, expected_baseline="c" * 64,
         )
-        backend.reopen_project_transfer.assert_called_once_with(reopen.archive, reopen.output, expected_archive="d" * 64)
+        backend.reopen_project_transfer.assert_called_once_with(reopen.archive, reopen.output, expected_archive="d" * 64,
+                                                                  expected_index=None)
         self.assertIn("3 recorded · 3 need review", packed.detail)
         self.assertIn(f"Archive SHA-256: {'d' * 64}", opened.detail)
         self.assertIn(f"Project index SHA-256: {'e' * 64}", opened.detail)
         self.assertIn("Review SHA-256 in index", opened.detail)
         self.assertNotIn("private.html", opened.detail)
+        self.assertNotIn("independently supplied project index", opened.detail)
+
+    def test_optional_creation_index_is_checked_on_dispatch_and_in_the_summary(self):
+        action = panel._make_action(panel._OPEN, reopening(Path.cwd()) | {"index_sha": "e" * 64})
+        reopen = Mock(return_value=summary(index_sha256="f" * 64))
+        with patch.dict(sys.modules, {"relaymap.project_transfer": SimpleNamespace(
+            build_project_transfer=Mock(), reopen_project_transfer=reopen,
+        )}):
+            with self.assertRaisesRegex(ValueError, "index does not match"):
+                panel._run_action(action)
+        reopen.assert_called_once_with(action.archive, action.output, expected_archive="d" * 64,
+                                       expected_index="e" * 64)
+        self.assertIn("Matched the independently supplied project index", panel._project(action, summary()).detail)
 
     def test_invalid_integrity_or_pin_echo_never_projects_success(self):
         action = panel._make_action(panel._OPEN, reopening(Path.cwd()))

@@ -23,6 +23,7 @@ _FIELDS = (
     ("archive_out", "New private archive (.zip)", "newzip", (_PACK,)),
     ("archive_in", "Existing private archive (.zip)", "zip", (_OPEN,)),
     ("archive_sha", "Archive SHA-256 (required)", None, (_OPEN,)),
+    ("index_sha", "Kept project index SHA-256 (optional)", None, (_OPEN,)),
     ("output_parent", "Existing local parent folder", "folder", (_OPEN,)),
     ("output_name", "New project folder name", None, (_OPEN,)),
 )
@@ -37,6 +38,7 @@ class _Action:
     current: Path | None = None
     baseline: Path | None = None
     archive_sha: str | None = None
+    index_sha: str | None = None
     review_sha: str | None = None
     current_sha: str | None = None
     baseline_sha: str | None = None
@@ -103,7 +105,8 @@ def _make_action(mode, values):
             raise ValueError("Enter one new project folder name, not a path.")
         parent = _path(values, "output_parent", "an existing local parent folder")
         return _Action(mode, archive=_path(values, "archive_in", "the existing local archive", zip_file=True),
-                       output=parent / name, archive_sha=_pin(values, "archive_sha", "Archive SHA-256"))
+                       output=parent / name, archive_sha=_pin(values, "archive_sha", "Archive SHA-256"),
+                       index_sha=_pin(values, "index_sha", "Kept project index SHA-256", optional=True))
     raise ValueError("Choose Create private ZIP or Reopen ZIP.")
 
 
@@ -152,6 +155,8 @@ def _project(action, result):
         archive_sha = arc
         if archive_sha != action.archive_sha:
             raise ValueError("Verified archive digest does not match the supplied pin.")
+        if action.index_sha is not None and index_sha != action.index_sha:
+            raise ValueError("Verified project index does not match the supplied pin.")
         heading = "Project reopened and verified"
         target = action.output
     else:
@@ -169,6 +174,7 @@ def _project(action, result):
         "",
         f"Archive SHA-256: {archive_sha}",
         f"Project index SHA-256: {index_sha}",
+        *(("Matched the independently supplied project index.",) if action.index_sha is not None else ()),
         *source_pins,
         "",
         "Keep an independent copy of these digests. The archive pin is for opening the ZIP. "
@@ -189,7 +195,8 @@ def _run_action(action):
             expected_baseline=action.baseline_sha,
         )
     elif action.mode == _OPEN:
-        result = reopen_project_transfer(action.archive, action.output, expected_archive=action.archive_sha)
+        result = reopen_project_transfer(action.archive, action.output, expected_archive=action.archive_sha,
+                                         expected_index=action.index_sha)
     else:
         raise ValueError("Choose Create private ZIP or Reopen ZIP.")
     return _project(action, result)
@@ -326,7 +333,8 @@ class _TransferPanel:
         self.run.configure(text="Create verified ZIP" if make else "Verify and reopen ZIP")
         self.explainer.set(
             "Select the original review and matching snapshots. Supply independently kept pins. Choose a new private ZIP on a local volume that supports hard links."
-            if make else "Supply the independently kept archive pin. Select an existing local parent and a new project folder name."
+            if make else ("Supply the independently kept archive pin. If you kept the original project index pin, "
+                          "enter it too. Select an existing local parent and a new project folder name.")
         )
         self._clear()
         self.status.set(_EMPTY)

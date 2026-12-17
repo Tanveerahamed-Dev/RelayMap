@@ -418,6 +418,8 @@ def _parser():
     unpack_project = transfer_ops.add_parser("reopen", help="verify the ZIP and replay into a new local project folder")
     unpack_project.add_argument("archive", type=Path)
     unpack_project.add_argument("--expected-archive", required=True, help="separately retained ZIP SHA-256")
+    unpack_project.add_argument("--expected-index", action="append", metavar="SHA256",
+                                help="optional separately retained creation project.json SHA-256")
     unpack_project.add_argument("--out", type=Path, required=True, help="new local project folder")
     verify_project = transfer_ops.add_parser("verify", help="verify an existing or relocated whole project without writing")
     verify_project.add_argument("folder", type=Path)
@@ -1306,7 +1308,11 @@ def _execute(args):
                 expected_baseline=args.expected_baseline,
             )
         elif args.transfer_action == "reopen":
-            result = reopen_project_transfer(args.archive, args.out, expected_archive=args.expected_archive)
+            index_pins = args.expected_index or ()
+            if len(index_pins) > 1:
+                raise ValueError("supply --expected-index only once")
+            result = reopen_project_transfer(args.archive, args.out, expected_archive=args.expected_archive,
+                                             expected_index=index_pins[0] if index_pins else None)
         else:
             result = verify_project_transfer(args.folder, expected_index=args.expected_index)
         _print(result)

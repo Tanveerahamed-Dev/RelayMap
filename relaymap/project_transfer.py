@@ -284,11 +284,13 @@ def _summary(index, raw, proof, *, archive_pin=None, report=None):
     return result
 
 
-def _replay_zip(file, stage, expected):
+def _replay_zip(file, stage, expected, *, expected_index=None):
     try:
         with _opened_archive(file, expected) as (source, size, pin):
             archive, index, raw = check_project_archive(source, size)
             with archive:
+                if expected_index is not None:
+                    _anchored(raw, expected_index, "archived project index")
                 _extract(archive, index, stage)
             proof = _verify_tree(stage, index, index_present=False)
     except (BadZipFile, EOFError, NotImplementedError):
@@ -347,13 +349,14 @@ def build_project_transfer(review_folder, current_folder, archive_path, *, expec
     return _summary(index, raw, proof, archive_pin=archive_pin)
 
 
-def reopen_project_transfer(archive_path, output_folder, *, expected_archive):
-    """Verify the ZIP and stage exact replay before populating a new folder."""
+def reopen_project_transfer(archive_path, output_folder, *, expected_archive, expected_index=None):
+    """Bind the exact ZIP and optional creation index before extracting evidence."""
     pin = _pin(expected_archive, "transfer archive")
+    index_pin = None if expected_index is None else _pin(expected_index, "archived project index")
     out = _new(output_folder)
     with TemporaryDirectory(prefix=".relaymap-transfer-", dir=out.parent) as work:
         staged = Path(work)
-        index, raw, proof, actual = _replay_zip(Path(archive_path), staged, pin)
+        index, raw, proof, actual = _replay_zip(Path(archive_path), staged, pin, expected_index=index_pin)
         out = _new(out)
         out.mkdir(mode=0o700)
         # Never erase or reuse an existing output. If the final copy is

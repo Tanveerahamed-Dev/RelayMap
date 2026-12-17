@@ -14,8 +14,9 @@ folder. RelayMap does not check that Windows permissions protect the files.
 In the RelayMap desktop window select **Project transfer…** for the same
 local export and reopen operations. The dialog does not act until you select
 **Create verified ZIP** or **Verify and reopen ZIP**. It does not send or automatically
-open files. To verify an already extracted whole folder, use the last CLI
-command in this guide.
+open files. To check the original project as you reopen its ZIP, use the
+optional **Kept project index SHA-256** field. To verify an already
+extracted whole folder, use the last CLI command in this guide.
 
 ## Save a new ZIP
 
@@ -44,6 +45,20 @@ an OS-managed network mount for these files:
 ~~~powershell
 relaymap project-transfer reopen "Field Evidence.zip" --expected-archive $ArchiveSHA --out "Opened Field Evidence"
 ~~~
+
+If you also kept the project index SHA-256 at creation, supply both digests
+to check the exact intended project before extracting evidence:
+
+~~~powershell
+relaymap project-transfer reopen "Field Evidence.zip" --expected-archive $ArchiveSHA --expected-index $IndexSHA --out "Opened Field Evidence"
+~~~
+
+Keep the expected index digest apart from the archive or folder you will
+check. It is the digest of **project.json**, not of **review.json**. The
+archive digest remains required. A different valid project can have the
+same saved snapshot digests and question counts. A mismatch does not create
+the named output folder. Matching both digests identifies saved bytes; it
+does not establish which revision is newer, approved, or current.
 
 Open **Opened Field Evidence/review/index.html** only after successful
 replay. **current**, **review** and, if supplied, **baseline** are distinct.
