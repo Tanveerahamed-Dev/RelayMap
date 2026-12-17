@@ -81,15 +81,19 @@ During collection, choose a source in **Source activity** and open **Activity**.
 
 The collection overview reports worker intervals relative to dispatch, including local work. A failure in one adapter does not authorize a retry, a different login, a different transport or a broader scope. Other jobs can finish. **Stop** prevents dispatching further jobs and signals the active workers. It may take time for a current operation to return.
 
+The collector writes and checks a preparation file before it makes the final batch receipt visible. If collection is interrupted during finalization, the original folder can contain a `batch.pending` file. This file is not a verified batch receipt. Do not rename it.
+
+If `batch.sha256` exists but batch verification fails, keep the folder unchanged. Do not remove or replace the final file to try recovery. Check that you used the correct folder and separately retained digests. Keep the result under review if the discrepancy cannot be resolved.
+
 If the launcher exits unexpectedly, first check whether the collector is still active. `relaymap batch status` on an unsealed folder reports only file presence. Once work is stopped, use **Recover an interrupted batch** with the original folder, separately retained plan digest and a new destination outside the original directory. Use **Verify a recovered view** with both folders to recheck it. Use the corresponding CLI commands below.
 
 ```powershell
 uv run --locked relaymap batch status $stopped
 $copy = uv run --locked relaymap batch recover $stopped --plan-sha256 $plan.plan_sha256 --out runs/batch-recovered | ConvertFrom-Json
-uv run --locked relaymap batch verify runs/batch-recovered --source $stopped --expected $copy.sha256
+uv run --locked relaymap batch verify runs/batch-recovered --source $stopped --expected $copy.sha256 --plan-sha256 $plan.plan_sha256
 ```
 
-Here `$stopped` is the original unsealed batch directory and `$plan` is its original approved plan. Recovery does not infer source order, duration or success from folder names. Only sealed, replayable snapshots with matching job receipts are included. Unfinished records can still be inspected with the [individual recovery tools](recovery.md). Do not insert a separately recovered snapshot into the earlier batch.
+Here `$stopped` is the original unsealed batch directory and `$plan` is its original approved plan. Save the recovered result digest reported as `$copy.sha256` separately from both folders before later verification. Recovery does not infer source order, duration or success from folder names. Only sealed, replayable snapshots with matching job receipts are included. Unfinished records can still be inspected with the [individual recovery tools](recovery.md). Do not insert a separately recovered snapshot into the earlier batch. To retry an interrupted recovery, use the original stopped batch and a new recovery folder. Verify a recovered view with its original source and the independently retained plan and result digests. A status check on the recovered folder alone does not verify it.
 
 ## Files and interpretation
 

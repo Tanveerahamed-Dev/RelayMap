@@ -43,6 +43,7 @@ LAUNCH = "batch-launch.json"
 RETURNS = "returns"
 RESULT = "batch-result.json"
 SEAL = "batch.sha256"
+SEAL_PENDING = "batch.pending"
 ALLOWED = ("returned", "failed", "stopped")
 MAX_RESULT = 4 << 20
 
@@ -453,6 +454,22 @@ def _save(out, name, payload, write):
         raise ValueError("batch artifact differs from verified sources")
 
 
+def _save_seal(out, key, write):
+    """Publish the final commit marker only after its bytes have been checked."""
+    payload = (key + "\n").encode("ascii")
+    if not write:
+        _save(out, SEAL, payload, False)
+        return
+    seal = out / SEAL
+    if seal.exists(follow_symlinks=False):
+        raise FileExistsError
+    pending = out / SEAL_PENDING
+    site_jobs._write(pending, payload)
+    # The collector/recovery owns a new local directory. Leave an interrupted
+    # pending marker unsealed, like the direct snapshot commit marker.
+    pending.rename(seal)
+
+
 def _gather(
     root, out, *, dispatch, write, expected=None, plan_digest=None, retained=None
 ):
@@ -606,7 +623,7 @@ def _gather(
     key = sha(final)
     if expected is not None and key != expected:
         raise ValueError("batch result digest mismatch")
-    _save(out, SEAL, (key + "\n").encode("ascii"), write)
+    _save_seal(out, key, write)
     return {**data, "sha256": key}
 
 
