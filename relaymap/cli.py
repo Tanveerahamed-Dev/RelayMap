@@ -718,6 +718,10 @@ def _parser():
         p = sub.add_parser(name, help=help_text)
         p.add_argument("before", type=Path)
         p.add_argument("after", type=Path)
+        p.add_argument("--before-expected", action="append", metavar="SHA256",
+                       help="separately retained Before snapshot SHA-256 (requires After)")
+        p.add_argument("--after-expected", action="append", metavar="SHA256",
+                       help="separately retained After snapshot SHA-256 (requires Before)")
     p = sub.add_parser("route", help="longest IPv4 prefix match in captured routes")
     p.add_argument("snapshot", type=Path)
     p.add_argument("device")
@@ -932,6 +936,19 @@ def _bound_source(devices,args,retained):
     except BaseException:
         close_logins(logins)
         raise
+
+
+def _comparison_snapshots(args):
+    before_pins, after_pins = args.before_expected, args.after_expected
+    if before_pins is None and after_pins is None:
+        return verify(args.before), verify(args.after)
+    if before_pins is None or after_pins is None or len(before_pins) != 1 or len(after_pins) != 1:
+        raise ValueError("supply --before-expected and --after-expected once each")
+    before_pin, after_pin = before_pins[0], after_pins[0]
+    if any(len(pin) != 64 or any(char not in "0123456789abcdef" for char in pin)
+           for pin in (before_pin, after_pin)):
+        raise ValueError("comparison expectations must be lowercase SHA-256 digests")
+    return verify(args.before, expected=before_pin), verify(args.after, expected=after_pin)
 
 
 def _prompt_logins(devices,retained):
@@ -1308,7 +1325,7 @@ def _execute(args):
         _print(list(columns(args.platform, args.dataset)))
         return 0
     if args.action == "changes":
-        result = changes(verify(args.before), verify(args.after))
+        result = changes(*_comparison_snapshots(args))
         _print(result)
         return 2 if result["caveats"] else 0
     if args.action == "check":
@@ -1677,7 +1694,7 @@ def _execute(args):
         _print({p: profile_commands(p) for p in COMMANDS})
         return 0
     if args.action == "compare":
-        result = compare(verify(args.before), verify(args.after))
+        result = compare(*_comparison_snapshots(args))
         _print(result)
         return 2 if result["not_comparable"] else 0
     if args.action == "inspect":

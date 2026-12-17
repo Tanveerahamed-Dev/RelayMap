@@ -109,6 +109,29 @@ The strict audit is deliberately narrower than the existing parsers. It can with
 
 `relaymap compare BEFORE AFTER` gives exact multiset deltas with duplicate rows retained. `relaymap changes BEFORE AFTER` gives an additional comparison by the declared login endpoint with the [explicit timer field list](../relaymap/changes.py). A label rename at the same endpoint is identified separately. Changed platform, connection binding or observed serial set prevents an automatic device-to-device comparison.
 
+To check the exact input for each role in one command, supply both independently
+retained snapshot SHA-256 digests, once each. Use 64 lowercase hexadecimal
+characters per digest. Get `$beforeDigest` and `$afterDigest` from the trusted
+record of the snapshots you intend to compare, not from the folders you have
+selected for this comparison.
+
+~~~powershell
+uv run --locked relaymap compare "runs/Before" "runs/After" --before-expected $beforeDigest --after-expected $afterDigest
+uv run --locked relaymap changes "runs/Before" "runs/After" --before-expected $beforeDigest --after-expected $afterDigest
+~~~
+
+Neither command prints a comparison if the pair is incomplete, a digest does
+not match, or a snapshot cannot be verified. Commands without the two flags
+keep their existing behavior. With a valid pair the JSON and exit meanings
+are unchanged, including exit 2 with a comparison that needs review. A usage
+error can also return exit 2 without JSON. The result does not record whether
+you used the flags. Keep the exact invocation and the trusted digests if you
+need to show which exact inputs you checked.
+
+The flags check the inputs for the given Before and After roles. They do not
+prove capture order, grant access, prove current device state, or approve a
+change.
+
 If either dataset is unavailable, the result is lost coverage, gained coverage or unknown. A missing observation does not become a removed physical link. Row counts are exact. The paired report limits previews to four changed rows per side. Follow **View before** or **View after** for full parsed tables.
 
 A completed transaction copied from a recovery is not a new observation. If
