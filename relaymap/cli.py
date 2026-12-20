@@ -1039,9 +1039,15 @@ def _execute(args):
         _print({**result,**context(snap)})
         return 0 if result["status"] == "matched" and not previous(snap) else 2
     if args.action == "route":
-        result = lookup(verify(args.snapshot), args.device, args.address, args.vrf)
+        snapshot = verify(args.snapshot)
+        result = lookup(snapshot, args.device, args.address, args.vrf)
+        if result["status"] == "matched" and snapshot.get("continuation", {}).get("retained"):
+            if any(row["device"] == args.device and row["basis"] == "continued"
+                   for row in freshness(snapshot)):
+                result["basis"] = "continued"
         _print(result)
-        return 0 if result["status"] == "matched" and result.get("basis")!="retained" else 2
+        basis = result.get("basis")
+        return 0 if result["status"] == "matched" and basis not in {"retained", "continued"} else 2
     if args.action == "replay":
         replay = verify(args.snapshot, expected=args.expected, check_report=args.report is None)
         if args.report:
