@@ -1030,6 +1030,12 @@ def _execute(args):
         from .endpoint import locate
         snap=verify(args.snapshot)
         result = locate(snap, args.query)
+        if result["status"] == "matched" and snap.get("continuation", {}).get("retained"):
+            earlier = {row["device"] for row in freshness(snap) if row["basis"] == "continued"}
+            witnesses = sorted({row["device"] for kind in ("arp", "mac")
+                                for row in result[kind] if row["device"] in earlier})
+            if witnesses:
+                result = {**result, "status": "partial", "continued_witness_devices": witnesses}
         _print({**result,**context(snap)})
         return 0 if result["status"] == "matched" and not previous(snap) else 2
     if args.action == "route":

@@ -35,10 +35,12 @@ Duplicate and conflicting rows remain visible. A shared MAC can appear in severa
 | Status | Exit | Meaning |
 | --- | --- | --- |
 | `matched` | 0 | At least one observation, with both datasets parsed on each listed device and no reported lookup gaps. One table alone may have the matching row. |
-| `partial` | 2 | One or more observations with coverage gaps. |
+| `partial` | 2 | One or more observations with coverage gaps, or a match that includes evidence carried forward by a continuation. |
 | `unknown` | 2 | No observations matched and coverage gaps remain. |
 | `no_captured_match` | 2 | No matching row in the parsed tables. Other routing instances or omitted lines may contain evidence. |
 | Input or verification error | 1 | The query or snapshot could not be used. |
+
+A match that includes ARP or MAC observations from a continued device keeps those rows and their original capture information. The CLI lists those devices in `continued_witness_devices` and returns exit code 2 rather than treating the match as newly collected. The result does not establish that the earlier observation is physically stale. An unrelated continued device does not change the exit code of a match.
 
 ## Parser and fixture evidence
 

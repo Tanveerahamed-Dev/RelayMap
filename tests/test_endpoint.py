@@ -107,6 +107,52 @@ class EndpointTests(unittest.TestCase):
         self.assertEqual([g["device"] for g in gaps if g["reason"] == "missing_capture"], ["floor-03"])
         self.assertEqual(locate(verify(self.out), "192.0.2.99")["status"], "unknown")
 
+    def test_cli_locate_holds_an_earlier_continuation_match(self):
+        from relaymap.engine import recover
+
+        first = Device("earlier", "198.51.100.1", "cisco_ios", ("arp", "mac"))
+        second = Device("assigned", "198.51.100.2", "cisco_ios", ("arp", "mac"))
+        for device in (first, second):
+            folder = self.root / device.name
+            folder.mkdir()
+            for dataset in ("arp", "mac"):
+                body = IOS[dataset]
+                if device is second:
+                    body = body.replace(b"0200.0000.00ab", b"0200.0000.00cd")
+                (folder / f"{dataset}.txt").write_bytes(body)
+
+        class StopSecond(Files):
+            def collect(self, device, limit, stop):
+                if device.name == second.name:
+                    raise InterruptedError("fixture stopped before second device")
+                yield from super().collect(device, limit, stop)
+
+        recovered, continued, fresh = (self.root / n for n in ("recovery", "continued", "fresh"))
+
+        def observe(folder, address):
+            with redirect_stdout(io.StringIO()) as stream:
+                code = main(["locate", str(folder), address])
+            return code, json.loads(stream.getvalue())
+
+        with patch("socket.socket", side_effect=AssertionError("offline")):
+            with self.assertRaises(InterruptedError):
+                run([first, second], StopSecond(self.root), self.out, workers=1)
+            recover(self.out, recovered)
+            finished = run([first, second], Files(self.root), continued, resume=recovered)
+            self.assertEqual(set(finished["continuation"]["retained"]), {"0"})
+            run([first, second], Files(self.root), fresh)
+            rc, direct = observe(fresh, MAC)
+            self.assertEqual((rc, direct["status"]), (0, "matched"))
+            rc, assigned = observe(continued, "02:00:00:00:00:cd")
+            self.assertEqual((rc, assigned["status"]), (0, "matched"))
+            self.assertNotIn("continued_witness_devices", assigned)
+            rc, historical = observe(continued, MAC)
+            self.assertEqual((rc, historical["status"]), (2, "partial"))
+            self.assertEqual(historical["continued_witness_devices"], ["earlier"])
+            for key in ("arp", "mac"):
+                self.assertEqual([r["sha256"] for r in historical[key]], [r["sha256"] for r in direct[key]])
+                self.assertTrue(historical[key])
+
     def test_same_address_across_scopes_retains_all_rows(self):
         snapshot = self.capture(("cisco_ios", IOS), ("cisco_nxos", NX),
                                 ("arista_eos", EOS), ("juniper_junos", JUNOS))
