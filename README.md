@@ -83,6 +83,11 @@ Invoke-Item -LiteralPath .\runs\campus\report.html
 
 The [simulated campus](examples/demo/README.md) deliberately returns **exit code 2**. It supplies 19 of 20 requested responses. Open **Collection gaps** to see the missing ARP file, **Topology** to inspect three pairs of LLDP reports, or **Search data** to trace a value back to a parsed row. The report works offline.
 
+The **demo reads local files**, but `uv sync --locked` can download dependencies.
+For a disconnected trial, prepare the locked environment before disconnecting.
+Run the installed `relaymap` commands directly in that environment so `uv`
+does not try to resolve or install packages during the trial.
+
 ![Simulated campus showing three pairs of LLDP observations and one incomplete switch](docs/campus.png)
 
 ```powershell
