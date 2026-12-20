@@ -34,6 +34,8 @@ Invoke-Item -LiteralPath .\runs\forwarding\report.html
 
 The demo, coverage and the last two lookups return 2 to call attention to gaps or differences. The first distribution lookup returns 0 for agreement on that destination. Its result does not certify any other prefix or device. An invalid input, changed digest or ambiguous forwarding-table choice returns 1. Supply `--table` when both available reader types were selected, even if a reply failed.
 
+When a continued run uses earlier captures for the selected device, the CLI marks them `continued` and returns 2 for the lookup. The saved rows and digests remain visible, and the coverage command marks the corresponding rows. Devices collected during the new attempt are unaffected. Existing archived HTML is not rewritten.
+
 ## Exact operations and source evidence
 
 Each selection is optional. The key in the first column is local to RelayMap. No extra operations are appended automatically. Review the [inventory](../examples/forwarding/inventory.json) with `relaymap plan` or use **Command sources** before choosing live collection. The [pinned template catalog](command-sources.md) links every selected column to its declaration.

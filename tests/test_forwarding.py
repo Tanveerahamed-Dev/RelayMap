@@ -196,6 +196,59 @@ class Evidence(unittest.TestCase):
         self.assertEqual(encode(verify(dest)), encode(snap))
         return snap
 
+    def test_cli_keeps_continuation_forwarding_evidence_in_review(self):
+        class StopSecond(Files):
+            def collect(self, device, limit, stop):
+                if device.name == EDGE.name:
+                    raise InterruptedError("fixture stopped before the second device")
+                yield from super().collect(device, limit, stop)
+
+        cut, recovered, continued, fresh = (
+            self.root / name for name in ("cut", "recovered", "continued", "fresh")
+        )
+        devices = [NEXUS, EDGE]
+        with self.assertRaises(InterruptedError):
+            run(devices, StopSecond(INPUT), cut, workers=1)
+        recover(cut, recovered)
+        run(devices, Files(INPUT), continued, resume=recovered)
+        run(devices, Files(INPUT), fresh)
+        snapshot = verify(continued)
+        self.assertEqual(set(snapshot["continuation"]["retained"]), {"0"})
+
+        def pin(folder):
+            return digest((folder / "snapshot.json").read_bytes())
+
+        def lookup(folder, device):
+            return cli("forwarding", "lookup", folder, device.name, TARGET,
+                       "--table", fw.FIB, "--expected", pin(folder))
+
+        report = (continued / "report.html").read_bytes()
+        fresh_code, current = lookup(fresh, NEXUS)
+        self.assertEqual((fresh_code, current["basis"]), (0, "current"))
+        _, assigned = lookup(continued, EDGE)
+        self.assertEqual(assigned["basis"], "current")
+        self.assertNotIn("earlier_or_recovered", assigned["review"])
+        recovered_code, earlier = lookup(recovered, NEXUS)
+        self.assertEqual((recovered_code, earlier["basis"]), (2, "recovery"))
+        continued_code, carried = lookup(continued, NEXUS)
+        self.assertEqual((continued_code, carried["basis"]), (2, "continued"))
+        self.assertIn("earlier_or_recovered", carried["review"])
+        for field in ("routing", "forwarding", "adjacency", "comparison"):
+            self.assertEqual(carried[field], earlier[field], field)
+
+        code, coverage = cli("forwarding", "coverage", continued, "--expected", pin(continued))
+        self.assertEqual(code, 2)
+        self.assertTrue(coverage["incomplete"])
+        self.assertEqual({row["basis"] for row in coverage["coverage"] if row["device"] == NEXUS.name},
+                         {"continued"})
+        self.assertEqual({row["basis"] for row in coverage["coverage"] if row["device"] == EDGE.name},
+                         {"current"})
+        self.assertEqual({row["basis"] for row in forwarding.summary(snapshot)["coverage"]},
+                         {"current"})
+        replay_code, _ = cli("replay", continued, "--expected", pin(continued))
+        self.assertEqual(replay_code, 0)
+        self.assertEqual((continued / "report.html").read_bytes(), report)
+
     def test_two_way_observations_have_row_level_evidence_and_no_activation(self):
         snap = build_forwarding_demo(self.out)
         info = forwarding.summary(snap)
