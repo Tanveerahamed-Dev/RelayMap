@@ -20,9 +20,14 @@ def available(snapshot):
     )
 
 
-def _basis(snapshot, name):
+def _basis(snapshot, name, *, qualify_continuation=False):
     if name in retained_names(snapshot):
         return "retained"
+    if qualify_continuation:
+        retained = snapshot.get("continuation", {}).get("retained", {})
+        if retained and any(str(i) in retained and device["name"] == name
+               for i, device in enumerate(snapshot["devices"])):
+            return "continued"
     return "recovery" if snapshot["source"] == "recovery" else "current"
 
 
@@ -100,14 +105,15 @@ def marker_change(left, right):
     }
 
 
-def summary(snapshot):
+def summary(snapshot, *, qualify_continuation=False):
+    # Keep the archived HTML renderer replay-compatible unless the caller opts in.
     output = []
     incomplete = False
     for d in snapshot["devices"]:
         platform = d["platform"]
         if platform not in tables.COMMANDS:
             continue
-        basis = _basis(snapshot, d["name"])
+        basis = _basis(snapshot, d["name"], qualify_continuation=qualify_continuation)
         for table in d["results"]:
             key = table["dataset"]
             if not tables.has(platform, key):
@@ -327,7 +333,7 @@ def _joins(fib, table):
     return result
 
 
-def lookup(snapshot, name, address, selection=None):
+def lookup(snapshot, name, address, selection=None, *, qualify_continuation=False):
     ip = _address(address)
     d = next((d for d in snapshot["devices"] if d["name"] == name), None)
     if d is None or d["platform"] not in tables.COMMANDS:
@@ -343,7 +349,7 @@ def lookup(snapshot, name, address, selection=None):
     adjacency = _joins(fib, datasets.get(tables.ADJ))
     difference = _difference(rib, fib)
     issues = []
-    basis = _basis(snapshot, name)
+    basis = _basis(snapshot, name, qualify_continuation=qualify_continuation)
     if basis != "current":
         issues.append("earlier_or_recovered")
     if difference != MATCH:

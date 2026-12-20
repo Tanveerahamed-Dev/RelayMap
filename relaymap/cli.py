@@ -735,10 +735,10 @@ def _execute(args):
             return _summary(args.out,build_forwarding_demo(args.out))
         snapshot=verify(args.run,expected=args.expected)
         if args.operation=="coverage":
-            result=forwarding.summary(snapshot)
+            result=forwarding.summary(snapshot, qualify_continuation=True)
             _print(result)
             return 2 if result["incomplete"] else 0
-        result=forwarding.lookup(snapshot,args.device,args.address,args.table)
+        result=forwarding.lookup(snapshot,args.device,args.address,args.table, qualify_continuation=True)
         _print(result)
         return 2 if result["review"] else 0
     if args.action=="chassis":
