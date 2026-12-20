@@ -247,7 +247,7 @@ The raw response files, parsed values and generated HTML can contain sensitive n
 
 Device reports use a local plan, per-device journals, raw response bodies and SHA-256 digests. Dashboard and APIC runs retain selected native fields, request records and separate input and projection hashes. Replay checks the applicable version and parsing contract. Older snapshots verify only when their replay and stored report still match exactly. Controller responses may include additional devices and unprojected fields. Retain the reported snapshot digest separately when custody matters. Adjacent checksums alone cannot establish authenticity. Recovered journals lack a verified original seal.
 
-Comparison preserves duplicate rows and flags changed identity bindings and missing evidence separately. Volatile values such as ages and uptimes can appear as changes. A longest-prefix result describes captured routing information. It cannot prove packet delivery. A neighbor report describes one direction of observation.
+Comparison preserves duplicate rows and flags changed identity bindings and missing evidence separately. Volatile values such as ages and uptimes can appear as changes. A longest-prefix result describes captured routing information. It cannot prove packet delivery. When `route` matches an entry carried forward from a previous collection attempt, it keeps the captured rows and reports `basis: continued` with exit code 2. A fresh match on another device is unaffected. A neighbor report describes one direction of observation.
 
 [Implementation and validation](docs/collection.md) · [Command sources](docs/catalog.md) · [Third-party notices](third_party/ntc-templates/NOTICE)
 
