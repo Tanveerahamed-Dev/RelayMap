@@ -143,10 +143,10 @@ class WorkspaceTests(unittest.TestCase):
         desktop.worker(q, stop, request=request)
         event, info = list(q.queue)[-1]
         self.assertEqual(event, "verified")
-        self.assertEqual(info[1:], (49, 51))
+        self.assertEqual(info[1:], (49, 51, True))
         self.assertEqual((info[0]/"report.html").read_bytes(), (self.lab/"report.html").read_bytes())
         desktop.worker(q, stop, existing=self.lab)
-        self.assertEqual(list(q.queue)[-1], ("verified", (self.lab, 49, 51)))
+        self.assertEqual(list(q.queue)[-1], ("verified", (self.lab, 49, 51, True)))
         desktop.worker(q, stop, request=(desktop.LAB, "", "", self.root, ""))
         self.assertEqual(list(q.queue)[-1][0], "verified")
 

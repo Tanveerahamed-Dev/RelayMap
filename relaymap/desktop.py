@@ -435,6 +435,11 @@ def preview(plan):
 def worker(events, stop, *, request=None, plan=None, credentials=None, existing=None):
     """Worker never touches Tk. Only display-safe status and counts cross the queue."""
     error = "Check the inventory, input files and local destination folder."
+    def workspace_verified(folder, info):
+        timing(info.get("current_coverage"))
+        review = info["incomplete"] or bool(info.get("checks", {}).get("fail"))
+        events.put(("verified", (folder, info["parsed"], info["requested"], review)))
+
     def timing(summary):
         if summary:
             events.put(("refresh_summary",(summary["current_devices"],summary["earlier_devices"],
@@ -729,8 +734,7 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
             if (folder / "workspace.json").exists(follow_symlinks=False):
                 error = "Reopen the original snapshots in Compare snapshots, or select an intact change lab."
                 info = verify_lab(folder)
-                timing(info.get("current_coverage"))
-                events.put(("verified", (folder, info["parsed"], info["requested"])))
+                workspace_verified(folder, info)
                 return
         if existing is None and plan is None and request[0] in {LAB, ANALYZE}:
             if stop.is_set():
@@ -750,8 +754,7 @@ def worker(events, stop, *, request=None, plan=None, credentials=None, existing=
                     raise ValueError
                 rules = Path(request[4]) if request[4] else None
                 info = build_workspace(current, out, before=baseline, rules=rules)
-            timing(info.get("current_coverage"))
-            events.put(("verified", (out, info["parsed"], info["requested"])))
+            workspace_verified(out, info)
             return
         if existing is None:
             if plan is None:
@@ -2175,7 +2178,7 @@ class Desktop:
                 self.status.configure(text="Collecting the reviewed scope…")
                 return self.launch(plan=data, credentials=credentials)
             if kind == "verified":
-                folder, ok, total = data
+                folder, ok, total, *workspace_state = data
                 if self.mode in (LIVE, RAW, TOOLKIT) and self.running_path:
                     self.values["resume"].set("")
                 self.gauge.configure(value=1, maximum=1)
@@ -2184,10 +2187,13 @@ class Desktop:
                 except (webbrowser.Error, OSError, ValueError, RuntimeError):
                     opened = False
                 gap = "1 gap" if total - ok == 1 else f"{total - ok} gaps"
-                summary = f"Evidence checked  ·  {ok}/{total} parsed  ·  {gap}"
+                state = "Review needed" if workspace_state == [True] else "Evidence checked"
+                summary = f"{state}  ·  {ok}/{total} parsed  ·  {gap}"
                 if self.refresh_summary:
                     current,prior,gaps=self.refresh_summary
                     summary=f"{current} selected  ·  {prior} earlier  ·  {gaps} current gaps"
+                    if workspace_state == [True]:
+                        summary = f"Review needed  ·  {summary}"
                 if self.controller_summary:
                     count, issues, halt, incomplete = self.controller_summary
                     state = "Stopped" if halt else "Partial coverage" if incomplete else "Evidence checked"
