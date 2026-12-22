@@ -4,7 +4,7 @@ This is a design and acceptance fixture, not an implemented application-flow eng
 
 ## Evidence boundary
 
-Each case has four abstract, required observations. A record describes only its own observation, with an explicit currentness flag. Values are synthetic, already-classified evidence claims, not inferred network behavior. Separate provenance verification is required before real evidence could be trusted; these fixtures do not exercise provenance, authentication or scope enforcement.
+Each case has four abstract, required observations. A record describes only its own observation, with an explicit currentness flag. Values are synthetic, already-classified evidence claims, not inferred network behavior. Only explicitly current claims participate in the current verdict; earlier claims stay in history and cannot invalidate a separately supported current claim or revive an earlier acceptance. A missing current claim remains unknown. Separate provenance verification is required before real evidence could be trusted; these fixtures do not exercise provenance, authentication or scope enforcement.
 
 - **Supported** means all four required synthetic claims are independently supported without disagreement. It is not a claim of actual service delivery, operational readiness or approval.
 - **Hold** means a required claim is absent, not current or disputed, without an independently established failure.
@@ -15,7 +15,7 @@ If evidence generation is interrupted or bounded, show that limitation separatel
 
 ## Frozen fixture
 
-See [synthetic evidence verdict cases](synthetic-evidence-verdict-cases.json). The nine independent cases contain the expected verdict and resolved observation count. Repeat every case with the evidence list reversed.
+See [synthetic evidence verdict cases](synthetic-evidence-verdict-cases.json). The 18 synthetic cases contain the expected verdict and resolved observation count. Repeat every case with the evidence list reversed. The reference review also enumerated every positional ordering (identical duplicates may therefore repeat the same values).
 
 | Case | Expected verdict | Resolved / required |
 | --- | --- | --- |
@@ -28,7 +28,16 @@ See [synthetic evidence verdict cases](synthetic-evidence-verdict-cases.json). T
 | identical-duplicate | Supported | 4/4 |
 | dispute-plus-independent-failure | Block | 3/4 |
 | empty | Hold | 0/4 |
+| stale-failure-alone | Hold | 3/4 |
+| current-positive-older-failure | Supported | 4/4 |
+| current-failure-older-positive | Block | 4/4 |
+| duplicate-independent-failure | Block | 4/4 |
+| duplicate-disputed-claim | Hold | 3/4 |
+| two-independent-failures | Block | 4/4 |
+| all-earlier-only | Hold | 0/4 |
+| disputed-and-no-other-records | Hold | 0/4 |
+| only-independent-failure | Block | 1/4 |
 
 ## Acceptance status
 
-A standalone abstract reference check matched these nine expected pairs, including reversed order. RelayMap has not been changed to read this fixture, and no application tests, physical-device verification, scale benchmark or Windows release qualification are claimed. The fixture is intended for offline evidence-review regression planning only.
+The initial standalone abstract reference check matched the original nine expected pairs. The extended reference review preserved those cases, added nine more, and matched all 18 expected pairs across 1,600 positional orderings. This is a check of the abstract reference and fixture, not an independent implementation or application test. RelayMap has not been changed to read this fixture, and no application tests, physical-device verification, scale benchmark or Windows release qualification are claimed. The fixture is intended for offline evidence-review regression planning only.
