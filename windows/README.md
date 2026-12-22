@@ -82,4 +82,20 @@ uv pip install --python $python pyinstaller==6.22.3
 
 The spec takes public examples from `examples/demo`, `examples/lab`, `examples/controller`, `examples/dashboard`, `examples/routing`, `examples/accounts`, `examples/wireless`, `examples/identification`, `examples/switching`, `examples/vedge`, `examples/manager`, `examples/routeros`, `examples/catalyst`, `examples/xr`, `examples/route-limits`, `examples/campus-access`, `examples/batch`, `examples/apic`, `examples/junos-chassis`, `examples/forwarding`, `examples/ip-interfaces` and `examples/ios-health`. Keep these folders free of private files. The unsigned executables share a runtime and 253 distinct template files, including three archive-only bindings. This build does not imply code signing, hardware qualification or validation on another Windows host.
 
+## Offline recipient acceptance
+
+A successful build or packaged smoke check is not a release qualification. Record each gate against the exact delivered bundle; keep the release on hold if any required gate is unverified.
+
+| Gate | Required evidence |
+| --- | --- |
+| Delivery integrity | Pin the source commit, archive name, byte count and SHA-256. Verify the extracted file manifest, including both executables and their shared runtime. A missing or renamed expected payload must fail publication; do not count a successful build job alone. |
+| Packaged smoke | Run the bundled `--check-desktop` and record its exit code. This check creates and hides a Tk window; it does not establish visible operator launch or local report opening. |
+| Standalone recipient | On clean, offline, standard-user Windows without usable host Python or Tk, launch the extracted GUI and CLI independently. Confirm the visible window, CLI result and bundle-owned runtime dependencies. A wheel kit tested with an installed Python interpreter is not equivalent. |
+| Synthetic operator workflow | Run the offline simulated campus with its intentional missing response. Confirm the local report actually opens and incomplete evidence remains visible. Missing evidence must not become a confirmed empty table or a fresh successful observation. |
+| Relocation and replay | Close the session, move the entire saved synthetic project to a new absolute path, relaunch and reopen. Check the evidence, receipt and review status against the original. Preserve original files. |
+| Recovery | Separately check an interrupted save and recovery. A normal reopen alone does not establish interrupted-save recovery. |
+| Resource limits | Record first visible GUI launch, CLI launch, project open/save/reopen times and combined peak memory under the agreed test conditions. Retain slow or failed trials and identify untested gates. |
+
+An offline synthetic pass does not establish physical-device compatibility, production scale, code signing or acceptance on other Windows configurations. The receipt must distinguish observed results from untested gates.
+
 The source launcher can also run with `uv run --locked python -m relaymap.desktop` if the selected interpreter has Tk. The CLI works without Tk.
