@@ -261,6 +261,276 @@
         "resolved": 0
       },
       "repeat": "reverse-evidence-order"
+    },
+    {
+      "id": "stale-failure-alone",
+      "evidence": [
+        {
+          "id": "observation-1",
+          "current": true,
+          "value": "supported"
+        },
+        {
+          "id": "observation-3",
+          "current": true,
+          "value": "supported"
+        },
+        {
+          "id": "observation-4",
+          "current": true,
+          "value": "supported"
+        },
+        {
+          "id": "observation-2",
+          "current": false,
+          "value": "failed"
+        }
+      ],
+      "expected": {
+        "verdict": "Hold",
+        "resolved": 3
+      },
+      "repeat": "reverse-evidence-order"
+    },
+    {
+      "id": "current-positive-older-failure",
+      "evidence": [
+        {
+          "id": "observation-1",
+          "current": true,
+          "value": "supported"
+        },
+        {
+          "id": "observation-2",
+          "current": true,
+          "value": "supported"
+        },
+        {
+          "id": "observation-3",
+          "current": true,
+          "value": "supported"
+        },
+        {
+          "id": "observation-4",
+          "current": true,
+          "value": "supported"
+        },
+        {
+          "id": "observation-2",
+          "current": false,
+          "value": "failed"
+        }
+      ],
+      "expected": {
+        "verdict": "Supported",
+        "resolved": 4
+      },
+      "repeat": "reverse-evidence-order"
+    },
+    {
+      "id": "current-failure-older-positive",
+      "evidence": [
+        {
+          "id": "observation-1",
+          "current": true,
+          "value": "supported"
+        },
+        {
+          "id": "observation-2",
+          "current": true,
+          "value": "supported"
+        },
+        {
+          "id": "observation-3",
+          "current": true,
+          "value": "failed"
+        },
+        {
+          "id": "observation-4",
+          "current": true,
+          "value": "supported"
+        },
+        {
+          "id": "observation-3",
+          "current": false,
+          "value": "supported"
+        }
+      ],
+      "expected": {
+        "verdict": "Block",
+        "resolved": 4
+      },
+      "repeat": "reverse-evidence-order"
+    },
+    {
+      "id": "duplicate-independent-failure",
+      "evidence": [
+        {
+          "id": "observation-1",
+          "current": true,
+          "value": "supported"
+        },
+        {
+          "id": "observation-2",
+          "current": true,
+          "value": "supported"
+        },
+        {
+          "id": "observation-3",
+          "current": true,
+          "value": "failed"
+        },
+        {
+          "id": "observation-4",
+          "current": true,
+          "value": "supported"
+        },
+        {
+          "id": "observation-3",
+          "current": true,
+          "value": "failed"
+        }
+      ],
+      "expected": {
+        "verdict": "Block",
+        "resolved": 4
+      },
+      "repeat": "reverse-evidence-order"
+    },
+    {
+      "id": "duplicate-disputed-claim",
+      "evidence": [
+        {
+          "id": "observation-1",
+          "current": true,
+          "value": "supported"
+        },
+        {
+          "id": "observation-2",
+          "current": true,
+          "value": "supported"
+        },
+        {
+          "id": "observation-3",
+          "current": true,
+          "value": "supported"
+        },
+        {
+          "id": "observation-4",
+          "current": true,
+          "value": "supported"
+        },
+        {
+          "id": "observation-1",
+          "current": true,
+          "value": "failed"
+        },
+        {
+          "id": "observation-1",
+          "current": true,
+          "value": "failed"
+        }
+      ],
+      "expected": {
+        "verdict": "Hold",
+        "resolved": 3
+      },
+      "repeat": "reverse-evidence-order"
+    },
+    {
+      "id": "two-independent-failures",
+      "evidence": [
+        {
+          "id": "observation-1",
+          "current": true,
+          "value": "failed"
+        },
+        {
+          "id": "observation-2",
+          "current": true,
+          "value": "supported"
+        },
+        {
+          "id": "observation-3",
+          "current": true,
+          "value": "supported"
+        },
+        {
+          "id": "observation-4",
+          "current": true,
+          "value": "failed"
+        }
+      ],
+      "expected": {
+        "verdict": "Block",
+        "resolved": 4
+      },
+      "repeat": "reverse-evidence-order"
+    },
+    {
+      "id": "all-earlier-only",
+      "evidence": [
+        {
+          "id": "observation-1",
+          "current": false,
+          "value": "supported"
+        },
+        {
+          "id": "observation-2",
+          "current": false,
+          "value": "supported"
+        },
+        {
+          "id": "observation-3",
+          "current": false,
+          "value": "supported"
+        },
+        {
+          "id": "observation-4",
+          "current": false,
+          "value": "supported"
+        }
+      ],
+      "expected": {
+        "verdict": "Hold",
+        "resolved": 0
+      },
+      "repeat": "reverse-evidence-order"
+    },
+    {
+      "id": "disputed-and-no-other-records",
+      "evidence": [
+        {
+          "id": "observation-1",
+          "current": true,
+          "value": "supported"
+        },
+        {
+          "id": "observation-1",
+          "current": true,
+          "value": "failed"
+        }
+      ],
+      "expected": {
+        "verdict": "Hold",
+        "resolved": 0
+      },
+      "repeat": "reverse-evidence-order"
+    },
+    {
+      "id": "only-independent-failure",
+      "evidence": [
+        {
+          "id": "observation-3",
+          "current": true,
+          "value": "failed"
+        }
+      ],
+      "expected": {
+        "verdict": "Block",
+        "resolved": 1
+      },
+      "repeat": "reverse-evidence-order"
     }
   ]
 }
